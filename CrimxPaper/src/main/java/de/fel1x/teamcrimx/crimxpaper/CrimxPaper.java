@@ -1,0 +1,143 @@
+package de.fel1x.teamcrimx.crimxpaper;
+
+import com.github.juliarn.npclib.bukkit.BukkitPlatform;
+import de.fel1x.teamcrimx.crimxapi.CrimxAPI;
+import de.fel1x.teamcrimx.crimxapi.CrimxConfig;
+import de.fel1x.teamcrimx.crimxapi.server.ServerType;
+import de.fel1x.teamcrimx.crimxpaper.command.ClanCommand;
+import de.fel1x.teamcrimx.crimxpaper.command.CoinsCommand;
+import de.fel1x.teamcrimx.crimxpaper.command.CosmeticDebugCommand;
+import de.fel1x.teamcrimx.crimxpaper.command.FriendCommand;
+import de.fel1x.teamcrimx.crimxpaper.command.JoinMeCommand;
+import de.fel1x.teamcrimx.crimxpaper.command.PartyCommand;
+import de.fel1x.teamcrimx.crimxpaper.cosmetic.CosmeticManager;
+import de.fel1x.teamcrimx.crimxpaper.event.PlayerCoinsChangeEvent;
+import de.fel1x.teamcrimx.crimxpaper.listener.CloudNetListener;
+import de.fel1x.teamcrimx.crimxpaper.listener.PlayerConnectionListener;
+import de.fel1x.teamcrimx.crimxpaper.network.PaperNetworkBridge;
+import de.fel1x.teamcrimx.crimxpaper.npc.NpcFactory;
+import de.fel1x.teamcrimx.crimxpaper.util.Tasks;
+import net.megavex.scoreboardlibrary.api.ScoreboardLibrary;
+import net.megavex.scoreboardlibrary.api.exception.NoPacketAdapterAvailableException;
+import net.megavex.scoreboardlibrary.api.noop.NoopScoreboardLibrary;
+import org.bukkit.Bukkit;
+import org.bukkit.command.PluginCommand;
+import org.bukkit.command.TabExecutor;
+import org.bukkit.entity.Player;
+import org.bukkit.plugin.java.JavaPlugin;
+
+import java.util.List;
+import java.util.Objects;
+
+/**
+ * The "CrimxAPI" plugin: boots the platform independent {@link CrimxAPI} and provides everything
+ * Paper specific that all servers share (commands, cosmetics, NPCs, scoreboards, utilities).
+ */
+public final class CrimxPaper extends JavaPlugin {
+
+    private static CrimxPaper instance;
+
+    private CrimxAPI api;
+    private CosmeticManager cosmeticManager;
+    private ScoreboardLibrary scoreboardLibrary;
+    private NpcFactory npcFactory;
+    private CloudNetListener cloudNetListener;
+    private List<String> lobbyTasks = List.of();
+
+    public static CrimxPaper getInstance() {
+        return instance;
+    }
+
+    @Override
+    public void onEnable() {
+        instance = this;
+        this.saveDefaultConfig();
+        this.lobbyTasks = this.getConfig().getStringList("lobby-tasks");
+
+        PaperNetworkBridge network = new PaperNetworkBridge();
+        ServerType serverType = this.isLobbyTask(network.getCurrentTaskName())
+                ? ServerType.LOBBY_SERVER : ServerType.GAME_SERVER;
+
+        this.api = CrimxAPI.init(new CrimxConfig(
+                this.getConfig().getString("mongodb.uri", CrimxConfig.DEFAULT_URI),
+                this.getConfig().getString("mongodb.database", CrimxConfig.DEFAULT_DATABASE)), network, serverType);
+        this.getLogger().info("Server type: " + serverType);
+
+        this.cosmeticManager = new CosmeticManager();
+        this.cosmeticManager.setDisplayCosmetics(serverType == ServerType.LOBBY_SERVER);
+
+        this.npcFactory = new NpcFactory(BukkitPlatform.bukkitNpcPlatformBuilder()
+                .extension(this)
+                .actionController(builder -> {
+                })
+                .build());
+
+        try {
+            this.scoreboardLibrary = ScoreboardLibrary.loadScoreboardLibrary(this);
+        } catch (NoPacketAdapterAvailableException exception) {
+            this.getLogger().warning("No scoreboard packet adapter for this server version - scoreboards are disabled");
+            this.scoreboardLibrary = new NoopScoreboardLibrary();
+        }
+
+        // coin changes happen off the main thread - hand them over as Bukkit event
+        this.api.coins().addListener((uniqueId, newBalance) -> Tasks.sync(() -> {
+            Player player = Bukkit.getPlayer(uniqueId);
+            if (player != null) {
+                Bukkit.getPluginManager().callEvent(new PlayerCoinsChangeEvent(player, newBalance));
+            }
+        }));
+
+        Bukkit.getPluginManager().registerEvents(new PlayerConnectionListener(this), this);
+        this.cloudNetListener = new CloudNetListener(this);
+
+        this.register("coins", new CoinsCommand());
+        this.register("joinme", new JoinMeCommand(this));
+        this.register("friend", new FriendCommand());
+        this.register("party", new PartyCommand());
+        this.register("clan", new ClanCommand());
+        this.register("cosmeticdebug", new CosmeticDebugCommand(this));
+    }
+
+    @Override
+    public void onDisable() {
+        if (this.cloudNetListener != null) {
+            this.cloudNetListener.unregister();
+        }
+        if (this.cosmeticManager != null) {
+            Bukkit.getOnlinePlayers().forEach(this.cosmeticManager::unload);
+        }
+        if (this.scoreboardLibrary != null) {
+            this.scoreboardLibrary.close();
+        }
+        CrimxAPI.shutdown();
+    }
+
+    private void register(String name, TabExecutor executor) {
+        PluginCommand command = Objects.requireNonNull(this.getCommand(name), name);
+        command.setExecutor(executor);
+        command.setTabCompleter(executor);
+    }
+
+    public boolean isLobbyTask(String taskName) {
+        return this.lobbyTasks.stream().anyMatch(task -> task.equalsIgnoreCase(taskName));
+    }
+
+    public CrimxAPI getApi() {
+        return this.api;
+    }
+
+    public CosmeticManager getCosmeticManager() {
+        return this.cosmeticManager;
+    }
+
+    /**
+     * Shared scoreboard-library instance (packet based sidebars and teams).
+     */
+    public ScoreboardLibrary getScoreboardLibrary() {
+        return this.scoreboardLibrary;
+    }
+
+    public NpcFactory getNpcFactory() {
+        return this.npcFactory;
+    }
+}

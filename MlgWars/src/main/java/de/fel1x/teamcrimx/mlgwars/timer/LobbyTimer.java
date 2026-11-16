@@ -1,116 +1,90 @@
 package de.fel1x.teamcrimx.mlgwars.timer;
 
+import de.fel1x.teamcrimx.crimxapi.text.Messages;
+import de.fel1x.teamcrimx.crimxapi.text.Prefix;
+import de.fel1x.teamcrimx.crimxpaper.utils.Titles;
 import de.fel1x.teamcrimx.mlgwars.MlgWars;
 import de.fel1x.teamcrimx.mlgwars.gamestate.Gamestate;
-import de.fel1x.teamcrimx.mlgwars.inventories.rework.GameTypeVoteInventory;
-import de.fel1x.teamcrimx.mlgwars.maphandler.ChestFiller;
-import de.fel1x.teamcrimx.mlgwars.maphandler.gametype.GameType;
-import net.kyori.adventure.title.Title;
+import de.fel1x.teamcrimx.mlgwars.objects.GameMap;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
 import org.bukkit.Sound;
 
-import java.lang.reflect.InvocationTargetException;
+/**
+ * Countdown until the round starts. In the last ten seconds map, mode and item multiplier are
+ * locked; five seconds before the start the chests are filled.
+ */
+public class LobbyTimer extends GameTimer {
 
-public class LobbyTimer implements ITimer {
+    public static final int DEFAULT_COUNTDOWN = 60;
+    /** From this second on nothing about the round can be changed anymore */
+    public static final int LOCK_SECONDS = 10;
 
-    private final MlgWars mlgWars = MlgWars.getInstance();
+    private int countdown;
 
-    private boolean running = false;
-    private int taskId;
-    private int countdown = 60;
+    public LobbyTimer(MlgWars mlgWars) {
+        this(mlgWars, DEFAULT_COUNTDOWN);
+    }
 
-    public void start(int countdown) {
+    public LobbyTimer(MlgWars mlgWars, int countdown) {
+        super(mlgWars, Gamestate.LOBBY, 20L);
         this.countdown = countdown;
-        this.mlgWars.setLobbyCountdown(this.countdown);
-        this.start();
-    }
-
-    @Override
-    public void start() {
-        if (!this.running) {
-
-            this.mlgWars.getGamestateHandler().setGamestate(Gamestate.LOBBY);
-            this.running = true;
-
-            this.taskId = Bukkit.getScheduler().scheduleSyncRepeatingTask(this.mlgWars, () -> {
-                switch (this.countdown) {
-                    case 60, 50, 40, 30, 20, 10, 5, 4, 3, 2, 1 -> {
-                        Bukkit.broadcastMessage(this.mlgWars.getPrefix() + "§7Die Runde startet in §e"
-                                + (this.countdown == 1 ? "einer §7Sekunde" : this.countdown + " §7Sekunden"));
-                        Bukkit.getServer().playSound(net.kyori.adventure.sound.Sound.sound(Sound.BLOCK_NOTE_BLOCK_BASS.key(),
-                                net.kyori.adventure.sound.Sound.Source.BLOCK, 2f, 3f));
-                    }
-                    case 0 -> {
-                        Bukkit.broadcastMessage(this.mlgWars.getPrefix() + "§aDie Runde beginnt!");
-                        Bukkit.getServer().playSound(net.kyori.adventure.sound.Sound.sound(Sound.ENTITY_PLAYER_LEVELUP.key(),
-                                net.kyori.adventure.sound.Sound.Source.PLAYER, 2f, 3f));
-                        Bukkit.getOnlinePlayers().forEach(player -> {
-                            player.setLevel(0);
-                            player.setExp(0);
-                        });
-                        this.stop();
-                        this.mlgWars.startTimerByClass(DelayTimer.class);
-                    }
-                }
-
-                if(this.countdown == 10) {
-                    GameTypeVoteInventory.ImplementedMode implementedMode = this.mlgWars.getForcedMode();
-                    if(implementedMode == null) {
-                        implementedMode = this.mlgWars.getGameTypeVoteInventory().calculateMode();
-                    }
-
-                    if(implementedMode != GameTypeVoteInventory.ImplementedMode.NORMAL) {
-                        try {
-                            GameType gameType = implementedMode.getGameType().getDeclaredConstructor(MlgWars.class).newInstance(this.mlgWars);
-                            this.mlgWars.setGameType(gameType);
-                        } catch (InstantiationException | IllegalAccessException | InvocationTargetException | NoSuchMethodException ignored) {}
-                    }
-                    Bukkit.getOnlinePlayers().forEach(player -> this.mlgWars.getScoreboardHandler()
-                            .updateBoardMiniMessage(player, "<#5035f4>" + this.mlgWars.getGameType().getGameTypeName(), "mode"));
-                }
-
-                if (this.countdown == 5) {
-                    this.mlgWars.getGameType().fillChests();
-                    this.mlgWars.getServer()
-                            .showTitle(Title.title(this.mlgWars.miniMessage().deserialize("<yellow>" + this.mlgWars.getSelectedMap().getMapName()),
-                                    this.mlgWars.miniMessage().deserialize("<gray>Gebaut von <yellow>" + this.mlgWars.getSelectedMap().getMapBuilder())));
-                }
-
-                if (this.countdown >= 1) {
-                    Bukkit.getOnlinePlayers().forEach(current -> {
-                        current.setLevel(this.countdown);
-                        current.setExp((float) this.countdown / (float) 60);
-                    });
-                }
-
-                this.countdown--;
-                this.mlgWars.setLobbyCountdown(this.countdown);
-
-            }, 0L, 20L);
-        }
-
-    }
-
-    @Override
-    public void stop() {
-        if (this.running) {
-            Bukkit.getScheduler().cancelTask(this.taskId);
-            this.running = false;
-            this.setCountdown(60);
-            this.mlgWars.setLobbyCountdown(60);
-
-            Bukkit.getOnlinePlayers().forEach(player -> {
-                player.setLevel(0);
-                player.setExp(0);
-            });
-        }
     }
 
     public int getCountdown() {
         return this.countdown;
     }
 
-    public void setCountdown(int countdown) {
-        this.countdown = countdown;
+    /**
+     * Shortens the countdown (never extends it).
+     */
+    public void shorten(int seconds) {
+        this.countdown = Math.min(this.countdown, seconds);
+    }
+
+    @Override
+    protected void tick() {
+        switch (this.countdown) {
+            case 60, 50, 40, 30, 20, 10, 5, 4, 3, 2, 1 -> {
+                Bukkit.broadcast(Messages.info(Prefix.MLGWARS, "Die Runde startet in ", seconds(this.countdown)));
+                playSound(Sound.BLOCK_NOTE_BLOCK_BASS, 1f, 1.5f);
+            }
+            case 0 -> {
+                Bukkit.broadcast(Messages.success(Prefix.MLGWARS, "Die Runde beginnt!"));
+                playSound(Sound.ENTITY_PLAYER_LEVELUP, 1f, 1.5f);
+                this.mlgWars.startTimer(new DelayTimer(this.mlgWars));
+                return;
+            }
+            default -> {
+            }
+        }
+
+        if (this.countdown == LOCK_SECONDS) {
+            this.mlgWars.resolveGameType();
+        }
+        if (this.countdown == 5) {
+            this.mlgWars.getGameType().fillChests();
+            GameMap map = this.mlgWars.getMapManager().getSelectedMap();
+            if (map != null) {
+                Titles.send(Bukkit.getServer(), Component.text(map.name(), NamedTextColor.YELLOW),
+                        Messages.join(NamedTextColor.GRAY, "Gebaut von ", Messages.hl(map.builder())), 10, 60, 10);
+            }
+        }
+
+        float progress = Math.min(1f, (float) this.countdown / DEFAULT_COUNTDOWN);
+        Bukkit.getOnlinePlayers().forEach(player -> {
+            player.setLevel(this.countdown);
+            player.setExp(progress);
+        });
+        this.countdown--;
+    }
+
+    @Override
+    protected void onStop() {
+        Bukkit.getOnlinePlayers().forEach(player -> {
+            player.setLevel(0);
+            player.setExp(0);
+        });
     }
 }

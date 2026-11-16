@@ -1,75 +1,105 @@
 package de.fel1x.teamcrimx.mlgwars.inventories;
 
-import de.fel1x.teamcrimx.crimxapi.database.mongodb.MongoDBCollection;
-import de.fel1x.teamcrimx.crimxapi.utils.ItemBuilder;
+import de.fel1x.teamcrimx.crimxapi.text.Messages;
+import de.fel1x.teamcrimx.crimxapi.text.Prefix;
+import de.fel1x.teamcrimx.crimxpaper.utils.ItemBuilder;
 import de.fel1x.teamcrimx.mlgwars.MlgWars;
-import de.fel1x.teamcrimx.mlgwars.kit.IKit;
-import de.fel1x.teamcrimx.mlgwars.kit.Kit;
-import fr.minuskube.inv.ClickableItem;
-import fr.minuskube.inv.SmartInventory;
-import fr.minuskube.inv.content.InventoryContents;
-import fr.minuskube.inv.content.InventoryProvider;
+import de.fel1x.teamcrimx.mlgwars.kit.rework.InventoryKitManager;
+import de.fel1x.teamcrimx.mlgwars.kit.rework.KitRegistry;
+import de.fel1x.teamcrimx.mlgwars.objects.GamePlayer;
+import dev.triumphteam.gui.guis.Gui;
+import dev.triumphteam.gui.guis.GuiItem;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import org.bukkit.Material;
 import org.bukkit.Sound;
 import org.bukkit.entity.Player;
-import org.bukkit.metadata.FixedMetadataValue;
+import org.bukkit.inventory.ItemStack;
 
-public class KitInventory implements InventoryProvider {
+import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
 
-    public static final SmartInventory KIT_OVERVIEW_INVENTORY = SmartInventory.builder()
-            .id("customInventory")
-            .provider(new KitInventory())
-            .size(3, 9)
-            .title("§8● §e§lKits")
-            .manager(MlgWars.getInstance().getInventoryManager())
-            .build();
+/**
+ * Kit selection and purchase. The icons exist once per kit and state; the inventory of a player
+ * is built on first use and reused until they buy a kit.
+ */
+public class KitInventory {
 
-    @Override
-    public void init(Player player, InventoryContents contents) {
+    private static final ItemStack BUY = new ItemBuilder(Material.GREEN_DYE)
+            .setName(Messages.itemName("Kaufen", NamedTextColor.GREEN)).toItemStack();
+    private static final ItemStack CANCEL = new ItemBuilder(Material.RED_DYE)
+            .setName(Messages.itemName("Abbrechen", NamedTextColor.RED)).toItemStack();
+    private static final ItemStack FILLER = new ItemBuilder(Material.GRAY_STAINED_GLASS_PANE)
+            .setName(Component.empty()).toItemStack();
 
-        /*int column = 0;
-        int row = 0;
+    private final MlgWars mlgWars;
+    private final Map<KitRegistry, ItemStack> boughtIcons = new EnumMap<>(KitRegistry.class);
+    private final Map<KitRegistry, ItemStack> lockedIcons = new EnumMap<>(KitRegistry.class);
+    private final Map<UUID, Gui> inventories = new HashMap<>();
 
-        for (Kit kit : Kit.values()) {
-            try {
-                IKit iKit = kit.getClazz().newInstance();
-
-                boolean bought = (boolean) gamePlayer.getObjectFromMongoDocument(kit.name(), MongoDBCollection.MLGWARS);
-                String boughtString = (bought ? "§aGekauft" : "§cNicht gekauft");
-
-                contents.set(row, column, ClickableItem.of(new ItemBuilder(iKit.getKitMaterial())
-                                .setName("§8● §a" + iKit.getKitName() + " §8» " + boughtString)
-                                .setLore(iKit.getKitDescription()).toItemStack(),
-                        event -> {
-
-                            if (bought) {
-                                gamePlayer.setSelectedKit(kit);
-                                this.mlgWarsScoreboard.updateBoard(player, "§8● §6" + iKit.getKitName(), "kit", "§6");
-
-                                player.playSound(player.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 5, 0.5f);
-                                player.sendMessage(MlgWars.getInstance().getPrefix() + "§7Du nutzt nun das §e[" + iKit.getKitName() + "] §7Kit!");
-                                player.closeInventory();
-                            } else {
-                                player.setMetadata("toBuy", new FixedMetadataValue(MlgWars.getInstance(), kit));
-                                BuyInventory.INVENTORY.open(player);
-                            }
-
-                        }));
-
-                column++;
-
-                if (column == 9) {
-                    column = 0;
-                    row++;
-                }
-
-            } catch (InstantiationException | IllegalAccessException e) {
-                e.printStackTrace();
-            }
-        }*/
+    public KitInventory(MlgWars mlgWars) {
+        this.mlgWars = mlgWars;
+        for (KitRegistry kit : KitRegistry.values()) {
+            InventoryKitManager.InventoryKit info = mlgWars.getInventoryKitManager().get(kit);
+            this.boughtIcons.put(kit, new ItemBuilder(info.getKitMaterial())
+                    .setName(Component.text().append(info.getKitName()).append(Component.text(" » ", NamedTextColor.DARK_GRAY))
+                            .append(Component.text("gekauft", NamedTextColor.GREEN)).build())
+                    .setLore(info.getKitDescription()).toItemStack());
+            this.lockedIcons.put(kit, new ItemBuilder(info.getKitMaterial())
+                    .setName(Component.text().append(info.getKitName()).append(Component.text(" » ", NamedTextColor.DARK_GRAY))
+                            .append(Component.text("nicht gekauft", NamedTextColor.RED)).build())
+                    .setLore(info.getKitDescription())
+                    .addLoreLine(Messages.join(NamedTextColor.GRAY, "Kosten: ", Messages.hl(info.getKitCost() + " Coins")))
+                    .toItemStack());
+        }
     }
 
-    @Override
-    public void update(Player player, InventoryContents contents) {
+    public void open(Player player) {
+        GamePlayer gamePlayer = this.mlgWars.getData().getGamePlayers().get(player.getUniqueId());
+        if (gamePlayer == null || !gamePlayer.isLoaded()) {
+            player.sendMessage(Messages.error(Prefix.MLGWARS, "Deine Kits werden noch geladen"));
+            return;
+        }
+        this.inventories.computeIfAbsent(player.getUniqueId(), key -> this.create(player, gamePlayer)).open(player);
+    }
 
+    /**
+     * Drops the cached inventory of a player (after a purchase or when they leave).
+     */
+    public void invalidate(Player player) {
+        this.inventories.remove(player.getUniqueId());
+    }
+
+    private Gui create(Player player, GamePlayer gamePlayer) {
+        Gui gui = Gui.gui().title(Component.text("● Wähle dein Kit")).rows(4).disableAllInteractions().create();
+
+        for (KitRegistry kit : KitRegistry.values()) {
+            if (gamePlayer.getBoughtKits().contains(kit)) {
+                gui.addItem(new GuiItem(this.boughtIcons.get(kit), event -> {
+                    player.closeInventory();
+                    if (!this.mlgWars.getGamestateHandler().isLobbyPhase()) {
+                        return;
+                    }
+                    gamePlayer.setSelectedKit(kit);
+                    player.playSound(player.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1f, 0.5f);
+                    player.sendMessage(Messages.info(Prefix.MLGWARS, "Du nutzt nun das [",
+                            this.mlgWars.getInventoryKitManager().get(kit).getKitName(), "] Kit"));
+                }));
+            } else {
+                gui.addItem(new GuiItem(this.lockedIcons.get(kit), event -> this.openConfirm(player, gamePlayer, kit)));
+            }
+        }
+        return gui;
+    }
+
+    private void openConfirm(Player player, GamePlayer gamePlayer, KitRegistry kit) {
+        Gui gui = Gui.gui().title(Component.text("● Kaufbestätigung")).rows(3).disableAllInteractions().create();
+        gui.getFiller().fill(new GuiItem(FILLER));
+        gui.setItem(2, 3, new GuiItem(BUY, event -> gamePlayer.unlockKit(kit)));
+        gui.setItem(2, 5, new GuiItem(this.lockedIcons.get(kit)));
+        gui.setItem(2, 7, new GuiItem(CANCEL, event -> this.open(player)));
+        gui.open(player);
     }
 }

@@ -107,7 +107,7 @@ public class Tornado {
             private void setVelocity(Vector v) {
                 this.entity.setVelocity(v);
                 if(this.entity instanceof Player player) {
-                    player.addPotionEffect(new PotionEffect(PotionEffectType.DAMAGE_RESISTANCE, 30, 4));
+                    player.addPotionEffect(new PotionEffect(PotionEffectType.RESISTANCE, 30, 4));
                 }
             }
 

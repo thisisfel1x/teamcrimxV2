@@ -1,7 +1,13 @@
 package de.fel1x.teamcrimx.mlgwars.kit.rework.kits;
 
-import de.fel1x.teamcrimx.crimxapi.utils.ItemBuilder;
-import de.fel1x.teamcrimx.crimxapi.utils.ProgressBar;
+import java.util.Arrays;
+import java.util.List;
+import de.fel1x.teamcrimx.crimxpaper.utils.Titles;
+import de.fel1x.teamcrimx.crimxapi.text.Prefix;
+import de.fel1x.teamcrimx.crimxapi.text.Messages;
+import de.fel1x.teamcrimx.mlgwars.utils.MlgActionbar;
+import de.fel1x.teamcrimx.crimxpaper.utils.ItemBuilder;
+import de.fel1x.teamcrimx.crimxpaper.utils.ProgressBar;
 import de.fel1x.teamcrimx.mlgwars.MlgWars;
 import de.fel1x.teamcrimx.mlgwars.kit.rework.Kit;
 import de.fel1x.teamcrimx.mlgwars.kit.rework.KitRegistry;
@@ -9,8 +15,6 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextColor;
 import net.kyori.adventure.text.format.TextDecoration;
-import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
-import org.bukkit.ChatColor;
 import org.bukkit.Material;
 import org.bukkit.Sound;
 import org.bukkit.enchantments.Enchantment;
@@ -23,7 +27,7 @@ import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 import org.bukkit.util.Vector;
 import org.jetbrains.annotations.Nullable;
-import org.spigotmc.event.entity.EntityDismountEvent;;
+import org.bukkit.event.entity.EntityDismountEvent;;
 
 public class AstronautKit extends Kit {
 
@@ -55,10 +59,10 @@ public class AstronautKit extends Kit {
                 .name(Component.text("Astronautenhelm", NamedTextColor.WHITE))
                 .glow(true)
                 .enchant(Enchantment.BINDING_CURSE)
-                .enchant(Enchantment.PROTECTION_ENVIRONMENTAL, 2)
+                .enchant(Enchantment.PROTECTION, 2)
                 .build());
 
-        this.player.addPotionEffect(new PotionEffect(PotionEffectType.JUMP, Integer.MAX_VALUE, 1));
+        this.player.addPotionEffect(new PotionEffect(PotionEffectType.JUMP_BOOST, Integer.MAX_VALUE, 1));
         this.player.addPotionEffect(new PotionEffect(PotionEffectType.SLOW_FALLING, Integer.MAX_VALUE, 1));
 
         this.runTaskTimer(this.mlgWars, 5 * 20L, 5L);
@@ -149,10 +153,9 @@ public class AstronautKit extends Kit {
                 this.player.sendActionBar(this.mlgWars.getInventoryKitManager()
                         .getAvailableKits().get(KitRegistry.ASTRONAUT).getScoreboardName()
                         .append(Component.space())
-                        .append(LegacyComponentSerializer.legacyAmpersand()
-                        .deserialize(ProgressBar.getProgressBar(this.flightTime, 10 * 5, 25,'|', // █
-                                this.flightTime < 20 ? (this.flightTime < 10 ? ChatColor.RED : ChatColor.YELLOW)
-                                        : ChatColor.GREEN, ChatColor.DARK_GRAY))));
+                        .append(ProgressBar.of(this.flightTime, 10 * 5, 25, '|',
+                                this.flightTime < 20 ? (this.flightTime < 10 ? NamedTextColor.RED : NamedTextColor.YELLOW)
+                                        : NamedTextColor.GREEN, NamedTextColor.DARK_GRAY)));
 
                 if(this.flightTime < 20) {
                     if(this.flightTime < 10) {

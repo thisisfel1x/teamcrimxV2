@@ -1,6 +1,14 @@
-# CrimxLobby v1.0 by fel1x
-
+# Messages which rotate in the action bar (MiniMessage format), one every 10 seconds
 actionbar:
-  - "Nachricht &a1"
-  - "Nachricht &b2"
-  - "Nachricht &c3"
+  - "<gray>Willkommen auf <aqua>teamcrimx<bold>DE</bold>"
+  - "<gray>Lade deine Freunde mit <yellow>/party invite <Name></yellow> ein"
+  - "<gray>Keine Zeit? Nutze den <light_purple>QuickJoin</light_purple> beim MlgWars-NPC"
+
+# CloudNet task whose services are listed in the lobby switcher
+lobby-task: Lobby
+
+mlgwars:
+  # CloudNet task which runs MlgWars
+  task: MlgWars
+  # Seconds a player waits for a requested server before the request is dropped
+  start-timeout: 120

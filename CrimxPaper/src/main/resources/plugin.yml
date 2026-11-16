@@ -1,0 +1,26 @@
+name: CrimxAPI
+version: ${version}
+main: de.fel1x.teamcrimx.crimxpaper.CrimxPaper
+authors: [ fel1x ]
+description: Shared network API (coins, friends, parties, clans, cosmetics) for all Paper servers
+website: teamcrimx.de
+api-version: '26.3'
+depend:
+  - CloudNet-Bridge
+
+commands:
+  coins:
+    description: Zeigt und verwaltet Coins
+  joinme:
+    description: Lädt alle Spieler auf deinen Server ein
+  friend:
+    description: Freundesystem
+    aliases: [ friends, f ]
+  party:
+    description: Partysystem
+    aliases: [ p ]
+  clan:
+    description: Clansystem
+  cosmeticdebug:
+    description: Spielt eine Siegesanimation ab
+    permission: crimxapi.cosmetic.debug

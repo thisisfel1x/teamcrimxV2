@@ -1,105 +1,91 @@
 package de.fel1x.teamcrimx.mlgwars;
 
-import com.comphenix.protocol.PacketType;
-import com.comphenix.protocol.ProtocolLibrary;
-import com.comphenix.protocol.ProtocolManager;
-import com.comphenix.protocol.events.PacketAdapter;
-import com.comphenix.protocol.events.PacketContainer;
-import com.comphenix.protocol.events.PacketEvent;
-import com.comphenix.protocol.wrappers.*;
-import com.google.common.collect.Lists;
-import com.mongodb.client.MongoCollection;
-import com.mongodb.client.model.Sorts;
 import com.sk89q.worldedit.extent.clipboard.Clipboard;
 import com.sk89q.worldedit.extent.clipboard.io.ClipboardFormat;
 import com.sk89q.worldedit.extent.clipboard.io.ClipboardFormats;
 import com.sk89q.worldedit.extent.clipboard.io.ClipboardReader;
-import de.dytanic.cloudnet.driver.service.ServiceInfoSnapshot;
+import de.dytanic.cloudnet.driver.CloudNetDriver;
+import de.dytanic.cloudnet.driver.event.EventListener;
 import de.dytanic.cloudnet.ext.bridge.BridgeHelper;
 import de.dytanic.cloudnet.ext.bridge.bukkit.BukkitCloudNetHelper;
-import de.dytanic.cloudnet.wrapper.Wrapper;
-import de.fel1x.teamcrimx.crimxapi.CrimxAPI;
-import de.fel1x.teamcrimx.mlgwars.commands.*;
-import de.fel1x.teamcrimx.mlgwars.enums.Size;
+import de.dytanic.cloudnet.wrapper.event.service.ServiceInfoSnapshotConfigureEvent;
+import de.fel1x.teamcrimx.crimxapi.text.Messages;
+import de.fel1x.teamcrimx.crimxapi.text.Prefix;
+import de.fel1x.teamcrimx.mlgwars.commands.ForceModeCommand;
+import de.fel1x.teamcrimx.mlgwars.commands.ItemMultiplierCommand;
+import de.fel1x.teamcrimx.mlgwars.commands.SetupCommand;
+import de.fel1x.teamcrimx.mlgwars.commands.StartCommand;
+import de.fel1x.teamcrimx.mlgwars.commands.StatsCommand;
 import de.fel1x.teamcrimx.mlgwars.gamestate.Gamestate;
 import de.fel1x.teamcrimx.mlgwars.gamestate.GamestateHandler;
-import de.fel1x.teamcrimx.mlgwars.inventories.rework.GameTypeVoteInventory;
-import de.fel1x.teamcrimx.mlgwars.inventories.rework.TeamReworkInventory;
+import de.fel1x.teamcrimx.mlgwars.inventories.ForcemapInventory;
+import de.fel1x.teamcrimx.mlgwars.inventories.GameTypeVoteInventory;
+import de.fel1x.teamcrimx.mlgwars.inventories.GameTypeVoteInventory.ImplementedMode;
+import de.fel1x.teamcrimx.mlgwars.inventories.KitInventory;
+import de.fel1x.teamcrimx.mlgwars.inventories.SpectatorInventory;
+import de.fel1x.teamcrimx.mlgwars.inventories.TeamInventory;
 import de.fel1x.teamcrimx.mlgwars.kit.rework.InventoryKitManager;
-import de.fel1x.teamcrimx.mlgwars.listener.block.BlockBreakListener;
-import de.fel1x.teamcrimx.mlgwars.listener.block.BlockPlaceListener;
-import de.fel1x.teamcrimx.mlgwars.listener.entity.*;
-import de.fel1x.teamcrimx.mlgwars.listener.player.*;
-import de.fel1x.teamcrimx.mlgwars.listener.world.WeatherChangeListener;
-import de.fel1x.teamcrimx.mlgwars.maphandler.MapHandler;
-import de.fel1x.teamcrimx.mlgwars.maphandler.WorldLoader;
+import de.fel1x.teamcrimx.mlgwars.listener.ChatListener;
+import de.fel1x.teamcrimx.mlgwars.listener.CombatListener;
+import de.fel1x.teamcrimx.mlgwars.listener.ConnectionListener;
+import de.fel1x.teamcrimx.mlgwars.listener.InteractListener;
+import de.fel1x.teamcrimx.mlgwars.listener.MoveListener;
+import de.fel1x.teamcrimx.mlgwars.listener.ProtectionListener;
+import de.fel1x.teamcrimx.mlgwars.maphandler.LobbyWorld;
+import de.fel1x.teamcrimx.mlgwars.maphandler.MapManager;
 import de.fel1x.teamcrimx.mlgwars.maphandler.gametype.GameType;
 import de.fel1x.teamcrimx.mlgwars.maphandler.gametype.types.SoloGameType;
 import de.fel1x.teamcrimx.mlgwars.maphandler.gametype.types.TeamGameType;
-import de.fel1x.teamcrimx.mlgwars.objects.GamePlayer;
-import de.fel1x.teamcrimx.mlgwars.objects.Map;
+import de.fel1x.teamcrimx.mlgwars.objects.GameMap;
 import de.fel1x.teamcrimx.mlgwars.scoreboard.ScoreboardHandler;
-import de.fel1x.teamcrimx.mlgwars.timer.ITimer;
+import de.fel1x.teamcrimx.mlgwars.stats.StatsService;
+import de.fel1x.teamcrimx.mlgwars.timer.GameTimer;
 import de.fel1x.teamcrimx.mlgwars.timer.IdleTimer;
-import fr.minuskube.inv.InventoryManager;
+import de.fel1x.teamcrimx.mlgwars.timer.LobbyTimer;
 import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.format.NamedTextColor;
-import net.kyori.adventure.text.format.TextDecoration;
 import net.kyori.adventure.text.minimessage.MiniMessage;
-import org.apache.commons.io.FilenameUtils;
-import org.bson.Document;
 import org.bukkit.Bukkit;
-import org.bukkit.Material;
-import org.bukkit.entity.Player;
-import org.bukkit.plugin.PluginManager;
+import org.bukkit.command.CommandExecutor;
 import org.bukkit.plugin.java.JavaPlugin;
+import org.jetbrains.annotations.Nullable;
 
 import java.io.File;
 import java.io.FileInputStream;
-import java.lang.reflect.InvocationTargetException;
-import java.util.*;
-import java.util.concurrent.CompletableFuture;
-import java.util.stream.Collectors;
-import java.util.stream.StreamSupport;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import java.util.logging.Level;
 
 public final class MlgWars extends JavaPlugin {
 
     private static MlgWars instance;
-    private CrimxAPI crimxAPI;
 
-    private ProtocolManager protocolManager;
-    private MiniMessage miniMessage;
-    private MiniMessage miniMessage0;
+    private final Data data = new Data();
+    private final GamestateHandler gamestateHandler = new GamestateHandler();
+    private final List<Clipboard> trapperCages = new ArrayList<>();
 
-    private List<Map> availableMaps;
-
-    private boolean inSetup;
-    private boolean noMap;
-
-    private int lobbyCountdown = 60;
-
-    private Map selectedMap;
-    private int teamSize = -1;
-
-    private GameType gameType;
-
-    private Data date;
-    private GamestateHandler gamestateHandler;
+    private StatsService statsService;
+    private InventoryKitManager inventoryKitManager;
     private ScoreboardHandler scoreboardHandler;
-    private PluginManager pluginManager;
+    private LobbyWorld lobbyWorld;
+    private MapManager mapManager;
 
-    private InventoryManager inventoryManager;
-    private TeamReworkInventory teamReworkInventory;
+    private KitInventory kitInventory;
+    private TeamInventory teamInventory;
+    private ForcemapInventory forcemapInventory;
+    private SpectatorInventory spectatorInventory;
     private GameTypeVoteInventory gameTypeVoteInventory;
 
-    private InventoryKitManager inventoryKitManager;
+    private GameType gameType;
+    private GameTimer timer;
+    private @Nullable ImplementedMode forcedMode;
+    private int itemMultiplier = 1;
+    private int teamSize = 1;
 
-    private ArrayList<Material> allMaterials;
-    private ArrayList<Clipboard> allPossibleTrapperCages;
-
-    private ITimer iTimer;
-
-    private GameTypeVoteInventory.ImplementedMode forcedMode;
+    private boolean lobbyLoaded;
+    private boolean noMap;
+    private boolean inSetup;
+    private boolean forcedStart;
 
     public static MlgWars getInstance() {
         return instance;
@@ -108,327 +94,190 @@ public final class MlgWars extends JavaPlugin {
     @Override
     public void onEnable() {
         instance = this;
+        this.saveDefaultConfig();
 
-        this.protocolManager = ProtocolLibrary.getProtocolManager();
-        this.miniMessage = MiniMessage.builder().build();
-        this.miniMessage0 = MiniMessage.builder().build();
-
-        File configFile = new File(this.getDataFolder(), "config.yml");
-        if (!configFile.exists()) {
-            this.saveDefaultConfig();
-        }
-
-        this.inSetup = false;
-        this.noMap = false;
-
-        this.availableMaps = this.cacheMaps();
-
-        GameType gameType = this.selectMap();
-
-        this.crimxAPI = new CrimxAPI();
-
-        this.date = new Data();
-
-        // Load just lobby
-        new WorldLoader(this).loadLobby();
-        // New GameType Impl
-        if(gameType != null) this.gameType = gameType;
-        this.gameType.loadMap(this.selectedMap.getMapName());
-
+        this.statsService = new StatsService();
         this.inventoryKitManager = new InventoryKitManager();
-
-        this.gamestateHandler = new GamestateHandler();
         this.scoreboardHandler = new ScoreboardHandler(this);
-        this.pluginManager = Bukkit.getPluginManager();
+        this.gameType = new SoloGameType(this);
 
-        this.inventoryManager = new InventoryManager(this);
-        this.inventoryManager.init();
-        this.teamReworkInventory = new TeamReworkInventory(this);
-        this.gameTypeVoteInventory = new GameTypeVoteInventory(this);
-
-        this.registerCommands();
-        this.registerListener();
-
-        if (!this.isNoMap() && !this.isInSetup()) {
-            this.iTimer = new IdleTimer();
-            this.iTimer.start();
+        this.lobbyWorld = new LobbyWorld(this);
+        this.lobbyLoaded = this.lobbyWorld.load();
+        this.mapManager = new MapManager(this);
+        this.noMap = !this.mapManager.selectInitialMap();
+        if (this.noMap) {
+            this.getLogger().warning("Keine spielbare Map gefunden - der Server ist nur für das Setup nutzbar");
         }
+        this.gameType = this.teamSize > 1 ? new TeamGameType(this) : new SoloGameType(this);
 
-        this.initializeArrayLists();
-        this.tablistPacketListener();
+        this.kitInventory = new KitInventory(this);
+        this.teamInventory = new TeamInventory(this);
+        this.forcemapInventory = new ForcemapInventory(this);
+        this.spectatorInventory = new SpectatorInventory(this);
+        this.gameTypeVoteInventory = new GameTypeVoteInventory(this);
+        this.loadTrapperCages();
 
-        this.getServer().getScheduler().runTaskLater(this, this::setMotd, 10L);
+        Bukkit.getPluginManager().registerEvents(new ConnectionListener(this), this);
+        Bukkit.getPluginManager().registerEvents(new ProtectionListener(this), this);
+        Bukkit.getPluginManager().registerEvents(new CombatListener(this), this);
+        Bukkit.getPluginManager().registerEvents(new InteractListener(this), this);
+        Bukkit.getPluginManager().registerEvents(new MoveListener(this), this);
+        Bukkit.getPluginManager().registerEvents(new ChatListener(this), this);
+
+        this.register("start", new StartCommand(this));
+        this.register("setup", new SetupCommand(this));
+        this.register("stats", new StatsCommand(this));
+        this.register("forcemode", new ForceModeCommand(this));
+        this.register("multiplier", new ItemMultiplierCommand(this));
+
+        CloudNetDriver.getInstance().getEventManager().registerListener(this);
+        this.startTimer(new IdleTimer(this));
+        this.publishServiceState();
     }
 
-    private void initializeArrayLists() {
-        this.allMaterials = new ArrayList<>(Arrays.asList(Material.values()));
+    @Override
+    public void onDisable() {
+        CloudNetDriver.getInstance().getEventManager().unregisterListener(this);
+        if (this.timer != null) {
+            this.timer.stop();
+        }
+        if (this.scoreboardHandler != null) {
+            this.scoreboardHandler.closeAll();
+        }
+    }
 
-        this.allPossibleTrapperCages = new ArrayList<>();
-        File[] files = new File("plugins/MlgWars/schematics/trapper").listFiles();
-        
-        if(files == null || files.length == 0) {
-            Bukkit.getConsoleSender().sendMessage(this.getPrefix() + "§cKein Schematic für 'Trapper' gefunden"); // TODO: Kit deaktivieren ?
+    private void register(String name, CommandExecutor executor) {
+        Objects.requireNonNull(this.getCommand(name), name).setExecutor(executor);
+    }
+
+    private void loadTrapperCages() {
+        File[] files = new File(this.getDataFolder(), "schematics/trapper").listFiles();
+        if (files == null || files.length == 0) {
+            this.getLogger().warning("Keine Schematics für das Trapper-Kit gefunden (schematics/trapper)");
             return;
         }
-
         for (File file : files) {
             ClipboardFormat format = ClipboardFormats.findByFile(file);
-            if(format == null) {
+            if (format == null) {
                 continue;
             }
-
             try (ClipboardReader reader = format.getReader(new FileInputStream(file))) {
-                Clipboard clipboard = reader.read();
-                if(clipboard != null) {
-                    this.allPossibleTrapperCages.add(clipboard);
-                }
-            } catch (Exception ignored) {}
-        }
-    }
-
-    private ArrayList<Map> cacheMaps() {
-        MapHandler mapHandler = new MapHandler();
-
-        ArrayList<Map> toReturn = new ArrayList<>();
-        File[] files = new File("plugins/MlgWars/maps").listFiles();
-
-        if (files == null || files.length == 0) {
-            Bukkit.getConsoleSender().sendMessage(this.getPrefix() + "§cKeine Map gefunden! Bitte erstellen!");
-            this.setNoMap(true);
-            return toReturn;
-        }
-
-        for (File file : files) {
-            String mapName = FilenameUtils.removeExtension(file.getName());
-            String builder = mapHandler.getBuilder(mapName);
-            Size size;
-
-            try {
-                size = new MapHandler().getSize(mapName);
-            } catch (Exception ignored) {
-                this.setNoMap(true);
-                return toReturn;
+                this.trapperCages.add(reader.read());
+            } catch (Exception exception) {
+                this.getLogger().log(Level.WARNING, "Could not read schematic " + file.getName(), exception);
             }
-            toReturn.add(new Map(mapName, builder, size));
         }
-        return toReturn;
     }
 
-    private GameType selectMap() {
-        Random random = new Random();
+    // ---------------------------------------------------------------- cloud
 
-        if (this.availableMaps == null || this.availableMaps.size() == 0) {
-            Bukkit.getConsoleSender().sendMessage(this.getPrefix() + "§cKeine Map gefunden! Bitte erstellen!");
-            this.setNoMap(true);
-            return null;
-        }
-
-        try {
-            if(Wrapper.getInstance().getServiceConfiguration().getProperties().get("team", Boolean.class)) {
-                this.availableMaps = this.availableMaps.stream().filter(map -> map.getSize().getTeamSize() > 1)
-                        .collect(Collectors.toList());
-            } else {
-                this.availableMaps = this.availableMaps.stream().filter(map -> map.getSize().getTeamSize() == 1)
-                        .collect(Collectors.toList());
-            }
-        } catch (NullPointerException ignored) {
-            Bukkit.getConsoleSender().sendMessage(this.getPrefix() + "No size forced");
-        }
-
-        Map selectedMap = this.availableMaps.get(random.nextInt(this.availableMaps.size()));
-        this.setSelectedMap(selectedMap);
-
-        Size size = selectedMap.getSize();
-
-        Bukkit.getConsoleSender().sendMessage(this.getPrefix() + "§aAusgewählte Map: "
-                + this.selectedMap.getMapName() + " von "  // this -> check if map is cached properly
-                + selectedMap.getMapBuilder());
-
-        this.setTeamSize(size.getTeamSize());
-
-        ServiceInfoSnapshot serviceInfoSnapshot = Wrapper.getInstance().getCurrentServiceInfoSnapshot();
-        serviceInfoSnapshot.getProperties().append("teamSize", size.getTeamSize());
-        Wrapper.getInstance().publishServiceInfoUpdate(serviceInfoSnapshot);
-
-        if(size.getTeamSize() == 1) {
-            return new SoloGameType(this);
-        }
-
-        return new TeamGameType(this);
+    /**
+     * CloudNet rebuilds the service info on every update - custom properties have to be added
+     * each time, otherwise they are gone after the first update. The lobby reads
+     * {@code teamSize} to find servers for its quick join.
+     */
+    @EventListener
+    public void on(ServiceInfoSnapshotConfigureEvent event) {
+        event.getServiceInfoSnapshot().getProperties().append("teamSize", this.teamSize);
     }
 
-    public void setMotd() {
-        BukkitCloudNetHelper.setMotd(this.selectedMap.getMapName() + " " + this.selectedMap.getSize().getName());
-        BukkitCloudNetHelper.setMaxPlayers(this.selectedMap.getSize().getSize());
-        BukkitCloudNetHelper.setExtra("lobby");
-        BukkitCloudNetHelper.setState("LOBBY");
+    /**
+     * Tells the cloud whether players can be sent to this server: only while it waits for players
+     * with a working map. A server in setup or in a round counts as "ingame".
+     */
+    public void publishServiceState() {
+        GameMap map = this.mapManager != null ? this.mapManager.getSelectedMap() : null;
+        boolean joinable = this.isPlayable() && this.gamestateHandler.isLobbyPhase();
+
+        if (map != null) {
+            BukkitCloudNetHelper.setMotd(map.name() + " " + map.size().getName());
+            // during a round the extra slots are for spectators
+            BukkitCloudNetHelper.setMaxPlayers(joinable ? map.size().getSize() : map.size().getSize() + 30);
+        }
+        BukkitCloudNetHelper.setExtra(joinable ? "lobby" : "ingame");
+        BukkitCloudNetHelper.setState(joinable ? "LOBBY" : "INGAME");
         BridgeHelper.updateServiceInfo();
     }
 
-    private void registerListener() {
-        // PLAYER
-        new JoinListener(this);
-        new QuitListener(this);
-        new MoveListener(this);
-        new InteractListener(this);
-        new DeathListener(this);
-        new FishListener(this);
-        new ChatListener(this);
-        new PickUpListener(this);
-        new DropListener(this);
-        new ToggleFlyListener(this);
-        new InventoryClickListener(this);
-        new RespawnListener(this);
-        new PlayerSwapItemListener(this);
-        new ToggleFlightListener(this);
-        new AreaEffectCloudListener(this);
+    // ---------------------------------------------------------------- game flow
 
-        // ENTITY
-        new DamageListener(this);
-        new EntityTargetListener(this);
-        new EntityInteractListener(this);
-        new ProjectileHitListener(this);
-        new EggThrowEvent(this);
-        new EntityExplodeListener(this);
-        new ProjectileShootListener(this);
-
-        // BLOCK
-        new BlockBreakListener(this);
-        new BlockPlaceListener(this);
-
-        // WORLD
-        new WeatherChangeListener(this);
+    /**
+     * Stops the active timer and starts the next phase.
+     */
+    public void startTimer(GameTimer next) {
+        if (this.timer != null) {
+            this.timer.stop();
+        }
+        this.timer = next;
+        next.start();
     }
 
-    private void registerCommands() {
-        new StartCommand(this);
-        new SetupCommand(this);
-        new StatsCommand(this);
-        new ForceModeCommand(this);
-        new ItemMultiplierCommand(this);
+    public GameTimer getTimer() {
+        return this.timer;
     }
 
-    public void startTimerByClass(Class<?> clazz) {
-        this.getiTimer().stop();
+    /**
+     * Starts the countdown when enough players are online and aborts it when too many left.
+     */
+    public void checkLobbyState() {
+        if (!this.isPlayable()) {
+            return;
+        }
+        int players = this.data.getPlayers().size();
+        Gamestate gamestate = this.gamestateHandler.getGamestate();
 
-        try {
-            if (!(clazz.getDeclaredConstructor().newInstance() instanceof ITimer)) {
-                return;
-            }
-            this.setiTimer((ITimer) clazz.getDeclaredConstructor().newInstance());
-            this.getiTimer().start();
-        } catch (InstantiationException | IllegalAccessException | NoSuchMethodException | InvocationTargetException e) {
-            e.printStackTrace();
+        if (gamestate == Gamestate.IDLE && players >= this.getMinPlayers()) {
+            this.startTimer(new LobbyTimer(this));
+        } else if (gamestate == Gamestate.LOBBY && players < this.getMinPlayers()) {
+            this.forcedStart = false;
+            Bukkit.broadcast(Messages.error(Prefix.MLGWARS,
+                    "Der Countdown wurde abgebrochen, da zu wenige Spieler online sind"));
+            this.startTimer(new IdleTimer(this));
         }
     }
 
-    public List<Document> getTop(int limit) {
-        return this.getTop(limit, false);
+    /**
+     * Starts the round in ten seconds, even if the regular player minimum is not reached.
+     */
+    public void forceStart() {
+        this.forcedStart = true;
+        if (this.timer instanceof LobbyTimer lobbyTimer) {
+            lobbyTimer.shorten(LobbyTimer.LOCK_SECONDS);
+        } else {
+            this.startTimer(new LobbyTimer(this, LobbyTimer.LOCK_SECONDS));
+        }
     }
 
-    public List<Document> getTop(int limit, boolean tournament) {
-        MongoCollection<Document> collection = tournament ? this.crimxAPI.getMongoDB().getMlgWarsTournamentCollection()
-                : this.crimxAPI.getMongoDB().getMlgWarsCollection();
-        return StreamSupport.stream(collection.find()
-                        .sort(Sorts.descending(tournament ? "points" : "gamesWon")).limit(limit).spliterator(), false)
-                .collect(Collectors.toList());
-    }
-
-    public CompletableFuture<Integer> getRankingPosition(UUID uuid) {
-        return CompletableFuture.supplyAsync(() -> {
-            List<Document> documents = this.crimxAPI.getMongoDB().getMlgWarsCollection().find()
-                    .sort(Sorts.descending("gamesWon")).into(Lists.newArrayList());
-
-            for (Document document : documents) {
-                if (document.getString("_id").equalsIgnoreCase(uuid.toString())) {
-                    return documents.indexOf(document) + 1;
-                }
+    /**
+     * Fixes the mode of the round (forced mode or result of the vote) - called once when the
+     * countdown reaches its last ten seconds.
+     */
+    public void resolveGameType() {
+        if (this.teamSize == 1) {
+            ImplementedMode mode = this.forcedMode != null ? this.forcedMode : this.gameTypeVoteInventory.calculateMode();
+            if (mode != ImplementedMode.NORMAL) {
+                this.gameType = mode.create(this);
             }
-
-            return -1;
-        });
+        }
+        this.gameType.setItemMultiplier(this.itemMultiplier);
+        this.scoreboardHandler.updateMode();
     }
 
-    public void tablistPacketListener() {
-        this.getProtocolManager().addPacketListener(new PacketAdapter(this, PacketType.Play.Server.PLAYER_INFO) {
-            @Override
-            public void onPacketSending(PacketEvent event) {
-                if(event.getPacket().getPlayerInfoAction().read(0) != EnumWrappers.PlayerInfoAction.UPDATE_DISPLAY_NAME) {
-                    event.setPacket(event.getPacket());
-                    return;
-                }
-
-                if(MlgWars.this.gamestateHandler.getGamestate() != Gamestate.DELAY) {
-                    event.setPacket(event.getPacket());
-                    return;
-                }
-
-                Player target = event.getPlayer();
-                GamePlayer gamePlayer = MlgWars.this.getData().getGamePlayers().get(target.getUniqueId());
-
-                PacketContainer packetContainer = event.getPacket();
-
-                List<PlayerInfoData> list = packetContainer.getPlayerInfoDataLists().read(0);
-                List<PlayerInfoData> newPlayerInfoDataList = Lists.newArrayList();
-
-                for (PlayerInfoData playerInfoData : list) {
-                    if (playerInfoData == null || playerInfoData.getProfile() == null) {
-                        newPlayerInfoDataList.add(playerInfoData);
-                        continue;
-                    }
-
-                    GamePlayer loopGamePlayer = MlgWars.this.getData().getGamePlayers().get(playerInfoData.getProfile().getUUID());
-                    int teamId = loopGamePlayer.getPlayerMlgWarsTeamId();
-
-                    WrappedGameProfile profile = playerInfoData.getProfile();
-                    String prefix = "<white>";
-
-                    if(target.getUniqueId() == profile.getUUID()
-                            || gamePlayer.getPlayerMlgWarsTeamId() == loopGamePlayer.getPlayerMlgWarsTeamId()) {
-                        prefix = "<#" + MlgWars.this.date.getGameTeams().get(teamId).getColor().getRGB()
-                                + ">";
-                    }
-
-                    String newDisplayName = prefix + "T" + (teamId + 1) + " | " + playerInfoData.getProfile().getName();
-
-                    PlayerInfoData newPlayerInfoData = new PlayerInfoData(profile, playerInfoData.getLatency(), playerInfoData.getGameMode(),
-                            AdventureComponentConverter.fromComponent(MiniMessage.builder().build().deserialize(newDisplayName)));
-                    newPlayerInfoDataList.add(newPlayerInfoData);
-                }
-
-                packetContainer.getPlayerInfoDataLists().write(0, newPlayerInfoDataList);
-                event.setPacket(packetContainer);
-            }
-        });
+    /**
+     * Called by the {@link MapManager} after a map (and its teams) was loaded.
+     */
+    public void onMapLoaded(GameMap map) {
+        this.teamSize = map.size().getTeamSize();
+        if (this.teamInventory != null) {
+            this.teamInventory.rebuild();
+        }
+        this.scoreboardHandler.updateMap();
+        this.publishServiceState();
     }
 
-    public Component prefix() {
-        return Component.text("MlgWars", NamedTextColor.YELLOW).decoration(TextDecoration.ITALIC, false)
-                .append(Component.text(" ● ", NamedTextColor.DARK_GRAY));
-    }
-
-    public String getPrefix() {
-        return "§eMlgWars §8● §r";
-    }
-
-    public Data getData() {
-        return this.date;
-    }
-
-    public PluginManager getPluginManager() {
-        return this.pluginManager;
-    }
-
-    public GamestateHandler getGamestateHandler() {
-        return this.gamestateHandler;
-    }
-
-    public ITimer getiTimer() {
-        return this.iTimer;
-    }
-
-    public void setiTimer(ITimer iTimer) {
-        this.iTimer = iTimer;
+    /** @return {@code true} if rounds can be played (lobby and a map exist, not in setup) */
+    public boolean isPlayable() {
+        return this.lobbyLoaded && !this.noMap && !this.inSetup;
     }
 
     public boolean isInSetup() {
@@ -437,97 +286,98 @@ public final class MlgWars extends JavaPlugin {
 
     public void setInSetup(boolean inSetup) {
         this.inSetup = inSetup;
+        if (this.gamestateHandler.isLobbyPhase()) {
+            this.startTimer(new IdleTimer(this));
+            this.checkLobbyState();
+        }
+        this.publishServiceState();
     }
 
-    public boolean isNoMap() {
-        return this.noMap;
+    public int getMinPlayers() {
+        return this.forcedStart ? 2 : this.teamSize * 2;
     }
 
-    public void setNoMap(boolean noMap) {
-        this.noMap = noMap;
-    }
-
-    public InventoryManager getInventoryManager() {
-        return this.inventoryManager;
-    }
-
-    public CrimxAPI getCrimxAPI() {
-        return this.crimxAPI;
-    }
-
+    /** @return remaining seconds of the lobby countdown, the full countdown while waiting */
     public int getLobbyCountdown() {
-        return this.lobbyCountdown;
-    }
-
-    public void setLobbyCountdown(int lobbyCountdown) {
-        this.lobbyCountdown = lobbyCountdown;
+        return this.timer instanceof LobbyTimer lobbyTimer ? lobbyTimer.getCountdown() : LobbyTimer.DEFAULT_COUNTDOWN;
     }
 
     public int getTeamSize() {
         return this.teamSize;
     }
 
-    public void setTeamSize(int teamSize) {
-        this.teamSize = teamSize;
+    public GameType getGameType() {
+        return this.gameType;
     }
 
-    public ArrayList<Material> getAllMaterials() {
-        return this.allMaterials;
+    public void setForcedMode(@Nullable ImplementedMode forcedMode) {
+        this.forcedMode = forcedMode;
+    }
+
+    public void setItemMultiplier(int itemMultiplier) {
+        this.itemMultiplier = itemMultiplier;
+        this.gameType.setItemMultiplier(itemMultiplier);
+    }
+
+    // ---------------------------------------------------------------- access
+
+    public Component prefix() {
+        return Prefix.MLGWARS;
+    }
+
+    public MiniMessage miniMessage() {
+        return MiniMessage.miniMessage();
+    }
+
+    public Data getData() {
+        return this.data;
+    }
+
+    public GamestateHandler getGamestateHandler() {
+        return this.gamestateHandler;
+    }
+
+    public StatsService getStatsService() {
+        return this.statsService;
     }
 
     public InventoryKitManager getInventoryKitManager() {
         return this.inventoryKitManager;
     }
 
-    public GameType getGameType() {
-        return this.gameType;
-    }
-
-    public void setGameType(GameType gameType) {
-        this.gameType = gameType;
-    }
-
-    public List<Map> getAvailableMaps() {
-        return this.availableMaps;
-    }
-
-    public ArrayList<Clipboard> getAllPossibleTrapperCages() {
-        return this.allPossibleTrapperCages;
-    }
-
-    public ProtocolManager getProtocolManager() {
-        return this.protocolManager;
-    }
-
-    public MiniMessage miniMessage() {
-        return this.miniMessage;
-    }
-
-    public TeamReworkInventory getTeamReworkInventory() {
-        return this.teamReworkInventory;
-    }
-
     public ScoreboardHandler getScoreboardHandler() {
         return this.scoreboardHandler;
     }
 
-    public Map getSelectedMap() {
-        return this.selectedMap;
+    public LobbyWorld getLobbyWorld() {
+        return this.lobbyWorld;
     }
 
-    public void setSelectedMap(Map selectedMap) {
-        this.selectedMap = selectedMap;
+    public MapManager getMapManager() {
+        return this.mapManager;
+    }
+
+    public KitInventory getKitInventory() {
+        return this.kitInventory;
+    }
+
+    public TeamInventory getTeamInventory() {
+        return this.teamInventory;
+    }
+
+    public ForcemapInventory getForcemapInventory() {
+        return this.forcemapInventory;
+    }
+
+    public SpectatorInventory getSpectatorInventory() {
+        return this.spectatorInventory;
     }
 
     public GameTypeVoteInventory getGameTypeVoteInventory() {
         return this.gameTypeVoteInventory;
     }
 
-    public GameTypeVoteInventory.ImplementedMode getForcedMode() {
-        return this.forcedMode;
-    }
-
-    public void setForcedMode(GameTypeVoteInventory.ImplementedMode implementedMode) {
-        this.forcedMode = implementedMode;
+    public List<Clipboard> getAllPossibleTrapperCages() {
+        return this.trapperCages;
     }
 }

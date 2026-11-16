@@ -1,5 +1,14 @@
 package de.fel1x.teamcrimx.mlgwars.kit.rework.kits;
 
+import java.util.Arrays;
+import java.util.List;
+import de.fel1x.teamcrimx.crimxpaper.utils.Titles;
+import de.fel1x.teamcrimx.crimxpaper.utils.ProgressBar;
+import de.fel1x.teamcrimx.crimxapi.text.Prefix;
+import de.fel1x.teamcrimx.crimxapi.text.Messages;
+import de.fel1x.teamcrimx.mlgwars.utils.MlgActionbar;
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.Component;
 import de.fel1x.teamcrimx.mlgwars.MlgWars;
 import de.fel1x.teamcrimx.mlgwars.kit.rework.Kit;
 import org.bukkit.attribute.Attribute;
@@ -18,11 +27,11 @@ public class TankKit extends Kit {
     public void initializeKit() {
         super.initializeKit();
 
-        this.player.addPotionEffect(new PotionEffect(PotionEffectType.INCREASE_DAMAGE, Integer.MAX_VALUE, 0, false, false));
-        this.player.addPotionEffect(new PotionEffect(PotionEffectType.SLOW, Integer.MAX_VALUE, 2, false, false));
+        this.player.addPotionEffect(new PotionEffect(PotionEffectType.STRENGTH, Integer.MAX_VALUE, 0, false, false));
+        this.player.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, Integer.MAX_VALUE, 2, false, false));
 
-        this.player.getAttribute(Attribute.GENERIC_KNOCKBACK_RESISTANCE)
-                .setBaseValue(this.player.getAttribute(Attribute.GENERIC_KNOCKBACK_RESISTANCE).getDefaultValue() - 5D);
+        this.player.getAttribute(Attribute.KNOCKBACK_RESISTANCE)
+                .setBaseValue(this.player.getAttribute(Attribute.KNOCKBACK_RESISTANCE).getDefaultValue() - 5D);
     }
 
     @Override

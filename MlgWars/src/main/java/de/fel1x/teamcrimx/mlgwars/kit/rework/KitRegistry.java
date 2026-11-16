@@ -1,39 +1,56 @@
 package de.fel1x.teamcrimx.mlgwars.kit.rework;
 
+import de.fel1x.teamcrimx.mlgwars.MlgWars;
 import de.fel1x.teamcrimx.mlgwars.kit.rework.kits.*;
+import org.bukkit.entity.Player;
+import org.jetbrains.annotations.Nullable;
 
+import java.util.function.BiFunction;
+
+/**
+ * All kits. The enum name is stored in the database.
+ */
 public enum KitRegistry {
 
-    STARTER(StarterKit.class),
-    GRAPPLER(GrapplerKit.class),
-    JETPACK(JetPackKit.class),
-    EXPLODER(ExploderKit.class),
-    ASTRONAUT(AstronautKit.class),
-    BOT_PVP(BotPvPKit.class),
-    TRAPPER(TrapperKit.class),
-    CHICKEN_BRIDGE(ChickenBridge.class),
-    PULLER(PullerKit.class),
-    FARMER(FarmerKit.class),
-    THROWER(ThrowerKit.class),
-    BOAT_GLIDER(BoatGliderKit.class),
-    KANGAROO(KangarooKit.class),
-    THOR(ThorKit.class),
-    GHOST(GhostKit.class),
+    STARTER(StarterKit::new),
+    GRAPPLER(GrapplerKit::new),
+    JETPACK(JetPackKit::new),
+    EXPLODER(ExploderKit::new),
+    ASTRONAUT(AstronautKit::new),
+    BOT_PVP(BotPvPKit::new),
+    TRAPPER(TrapperKit::new),
+    CHICKEN_BRIDGE(ChickenBridge::new),
+    PULLER(PullerKit::new),
+    FARMER(FarmerKit::new),
+    THROWER(ThrowerKit::new),
+    BOAT_GLIDER(BoatGliderKit::new),
+    KANGAROO(KangarooKit::new),
+    THOR(ThorKit::new),
+    GHOST(GhostKit::new),
+    TORNADO(TornadoKit::new),
+    STINKER(StinkerKit::new),
+    TANK(TankKit::new),
+    DUMP(DumpKit::new),
+    CSGO(CounterStrikeKit::new);
 
-    // CUSTOM
-    TORNADO(TornadoKit.class),
-    STINKER(StinkerKit.class),
-    TANK(TankKit.class),
-    DUMP(DumpKit.class),
-    CSGO(CounterStrikeKit.class);
+    private final BiFunction<Player, MlgWars, ? extends Kit> factory;
 
-    private final Class<? extends Kit> clazz;
-
-    KitRegistry(Class<? extends Kit> clazz) {
-        this.clazz = clazz;
+    KitRegistry(BiFunction<Player, MlgWars, ? extends Kit> factory) {
+        this.factory = factory;
     }
 
-    public Class<? extends Kit> getClazz() {
-        return this.clazz;
+    public static @Nullable KitRegistry byName(@Nullable String name) {
+        if (name == null) {
+            return null;
+        }
+        try {
+            return valueOf(name);
+        } catch (IllegalArgumentException ignored) {
+            return null;
+        }
+    }
+
+    public Kit create(Player player, MlgWars mlgWars) {
+        return this.factory.apply(player, mlgWars);
     }
 }

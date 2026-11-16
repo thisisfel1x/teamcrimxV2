@@ -1,7 +1,7 @@
 package de.fel1x.teamcrimx.mlgwars.maphandler.gametype.types;
 
-import de.fel1x.teamcrimx.crimxapi.utils.Cuboid;
-import de.fel1x.teamcrimx.crimxapi.utils.ItemBuilder;
+import de.fel1x.teamcrimx.crimxpaper.utils.Cuboid;
+import de.fel1x.teamcrimx.crimxpaper.utils.ItemBuilder;
 import de.fel1x.teamcrimx.mlgwars.MlgWars;
 import de.fel1x.teamcrimx.mlgwars.gamestate.Gamestate;
 import de.fel1x.teamcrimx.mlgwars.maphandler.ChestFiller;
@@ -33,7 +33,7 @@ public class TntMadnessGameType extends SoloGameType implements Listener {
 
     public TntMadnessGameType(MlgWars mlgWars) {
         super(mlgWars);
-        this.mlgWars.getPluginManager().registerEvents(this, this.mlgWars);
+        this.mlgWars.getServer().getPluginManager().registerEvents(this, this.mlgWars);
     }
 
     @Override
@@ -56,15 +56,15 @@ public class TntMadnessGameType extends SoloGameType implements Listener {
         super.gameInit();
         for (Player player : this.mlgWars.getData().getPlayers()) {
             player.getInventory().setHelmet(new ItemBuilder(Material.CREEPER_HEAD, 1)
-                    .addEnchant(Enchantment.PROTECTION_EXPLOSIONS, 1).toItemStack());
+                    .addEnchant(Enchantment.BLAST_PROTECTION, 1).toItemStack());
             player.getInventory().setChestplate(new ItemBuilder(Material.IRON_CHESTPLATE)
-                    .addEnchant(Enchantment.PROTECTION_EXPLOSIONS, 1).addEnchant(Enchantment.PROTECTION_ENVIRONMENTAL, 2).setUnbreakable().toItemStack());
+                    .addEnchant(Enchantment.BLAST_PROTECTION, 1).addEnchant(Enchantment.PROTECTION, 2).setUnbreakable().toItemStack());
             player.getInventory().setLeggings(new ItemBuilder(Material.CHAINMAIL_LEGGINGS)
-                    .addEnchant(Enchantment.PROTECTION_EXPLOSIONS, 1).addEnchant(Enchantment.PROTECTION_ENVIRONMENTAL, 2).setUnbreakable().toItemStack());
+                    .addEnchant(Enchantment.BLAST_PROTECTION, 1).addEnchant(Enchantment.PROTECTION, 2).setUnbreakable().toItemStack());
             player.getInventory().setBoots(new ItemBuilder(Material.IRON_BOOTS)
-                    .addEnchant(Enchantment.PROTECTION_EXPLOSIONS, 1).addEnchant(Enchantment.PROTECTION_FALL, 2).setUnbreakable().toItemStack());
+                    .addEnchant(Enchantment.BLAST_PROTECTION, 1).addEnchant(Enchantment.FEATHER_FALLING, 2).setUnbreakable().toItemStack());
             player.getInventory().addItem(dev.triumphteam.gui.builder.item.ItemBuilder.from(Material.IRON_SWORD)
-                    .enchant(Enchantment.DAMAGE_ALL).build());
+                    .enchant(Enchantment.SHARPNESS).build());
             player.setGlowing(true);
         }
     }
@@ -103,8 +103,8 @@ public class TntMadnessGameType extends SoloGameType implements Listener {
             Cuboid middleCuboid = this.mlgWars.getData().getMiddleRegion();
             Location center = middleCuboid.getCenter();
 
-            this.getCirclePoints(center.clone().add(0, 40, 0), 3, 5).forEach(block -> block.getWorld().spawnEntity(block.getBlock().getLocation(), EntityType.PRIMED_TNT));
-            this.getCirclePoints(center.clone().add(0, 40, 0), 15, 30).forEach(block -> block.getWorld().spawnEntity(block.getBlock().getLocation(), EntityType.PRIMED_TNT));
+            this.getCirclePoints(center.clone().add(0, 40, 0), 3, 5).forEach(block -> block.getWorld().spawnEntity(block.getBlock().getLocation(), EntityType.TNT));
+            this.getCirclePoints(center.clone().add(0, 40, 0), 15, 30).forEach(block -> block.getWorld().spawnEntity(block.getBlock().getLocation(), EntityType.TNT));
         }
     }
 
@@ -114,7 +114,7 @@ public class TntMadnessGameType extends SoloGameType implements Listener {
             return;
         }
         event.getBlock().setType(Material.AIR);
-        event.getBlock().getWorld().spawnEntity(event.getBlock().getLocation(), EntityType.PRIMED_TNT);
+        event.getBlock().getWorld().spawnEntity(event.getBlock().getLocation(), EntityType.TNT);
     }
 
     @EventHandler
@@ -126,16 +126,16 @@ public class TntMadnessGameType extends SoloGameType implements Listener {
         if (placedBlock.getType() == Material.TNT) {
             if(event.getItemInHand().getItemMeta().getPersistentDataContainer().has(new NamespacedKey(this.mlgWars, "instatnt"), PersistentDataType.STRING)) {
                 placedBlock.setType(Material.AIR);
-                TNTPrimed tntPrimed = (TNTPrimed) placedBlock.getWorld().spawnEntity(placedBlock.getLocation(), EntityType.PRIMED_TNT);
+                TNTPrimed tntPrimed = (TNTPrimed) placedBlock.getWorld().spawnEntity(placedBlock.getLocation(), EntityType.TNT);
                 tntPrimed.setFuseTicks(20);
             } else if(event.getItemInHand().getItemMeta().getPersistentDataContainer().has(new NamespacedKey(this.mlgWars, "instaboost"), PersistentDataType.STRING)) {
-                placedBlock.getWorld().spawnEntity(placedBlock.getLocation().clone().add(1, 0, 0), EntityType.PRIMED_TNT);
-                placedBlock.getWorld().spawnEntity(placedBlock.getLocation().clone().subtract(1, 0, 0), EntityType.PRIMED_TNT);
-                placedBlock.getWorld().spawnEntity(placedBlock.getLocation().clone().add(0, 0, 1), EntityType.PRIMED_TNT);
-                placedBlock.getWorld().spawnEntity(placedBlock.getLocation().clone().subtract(0, 0, 1), EntityType.PRIMED_TNT);
+                placedBlock.getWorld().spawnEntity(placedBlock.getLocation().clone().add(1, 0, 0), EntityType.TNT);
+                placedBlock.getWorld().spawnEntity(placedBlock.getLocation().clone().subtract(1, 0, 0), EntityType.TNT);
+                placedBlock.getWorld().spawnEntity(placedBlock.getLocation().clone().add(0, 0, 1), EntityType.TNT);
+                placedBlock.getWorld().spawnEntity(placedBlock.getLocation().clone().subtract(0, 0, 1), EntityType.TNT);
             } if(event.getItemInHand().getItemMeta().getPersistentDataContainer().has(new NamespacedKey(this.mlgWars, "velocitytnt"), PersistentDataType.STRING)) { {
                 placedBlock.setType(Material.AIR);
-                TNTPrimed tntPrimed = (TNTPrimed) placedBlock.getWorld().spawnEntity(placedBlock.getLocation(), EntityType.PRIMED_TNT);
+                TNTPrimed tntPrimed = (TNTPrimed) placedBlock.getWorld().spawnEntity(placedBlock.getLocation(), EntityType.TNT);
                 tntPrimed.setMetadata("velocity", new FixedMetadataValue(this.mlgWars, true));
                 tntPrimed.setFuseTicks(20);
             }}
@@ -154,7 +154,7 @@ public class TntMadnessGameType extends SoloGameType implements Listener {
                     arrow.setMetadata("explode", new FixedMetadataValue(this.mlgWars, true));
                 } else if (itemStack.getItemMeta().getPersistentDataContainer().has(new NamespacedKey(this.mlgWars, "tntbow"), PersistentDataType.STRING)) {
                     Bukkit.getScheduler().runTaskLater(this.mlgWars, () -> {
-                        TNTPrimed tntPrimed = (TNTPrimed) player.getWorld().spawnEntity(arrow.getLocation().clone().add(0, 1, 0), EntityType.PRIMED_TNT);
+                        TNTPrimed tntPrimed = (TNTPrimed) player.getWorld().spawnEntity(arrow.getLocation().clone().add(0, 1, 0), EntityType.TNT);
                         tntPrimed.setFuseTicks(10);
                         tntPrimed.setIsIncendiary(true);
                         tntPrimed.setTicksLived(5);
@@ -164,7 +164,7 @@ public class TntMadnessGameType extends SoloGameType implements Listener {
                 }
             } else if(event.getEntity() instanceof Snowball snowball) {
                 if(itemStack.getItemMeta().getPersistentDataContainer().has(new NamespacedKey(this.mlgWars, "snowtnt"), PersistentDataType.STRING)) {
-                    TNTPrimed tntPrimed = (TNTPrimed) player.getWorld().spawnEntity(snowball.getLocation().clone().add(0, 2, 0), EntityType.PRIMED_TNT);
+                    TNTPrimed tntPrimed = (TNTPrimed) player.getWorld().spawnEntity(snowball.getLocation().clone().add(0, 2, 0), EntityType.TNT);
                     tntPrimed.setFuseTicks(20);
                     tntPrimed.setIsIncendiary(true);
                     tntPrimed.setTicksLived(5);

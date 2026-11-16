@@ -1,13 +1,19 @@
 package de.fel1x.teamcrimx.mlgwars.kit.rework.kits;
 
-import de.fel1x.teamcrimx.crimxapi.utils.ItemBuilder;
+import java.util.Arrays;
+import java.util.List;
+import de.fel1x.teamcrimx.crimxpaper.utils.Titles;
+import de.fel1x.teamcrimx.crimxpaper.utils.ProgressBar;
+import de.fel1x.teamcrimx.crimxapi.text.Prefix;
+import de.fel1x.teamcrimx.crimxapi.text.Messages;
+import de.fel1x.teamcrimx.mlgwars.utils.MlgActionbar;
+import de.fel1x.teamcrimx.crimxpaper.utils.ItemBuilder;
 import de.fel1x.teamcrimx.mlgwars.MlgWars;
 import de.fel1x.teamcrimx.mlgwars.kit.rework.Kit;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.TextComponent;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
-import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.Material;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
@@ -36,9 +42,7 @@ public class JetPackKit extends Kit {
     @Override
     public @Nullable ItemStack getInteractionItemStack() {
         return new ItemBuilder(Material.BREWING_STAND)
-                .setName(Component.text("● ", NamedTextColor.DARK_GRAY).decoration(TextDecoration.ITALIC, false)
-                        .append(Component.text("Jetpack ", NamedTextColor.GOLD)
-                                .append(Component.text("x" + this.durability, NamedTextColor.WHITE, TextDecoration.ITALIC))))
+                .setName(this.displayName())
                 .setPDC(this.mlgWars, "KIT", this.getClass().getName())
                 .toItemStack();
     }
@@ -91,19 +95,18 @@ public class JetPackKit extends Kit {
         }
     }
 
+    private Component displayName() {
+        return Component.text("● ", NamedTextColor.DARK_GRAY).decoration(TextDecoration.ITALIC, false)
+                .append(Component.text("Jetpack ", NamedTextColor.GOLD)
+                        .append(Component.text("x" + this.durability, NamedTextColor.WHITE, TextDecoration.ITALIC)));
+    }
+
     private void updateDisplayName() {
         ItemStack itemStack = this.player.getInventory().getItemInMainHand();
-        if(itemStack.getItemMeta() == null || itemStack.getItemMeta().displayName() == null) {
+        if (itemStack.getType().isAir()) {
             return;
         }
-
-        String displayName = LegacyComponentSerializer.legacySection().serialize(itemStack.getItemMeta().displayName());
-        String first = displayName.split("x")[0];
-        first+= "§fx" + this.durability;
-        TextComponent component = LegacyComponentSerializer.legacySection().deserialize(first);
-        itemStack.editMeta(itemMeta -> itemMeta.displayName(component));
-
-        this.player.getInventory().setItemInMainHand(itemStack);
+        itemStack.editMeta(itemMeta -> itemMeta.displayName(this.displayName()));
     }
 
     @EventHandler

@@ -1,5 +1,12 @@
 package de.fel1x.teamcrimx.mlgwars.kit.rework.kits;
 
+import java.util.Arrays;
+import java.util.List;
+import de.fel1x.teamcrimx.crimxpaper.utils.Titles;
+import de.fel1x.teamcrimx.crimxpaper.utils.ProgressBar;
+import de.fel1x.teamcrimx.crimxapi.text.Prefix;
+import de.fel1x.teamcrimx.crimxapi.text.Messages;
+import de.fel1x.teamcrimx.mlgwars.utils.MlgActionbar;
 import com.sk89q.worldedit.EditSession;
 import com.sk89q.worldedit.WorldEdit;
 import com.sk89q.worldedit.bukkit.BukkitAdapter;
@@ -7,9 +14,9 @@ import com.sk89q.worldedit.function.operation.Operation;
 import com.sk89q.worldedit.function.operation.Operations;
 import com.sk89q.worldedit.math.BlockVector3;
 import com.sk89q.worldedit.session.ClipboardHolder;
-import de.fel1x.teamcrimx.crimxapi.utils.Cuboid;
-import de.fel1x.teamcrimx.crimxapi.utils.ItemBuilder;
-import de.fel1x.teamcrimx.crimxapi.utils.ParticleUtils;
+import de.fel1x.teamcrimx.crimxpaper.utils.Cuboid;
+import de.fel1x.teamcrimx.crimxpaper.utils.ItemBuilder;
+import de.fel1x.teamcrimx.crimxpaper.utils.ParticleUtils;
 import de.fel1x.teamcrimx.mlgwars.MlgWars;
 import de.fel1x.teamcrimx.mlgwars.kit.rework.Kit;
 import net.kyori.adventure.text.Component;
@@ -179,7 +186,7 @@ public class TrapperKit extends Kit {
         }
 
         this.setCooldown(cooldown);
-        ParticleUtils.drawLine(this.player.getEyeLocation(), location, 0.5, Particle.REDSTONE,
+        ParticleUtils.drawLine(this.player.getEyeLocation(), location, 0.5, Particle.DUST,
                 new Particle.DustOptions(color, 1f));
 
     }

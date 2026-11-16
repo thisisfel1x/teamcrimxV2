@@ -1,0 +1,19 @@
+package de.fel1x.teamcrimx.crimxlobby.spawn;
+
+/**
+ * All positions of the lobby which are set with {@code /setup <name>}.
+ */
+public enum Spawn {
+
+    // SPAWN & NPC
+    SPAWN,
+    SHOP_NPC,
+    PROFILE_NPC,
+    MLGWARS_NPC,
+
+    // MINIGAMES
+    MLGWARS,
+    FLOOR_IS_LAVA,
+    BINGO,
+    CAPTURE_THE_FLAG
+}

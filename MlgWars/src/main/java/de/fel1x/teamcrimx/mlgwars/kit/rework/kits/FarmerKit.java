@@ -1,8 +1,13 @@
 package de.fel1x.teamcrimx.mlgwars.kit.rework.kits;
 
-import de.fel1x.teamcrimx.crimxapi.utils.Actionbar;
-import de.fel1x.teamcrimx.crimxapi.utils.ItemBuilder;
-import de.fel1x.teamcrimx.crimxapi.utils.ProgressBar;
+import java.util.Arrays;
+import java.util.List;
+import de.fel1x.teamcrimx.crimxapi.text.Prefix;
+import de.fel1x.teamcrimx.crimxapi.text.Messages;
+import de.fel1x.teamcrimx.mlgwars.utils.MlgActionbar;
+import de.fel1x.teamcrimx.crimxpaper.utils.Titles;
+import de.fel1x.teamcrimx.crimxpaper.utils.ItemBuilder;
+import de.fel1x.teamcrimx.crimxpaper.utils.ProgressBar;
 import de.fel1x.teamcrimx.mlgwars.MlgWars;
 import de.fel1x.teamcrimx.mlgwars.kit.rework.Kit;
 import me.libraryaddict.disguise.DisguiseAPI;
@@ -12,7 +17,6 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
 import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
 import org.bukkit.Material;
 import org.bukkit.Sound;
 import org.bukkit.entity.EntityType;
@@ -84,18 +88,18 @@ public class FarmerKit extends Kit {
 
     @Override
     public void run() {
-        this.gamePlayer.getMlgActionbar().sendActionbar(this.player, "§6Farmer (versteckt) §8● "
-                + ProgressBar.getProgressBar(this.timer, 60, 15,
-                '█', ChatColor.GREEN, ChatColor.DARK_GRAY));
+        this.gamePlayer.getMlgActionbar().sendActionbar(this.player, MlgActionbar.status("Farmer (versteckt)", NamedTextColor.GOLD,
+                ProgressBar.of(this.timer, 60, 15, '█', NamedTextColor.GREEN, NamedTextColor.DARK_GRAY)));
 
         if(this.timer <= 0) {
             if (DisguiseAPI.isDisguised(this.player)) {
                 DisguiseAPI.undisguiseToAll(this.player);
             }
-            this.gamePlayer.getMlgActionbar().sendActionbar(this.player, "§6Farmer §8● §7Du bist nun wieder §asichtbar");
+            this.gamePlayer.getMlgActionbar().sendActionbar(this.player, MlgActionbar.status("Farmer", NamedTextColor.GOLD,
+                    Component.text("Du bist nun wieder sichtbar", NamedTextColor.GREEN)));
             this.player.playSound(this.player.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 2.5f, 0.5f);
 
-            Actionbar.sendOnlySubtitle(this.player, "§aWieder sichtbar!", 5, 20, 5);
+            Titles.sendSubtitle(this.player, Component.text("Wieder sichtbar!", NamedTextColor.GREEN), 5, 20, 5);
 
             this.player.setGlowing(this.hadGlow);
 

@@ -1,19 +1,20 @@
 name: CrimxLobby
-version: ${project.version}
+version: ${version}
 main: de.fel1x.teamcrimx.crimxlobby.CrimxLobby
-api-version: 1.16
+api-version: '26.3'
 authors: [ fel1x ]
-description: Our Lobby System for navigating in our lobby
+description: Lobby of the network - navigation, profile, cosmetics and quick join
 website: teamcrimx.de
 depend:
   - CrimxAPI
   - CloudNet-Bridge
-  - ProtocolLib
 
 commands:
   build:
-    description: Activate or deactivate the build mode for yourself or for another player
+    description: Schaltet den Baumodus für dich oder einen anderen Spieler um
+    permission: crimxlobby.build
   setup:
-    description: Setup the lobby
+    description: Setzt die Positionen der Lobby
+    permission: crimxlobby.setup
   connectfour:
-    description: Internal game command
+    description: Nimmt eine VierGewinnt-Einladung an

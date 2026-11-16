@@ -1,3 +1,7 @@
-# MlgWars Config v1.0 by fel1x
+# CloudNet task of the lobby servers players are sent to after a round
+lobby-task: Lobby
 
-labor: false
+forcemap:
+  # false: a map with fewer slots than the current one can never be forced.
+  # true:  it can, as long as every player who is online still fits. Nobody is kicked in either case.
+  allow-smaller-maps: false

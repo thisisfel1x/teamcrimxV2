@@ -1,0 +1,10 @@
+# Connection to the network database. All servers must use the same database.
+mongodb:
+  uri: "mongodb://localhost:27017"
+  database: "network"
+
+# CloudNet tasks which count as lobby. Every other task is treated as a game server.
+lobby-tasks:
+  - Lobby
+  - PremiumLobby
+  - SilentLobby

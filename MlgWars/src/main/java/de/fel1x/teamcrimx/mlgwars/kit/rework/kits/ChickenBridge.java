@@ -1,8 +1,15 @@
 package de.fel1x.teamcrimx.mlgwars.kit.rework.kits;
 
+import java.util.Arrays;
+import java.util.List;
+import de.fel1x.teamcrimx.crimxpaper.utils.Titles;
+import de.fel1x.teamcrimx.crimxpaper.utils.ProgressBar;
+import de.fel1x.teamcrimx.crimxapi.text.Prefix;
+import de.fel1x.teamcrimx.crimxapi.text.Messages;
+import de.fel1x.teamcrimx.mlgwars.utils.MlgActionbar;
 import com.destroystokyo.paper.MaterialTags;
 import com.destroystokyo.paper.ParticleBuilder;
-import de.fel1x.teamcrimx.crimxapi.utils.ItemBuilder;
+import de.fel1x.teamcrimx.crimxpaper.utils.ItemBuilder;
 import de.fel1x.teamcrimx.mlgwars.MlgWars;
 import de.fel1x.teamcrimx.mlgwars.kit.rework.Kit;
 import net.kyori.adventure.text.Component;
@@ -109,8 +116,8 @@ public class ChickenBridge extends Kit {
                             name = "BLUE";
                         }
 
-                        new ParticleBuilder(Particle.REDSTONE).allPlayers()
-                                .color(Color.fromRGB(net.md_5.bungee.api.ChatColor.of(name).getColor().getRGB()))
+                        new ParticleBuilder(Particle.DUST).allPlayers()
+                                .color(org.bukkit.DyeColor.valueOf(name).getColor())
                                 .location(new Location(block.getWorld(), x, y, z)).spawn();
                     } catch (Exception ignored) {
                         ignored.printStackTrace();

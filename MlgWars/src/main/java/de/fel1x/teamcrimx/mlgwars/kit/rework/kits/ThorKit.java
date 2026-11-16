@@ -1,5 +1,13 @@
 package de.fel1x.teamcrimx.mlgwars.kit.rework.kits;
 
+import java.util.Arrays;
+import de.fel1x.teamcrimx.crimxpaper.utils.Titles;
+import de.fel1x.teamcrimx.crimxpaper.utils.ProgressBar;
+import de.fel1x.teamcrimx.crimxapi.text.Prefix;
+import de.fel1x.teamcrimx.crimxapi.text.Messages;
+import de.fel1x.teamcrimx.mlgwars.utils.MlgActionbar;
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.Component;
 import de.fel1x.teamcrimx.mlgwars.MlgWars;
 import de.fel1x.teamcrimx.mlgwars.gamestate.Gamestate;
 import de.fel1x.teamcrimx.mlgwars.kit.rework.Kit;
@@ -42,7 +50,7 @@ public class ThorKit extends Kit {
     public @Nullable ItemStack getInteractionItemStack() {
         return ItemBuilder.from(Material.GOLDEN_AXE)
                 .name(this.mlgWars.miniMessage().deserialize("<rainbow>Thors Axt LOLOLOLOLOL"))
-                .enchant(Enchantment.DAMAGE_ALL)
+                .enchant(Enchantment.SHARPNESS)
                 .unbreakable()
                 .pdc(persistentDataContainer -> persistentDataContainer.set(new NamespacedKey(this.mlgWars, "KIT"),
                         PersistentDataType.STRING, this.getClass().getName()))

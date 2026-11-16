@@ -1,7 +1,13 @@
 package de.fel1x.teamcrimx.mlgwars.kit.rework.kits;
 
-import de.fel1x.teamcrimx.crimxapi.utils.Actionbar;
-import de.fel1x.teamcrimx.crimxapi.utils.ItemBuilder;
+import java.util.Arrays;
+import java.util.List;
+import de.fel1x.teamcrimx.crimxpaper.utils.ProgressBar;
+import de.fel1x.teamcrimx.crimxapi.text.Prefix;
+import de.fel1x.teamcrimx.crimxapi.text.Messages;
+import de.fel1x.teamcrimx.mlgwars.utils.MlgActionbar;
+import de.fel1x.teamcrimx.crimxpaper.utils.Titles;
+import de.fel1x.teamcrimx.crimxpaper.utils.ItemBuilder;
 import de.fel1x.teamcrimx.mlgwars.MlgWars;
 import de.fel1x.teamcrimx.mlgwars.gamestate.Gamestate;
 import de.fel1x.teamcrimx.mlgwars.kit.rework.Kit;
@@ -68,7 +74,7 @@ public class TornadoKit extends Kit {
 
         Location location = block.getLocation();
         for (Player nearbyPlayer : location.getNearbyPlayers(5)) {
-            nearbyPlayer.addPotionEffect(new PotionEffect(PotionEffectType.DAMAGE_RESISTANCE, 20 * 5,4));
+            nearbyPlayer.addPotionEffect(new PotionEffect(PotionEffectType.RESISTANCE, 20 * 5,4));
             nearbyPlayer.addPotionEffect(new PotionEffect(PotionEffectType.REGENERATION, 20 * 5,4));
         }
 
@@ -83,11 +89,11 @@ public class TornadoKit extends Kit {
         for (Player player1 : this.mlgWars.getData().getPlayers()) {
             if (player1.equals(this.player)) continue;
 
-            player1.addPotionEffect(new PotionEffect(PotionEffectType.CONFUSION, 20 * 5, 1, false, false));
+            player1.addPotionEffect(new PotionEffect(PotionEffectType.NAUSEA, 20 * 5, 1, false, false));
             player1.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, 20 * 5, 1, false, false));
 
-            Actionbar.sendFullTitle(player1, "§4" + this.player.getDisplayName(),
-                    "§7eskaliert komplett!", 5, 20, 5);
+            Titles.send(player1, this.player.displayName().color(NamedTextColor.DARK_RED),
+                    Component.text("eskaliert komplett!", NamedTextColor.GRAY), 5, 20, 5);
         }
     }
 

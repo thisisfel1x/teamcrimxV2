@@ -1,5 +1,12 @@
 package de.fel1x.teamcrimx.mlgwars.kit.rework.kits;
 
+import java.util.Arrays;
+import java.util.List;
+import de.fel1x.teamcrimx.crimxpaper.utils.Titles;
+import de.fel1x.teamcrimx.crimxpaper.utils.ProgressBar;
+import de.fel1x.teamcrimx.crimxapi.text.Prefix;
+import de.fel1x.teamcrimx.crimxapi.text.Messages;
+import de.fel1x.teamcrimx.mlgwars.utils.MlgActionbar;
 import com.destroystokyo.paper.ParticleBuilder;
 import de.fel1x.teamcrimx.mlgwars.MlgWars;
 import de.fel1x.teamcrimx.mlgwars.kit.rework.Kit;
@@ -139,7 +146,7 @@ public class CounterStrikeKit extends Kit {
             new BukkitRunnable() {
                 @Override
                 public void run() {
-                    new ParticleBuilder(Particle.EXPLOSION_HUGE)
+                    new ParticleBuilder(Particle.EXPLOSION_EMITTER)
                             .location(snowball.getLocation().clone().add(0, 2, 0))
                             .count(3)
                             .spawn();

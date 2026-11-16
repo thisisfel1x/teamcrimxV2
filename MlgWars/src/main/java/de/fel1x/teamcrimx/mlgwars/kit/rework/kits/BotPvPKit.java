@@ -1,9 +1,15 @@
 package de.fel1x.teamcrimx.mlgwars.kit.rework.kits;
 
+import java.util.Arrays;
+import de.fel1x.teamcrimx.crimxpaper.utils.Titles;
+import de.fel1x.teamcrimx.crimxpaper.utils.ProgressBar;
+import de.fel1x.teamcrimx.crimxapi.text.Prefix;
+import de.fel1x.teamcrimx.crimxapi.text.Messages;
+import de.fel1x.teamcrimx.mlgwars.utils.MlgActionbar;
 import com.destroystokyo.paper.entity.ai.Goal;
 import com.destroystokyo.paper.entity.ai.GoalKey;
 import com.destroystokyo.paper.entity.ai.GoalType;
-import de.fel1x.teamcrimx.crimxapi.utils.ItemBuilder;
+import de.fel1x.teamcrimx.crimxpaper.utils.ItemBuilder;
 import de.fel1x.teamcrimx.mlgwars.MlgWars;
 import de.fel1x.teamcrimx.mlgwars.kit.rework.Kit;
 import de.fel1x.teamcrimx.mlgwars.utils.entites.ZombieEquipment;
@@ -89,7 +95,7 @@ public class BotPvPKit extends Kit {
             egg.getWorld().spawn(egg.getLocation(), Zombie.class, zombie -> {
                 Bukkit.getMobGoals().addGoal(zombie, 1, new FindNextPlayerMobGoal(this.mlgWars, zombie));
 
-                Disguise disguise = new PlayerDisguise(this.player.getName(), this.player.getName());
+                PlayerDisguise disguise = new PlayerDisguise(this.player);
                 disguise.setReplaceSounds(true);
                 DisguiseAPI.disguiseEntity(zombie, disguise);
 
@@ -101,8 +107,8 @@ public class BotPvPKit extends Kit {
                 zombie.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, Integer.MAX_VALUE, 2, true, false));
 
                 try {
-                    zombie.getAttribute(Attribute.GENERIC_ATTACK_SPEED).setBaseValue(24 + this.random.nextInt(5));
-                    zombie.getAttribute(Attribute.GENERIC_MAX_HEALTH).setBaseValue(15 + this.random.nextInt(5));
+                    zombie.getAttribute(Attribute.ATTACK_SPEED).setBaseValue(24 + this.random.nextInt(5));
+                    zombie.getAttribute(Attribute.MAX_HEALTH).setBaseValue(15 + this.random.nextInt(5));
                 } catch (Exception ignored) {}
 
                 zombie.setMetadata(this.player.getName(), new FixedMetadataValue(this.mlgWars, null));

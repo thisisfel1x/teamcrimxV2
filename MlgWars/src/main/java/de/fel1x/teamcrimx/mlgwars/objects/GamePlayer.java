@@ -1,507 +1,160 @@
 package de.fel1x.teamcrimx.mlgwars.objects;
 
-import de.dytanic.cloudnet.driver.CloudNetDriver;
-import de.dytanic.cloudnet.driver.permission.IPermissionGroup;
-import de.dytanic.cloudnet.driver.permission.IPermissionUser;
-import de.dytanic.cloudnet.ext.bridge.player.ICloudPlayer;
-import de.dytanic.cloudnet.ext.bridge.player.IPlayerManager;
-import de.fel1x.teamcrimx.crimxapi.coins.CrimxCoins;
-import de.fel1x.teamcrimx.crimxapi.cosmetic.BaseCosmetic;
-import de.fel1x.teamcrimx.crimxapi.cosmetic.CosmeticCategory;
-import de.fel1x.teamcrimx.crimxapi.cosmetic.WinAnimationCosmetic;
-import de.fel1x.teamcrimx.crimxapi.cosmetic.database.ActiveCosmetics;
-import de.fel1x.teamcrimx.crimxapi.database.mongodb.MongoDBCollection;
-import de.fel1x.teamcrimx.crimxapi.support.CrimxSpigotAPI;
-import de.fel1x.teamcrimx.crimxapi.utils.ItemBuilder;
+import de.fel1x.teamcrimx.crimxapi.CrimxAPI;
+import de.fel1x.teamcrimx.crimxapi.text.Messages;
+import de.fel1x.teamcrimx.crimxapi.text.Prefix;
+import de.fel1x.teamcrimx.crimxpaper.util.Tasks;
+import de.fel1x.teamcrimx.crimxpaper.utils.ItemBuilder;
 import de.fel1x.teamcrimx.mlgwars.Data;
 import de.fel1x.teamcrimx.mlgwars.MlgWars;
 import de.fel1x.teamcrimx.mlgwars.enums.Spawns;
-import de.fel1x.teamcrimx.mlgwars.gamestate.Gamestate;
-import de.fel1x.teamcrimx.mlgwars.kit.Kit;
 import de.fel1x.teamcrimx.mlgwars.kit.rework.InventoryKitManager;
+import de.fel1x.teamcrimx.mlgwars.kit.rework.Kit;
 import de.fel1x.teamcrimx.mlgwars.kit.rework.KitRegistry;
-import de.fel1x.teamcrimx.mlgwars.maphandler.gametype.types.Tournament;
-import de.fel1x.teamcrimx.mlgwars.scoreboard.ScoreboardHandler;
+import de.fel1x.teamcrimx.mlgwars.stats.StatsService;
 import de.fel1x.teamcrimx.mlgwars.utils.MlgActionbar;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
-import org.bson.Document;
-import org.bukkit.*;
+import net.kyori.adventure.text.format.TextDecoration;
+import org.bukkit.Bukkit;
+import org.bukkit.GameMode;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.Sound;
 import org.bukkit.attribute.Attribute;
-import org.bukkit.entity.ExperienceOrb;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.metadata.FixedMetadataValue;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
+import org.jetbrains.annotations.Nullable;
 
-import java.util.HashMap;
-import java.util.Map;
-import java.util.concurrent.ExecutionException;
+import java.util.EnumSet;
+import java.util.Set;
+import java.util.UUID;
 
+/**
+ * Everything MlgWars knows about an online player. The database values are loaded once on join
+ * and kept in memory; changes are written back asynchronously.
+ */
 public class GamePlayer {
+
+    public static final int SLOT_KIT_SELECTION = 0;
+    public static final int SLOT_TEAM_SELECTION = 1;
+    public static final int SLOT_FORCEMAP = 2;
+    public static final int SLOT_MODE_VOTE = 7;
+    public static final int SLOT_SELECTED_KIT = 8;
+
+    private static final ItemStack KIT_SELECTION = new ItemBuilder(Material.CHEST_MINECART)
+            .setName(Messages.itemName("Kitauswahl", NamedTextColor.GREEN)).toItemStack();
+    private static final ItemStack TEAM_SELECTION = new ItemBuilder(Material.AMETHYST_SHARD)
+            .setName(Messages.itemName("Teamauswahl", NamedTextColor.YELLOW)).toItemStack();
+    private static final ItemStack FORCEMAP = new ItemBuilder(Material.REDSTONE_TORCH)
+            .setName(Messages.itemName("Forcemap", NamedTextColor.RED)).toItemStack();
+    private static final ItemStack MODE_VOTE = new ItemBuilder(Material.GLOW_BERRIES)
+            .setName(Messages.itemName("Für Spielmodus abstimmen", NamedTextColor.WHITE)).toItemStack();
+    private static final ItemStack SPECTATOR_COMPASS = new ItemBuilder(Material.COMPASS)
+            .setName(Messages.itemName("Spieler beobachten", NamedTextColor.GREEN)).toItemStack();
 
     private final MlgWars mlgWars;
     private final Data data;
-    private final CrimxCoins crimxCoins;
-
     private final Player player;
-
-    private boolean hasWrittenGG = false;
-    private boolean isActionbarOverridden = false;
-    private KitRegistry selectedKit;
-    private final Map<KitRegistry, Boolean> boughtKits;
-    private long gameStartTime;
-    private Stats stats;
-
-    private de.fel1x.teamcrimx.mlgwars.kit.rework.Kit activeKit;
-
-    private final ScoreboardHandler scoreboardHandler;
-    private int playerMlgWarsTeamId = -1;
-
-    private String formattedChatName;
-
-    private final IPlayerManager playerManager = CloudNetDriver.getInstance().getServicesRegistry().getFirstService(IPlayerManager.class);
-
     private final MlgActionbar mlgActionbar;
+
+    private boolean loaded;
+    private Stats stats = Stats.EMPTY;
+    private final Set<KitRegistry> boughtKits = EnumSet.of(KitRegistry.STARTER);
+    private KitRegistry selectedKit = KitRegistry.STARTER;
+    private Component chatName;
+
+    private @Nullable Kit activeKit;
+    private int playerMlgWarsTeamId = -1;
+    private int gameKills;
+    private boolean hasWrittenGG;
+    private boolean actionbarOverridden;
 
     public GamePlayer(MlgWars mlgWars, Player player) {
         this.mlgWars = mlgWars;
-        this.data = this.mlgWars.getData();
+        this.data = mlgWars.getData();
         this.player = player;
-
-        this.crimxCoins = new CrimxCoins(this.player.getUniqueId());
-        this.scoreboardHandler = this.mlgWars.getScoreboardHandler();
-
-        this.boughtKits = new HashMap<>();
-        this.setFormattedChatName();
-
-        this.data.getGamePlayers().put(this.player.getUniqueId(), this);
-
-        this.mlgActionbar = new MlgActionbar(this.mlgWars, this.player.getUniqueId());
+        this.mlgActionbar = new MlgActionbar(this);
+        this.chatName = Component.text(player.getName(), NamedTextColor.GRAY);
+        this.data.getGamePlayers().put(player.getUniqueId(), this);
     }
 
-    public void initDatabasePlayer() {
-        // Update Kits
-        Bukkit.getScheduler().runTaskAsynchronously(this.mlgWars, () -> {
-            for (KitRegistry kit : KitRegistry.values()) {
-                if(this.mlgWars.getCrimxAPI().getMongoDB().getObjectFromDocumentSync(this.player.getUniqueId(),
-                        MongoDBCollection.MLGWARS,kit.name()) == null) {
-                    this.mlgWars.getCrimxAPI().getMongoDB().insertObjectInDocument(this.player.getUniqueId(),
-                            MongoDBCollection.MLGWARS, kit.name(), this.player.hasPermission("mlgwars.kits"));
-                }
-                boolean bought = (boolean) this.mlgWars.getCrimxAPI().getMongoDB().getObjectFromDocumentSync(this.player.getUniqueId(),
-                        MongoDBCollection.MLGWARS, kit.name());
-                this.boughtKits.put(kit, bought);
-            }
+    // ---------------------------------------------------------------- database
 
-            int kills = (int) this.mlgWars.getCrimxAPI().getMongoDB().getObjectFromDocumentSync(this.player.getUniqueId(),
-                    MongoDBCollection.MLGWARS, "kills");
-            int deaths = (int) this.mlgWars.getCrimxAPI().getMongoDB().getObjectFromDocumentSync(this.player.getUniqueId(),
-                    MongoDBCollection.MLGWARS, "deaths");
-            int gamesPlayed = (int) this.mlgWars.getCrimxAPI().getMongoDB().getObjectFromDocumentSync(this.player.getUniqueId(),
-                    MongoDBCollection.MLGWARS, "gamesPlayed");
-            int gamesWon = (int) this.mlgWars.getCrimxAPI().getMongoDB().getObjectFromDocumentSync(this.player.getUniqueId(),
-                    MongoDBCollection.MLGWARS, "gamesWon");
+    /**
+     * Loads statistics, kits and the rank colored name off the main thread.
+     */
+    public void load() {
+        UUID uniqueId = this.player.getUniqueId();
+        String name = this.player.getName();
+        boolean allKits = this.player.hasPermission("mlgwars.kits");
 
-            int placement = -1;
-            try {
-                placement = this.mlgWars.getRankingPosition(this.player.getUniqueId()).get();
-            } catch (InterruptedException | ExecutionException ignored) {}
+        Tasks.async(() -> {
+            StatsService.PlayerData playerData = this.mlgWars.getStatsService().load(uniqueId, name, allKits);
+            this.chatName = CrimxAPI.get().network().getDisplayName(uniqueId);
+            return playerData;
+        }, playerData -> {
+            this.stats = playerData.stats();
+            this.boughtKits.addAll(playerData.boughtKits());
+            this.selectedKit = playerData.selectedKit();
+            this.loaded = true;
 
-            this.stats = new Stats(kills, deaths, gamesPlayed, gamesWon, placement);
-
-        });
-
-        // Update name if needed
-        this.mlgWars.getCrimxAPI().getMongoDB().getObjectFromDocumentAsync(this.player.getUniqueId(),
-                MongoDBCollection.MLGWARS, "name").thenAccept(name -> {
-            if(!String.valueOf(name).equalsIgnoreCase(this.player.getName())) {
-                this.mlgWars.getCrimxAPI().getMongoDB().insertObjectInDocument(this.player.getUniqueId(),
-                        MongoDBCollection.MLGWARS, "name", this.player.getName());
+            if (this.player.isOnline() && this.mlgWars.getGamestateHandler().isLobbyPhase()) {
+                this.showSelectedKit();
             }
         });
-
-        // Get selected Kit
-        this.mlgWars.getCrimxAPI().getMongoDB().getObjectFromDocumentAsync(this.player.getUniqueId(),
-                MongoDBCollection.MLGWARS, "selectedKit").thenAccept(kit -> {
-            try {
-                this.selectedKit = KitRegistry.valueOf(String.valueOf(kit));
-            } catch (Exception ignored) {
-                this.selectedKit = KitRegistry.STARTER;
-            }
-            if (this.getCurrentGamestate() == Gamestate.IDLE
-                    || this.getCurrentGamestate() == Gamestate.LOBBY) {
-                this.setSelectedKit(this.selectedKit);
-            }
-        });
-
-        // Get total played games
-        this.mlgWars.getCrimxAPI().getMongoDB().getObjectFromDocumentAsync(this.player.getUniqueId(),
-                MongoDBCollection.MLGWARS, "gamesPlayed").thenAccept(gamesPlayed -> {
-            this.player.setMetadata("games", new FixedMetadataValue(this.mlgWars, gamesPlayed));
-        });
-
     }
 
-    private void setFormattedChatName() {
-        IPermissionUser iPermissionUser = CloudNetDriver.getInstance().getPermissionManagement().getUser(this.player.getUniqueId());
-        if (iPermissionUser == null) return;
-        IPermissionGroup permissionGroup = CloudNetDriver.getInstance().getPermissionManagement().getHighestPermissionGroup(iPermissionUser);
-        this.formattedChatName = ChatColor.translateAlternateColorCodes('&', permissionGroup.getDisplay())
-                + this.player.getName() + " §8» §f";
-    }
-
-    public String getFormattedChatName() {
-        return this.formattedChatName;
-    }
-
-    public void connectToService(String serviceName) {
-        ICloudPlayer cloudPlayer = this.playerManager.getOnlinePlayer(this.player.getUniqueId());
-        if(cloudPlayer == null) {
-            this.player.kick(Component.empty());
-            return;
-        }
-        cloudPlayer.getPlayerExecutor().connect(serviceName);
-    }
-
-    public Gamestate getCurrentGamestate() {
-        return this.mlgWars.getGamestateHandler().getGamestate();
-    }
-
-    public ScoreboardHandler getScoreboardHandler() {
-        return this.scoreboardHandler;
-    }
-
-    public Map<KitRegistry, Boolean> getBoughtKits() {
-        return this.boughtKits;
-    }
-
-    public de.fel1x.teamcrimx.mlgwars.kit.rework.Kit getActiveKit() {
-        return this.activeKit;
-    }
-
-    public void setActiveKit(de.fel1x.teamcrimx.mlgwars.kit.rework.Kit activeKit) {
-        this.activeKit = activeKit;
-    }
-
-    public boolean isPlayer() {
-        return this.data.getPlayers().contains(this.player);
-    }
-
-    public MlgActionbar getMlgActionbar() {
-        return mlgActionbar;
-    }
-
-    public void updateOnlineTime() {
-        Bukkit.getScheduler().runTaskAsynchronously(this.mlgWars, () -> {
-           Object onlineTimeInMillis = this.mlgWars.getCrimxAPI().getMongoDB().getObjectFromDocumentSync(this.player.getUniqueId(),
-                   MongoDBCollection.USERS, "onlinetime");
-            if(onlineTimeInMillis == null) {
-                return;
-            }
-            long onlineTime;
-            try {
-                onlineTime = (long) onlineTimeInMillis;
-            } catch (Exception ignored) {
-                onlineTime = Integer.toUnsignedLong((Integer) onlineTimeInMillis);
-            }
-
-            long timePlayed = System.currentTimeMillis() - this.gameStartTime;
-            long added = timePlayed + onlineTime;
-
-            this.mlgWars.getCrimxAPI().getMongoDB().insertObjectInDocument(this.player.getUniqueId(),
-                    MongoDBCollection.USERS, "onlinetime", added);
-        });
-    }
-
-    public void saveStats() {
-        Document toUpdate = new Document();
-        toUpdate.append("kills", this.stats.getKills())
-                .append("deaths", this.stats.getDeaths())
-                .append("gamesPlayed", this.stats.getGamesPlayed())
-                .append("gamesWon", this.stats.getGamesWon());
-
-        this.mlgWars.getCrimxAPI().getMongoDB().updateDocumentInCollectionSync(this.player.getUniqueId(),
-                MongoDBCollection.MLGWARS, toUpdate);
-
-        if(this.mlgWars.getGameType() instanceof Tournament) {
-            int currentPoints = (int) this.mlgWars.getCrimxAPI().getMongoDB().getObjectFromDocumentSync(this.player.getUniqueId(),
-                    MongoDBCollection.MLGWARS_TOURNAMENT, "points");
-            currentPoints = currentPoints + this.stats.getGamePoints() + (this.stats.isWin() ? 1 : 0);
-            toUpdate.append("points", currentPoints);
-
-            this.mlgWars.getCrimxAPI().getMongoDB().updateDocumentInCollectionSync(this.player.getUniqueId(),
-                    MongoDBCollection.MLGWARS_TOURNAMENT, toUpdate);
-        }
-    }
-
-    public void setGameStartTime(long gameStartTime) {
-        this.gameStartTime = gameStartTime;
-    }
-
-    public void addToPlayers() {
-        this.data.getPlayers().add(this.player);
-    }
-
-    public void removeFromPlayers() {
-        this.data.getPlayers().remove(this.player);
-    }
-
-    public boolean isSpectator() {
-        return this.data.getSpectators().contains(this.player);
-    }
-
-    public void addToSpectators() {
-        this.data.getSpectators().add(this.player);
-    }
-
-    public void removeFromSpectators() {
-        this.data.getSpectators().remove(this.player);
-    }
-
-    public CrimxCoins getCrimxCoins() {
-        return this.crimxCoins;
+    public boolean isLoaded() {
+        return this.loaded;
     }
 
     public Stats getStats() {
         return this.stats;
     }
 
-    public boolean isActionbarOverridden() {
-        return this.isActionbarOverridden;
+    /**
+     * Counts a kill, death, played or won game - in memory and in the database.
+     *
+     * @param field one of the field constants of {@link StatsService}
+     */
+    public void incrementStat(String field) {
+        this.stats = switch (field) {
+            case StatsService.KILLS -> new Stats(this.stats.kills() + 1, this.stats.deaths(), this.stats.gamesPlayed(),
+                    this.stats.gamesWon(), this.stats.placement());
+            case StatsService.DEATHS -> new Stats(this.stats.kills(), this.stats.deaths() + 1, this.stats.gamesPlayed(),
+                    this.stats.gamesWon(), this.stats.placement());
+            case StatsService.GAMES_PLAYED -> new Stats(this.stats.kills(), this.stats.deaths(),
+                    this.stats.gamesPlayed() + 1, this.stats.gamesWon(), this.stats.placement());
+            case StatsService.GAMES_WON -> new Stats(this.stats.kills(), this.stats.deaths(), this.stats.gamesPlayed(),
+                    this.stats.gamesWon() + 1, this.stats.placement());
+            default -> throw new IllegalArgumentException(field);
+        };
+
+        UUID uniqueId = this.player.getUniqueId();
+        Tasks.async(() -> this.mlgWars.getStatsService().increment(uniqueId, field));
     }
 
-    public void setActionbarOverridden(boolean actionbarOverridden) {
-        this.isActionbarOverridden = actionbarOverridden;
+    public void addTournamentPoints(int points) {
+        UUID uniqueId = this.player.getUniqueId();
+        String name = this.player.getName();
+        Tasks.async(() -> this.mlgWars.getStatsService().addTournamentPoints(uniqueId, name, points));
     }
 
-    public void cleanUpOnJoin() {
-
-        this.player.setMetadata("kills", new FixedMetadataValue(this.mlgWars, 0));
-
-        this.player.getInventory().clear();
-        this.player.getInventory().setArmorContents(null);
-
-        this.player.setGameMode(GameMode.ADVENTURE);
-
-        this.player.setHealth(20);
-        this.player.setFoodLevel(25);
-
-        this.player.setLevel(0);
-        this.player.setExp(0);
-
-        this.player.setFlying(false);
-        this.player.setAllowFlight(false);
-        this.player.setFlying(false);
-
-        //this.player.getAttribute(Attribute.GENERIC_ATTACK_SPEED).setBaseValue(24);
-
-        this.player.getActivePotionEffects().forEach(potionEffect -> this.player.removePotionEffect(potionEffect.getType()));
-
-        Bukkit.getOnlinePlayers().forEach(onlinePlayers -> {
-            onlinePlayers.showPlayer(this.mlgWars, this.player);
-            this.player.showPlayer(this.mlgWars, onlinePlayers);
-        });
-
+    /**
+     * Gives coins to the player (off the main thread, atomic).
+     */
+    public void addCoins(int amount) {
+        UUID uniqueId = this.player.getUniqueId();
+        Tasks.async(() -> CrimxAPI.get().coins().add(uniqueId, amount));
     }
 
-    public void cleanUpOnQuit() {
-        this.removeFromPlayers();
-        this.activeKit.disableKit();
+    // ---------------------------------------------------------------- kits
 
-        Location lastLocation = this.player.getLocation();
-
-        for (ItemStack content : this.getPlayer().getInventory().getContents()) {
-            if(content == null) {
-                continue;
-            }
-            lastLocation.getWorld().dropItemNaturally(lastLocation, content);
-        }
-        lastLocation.getWorld().spawn(lastLocation,
-                ExperienceOrb.class, experienceOrb -> experienceOrb.setExperience(this.player.getTotalExperience()));
-
-        int playersLeft = this.mlgWars.getData().getPlayers().size();
-
-        Gamestate gamestate = this.mlgWars.getGamestateHandler().getGamestate();
-
-        if (gamestate == Gamestate.DELAY || gamestate == Gamestate.PREGAME || gamestate == Gamestate.INGAME) {
-            String playersLeftMessage = null;
-
-            this.mlgWars.getData().getGameTeams().get(this.playerMlgWarsTeamId)
-                    .getAlivePlayers().remove(this.player);
-            this.mlgWars.getData().getGameTeams().get(this.playerMlgWarsTeamId)
-                    .getTeamPlayers().remove(this.player);
-
-            if (this.mlgWars.getData().getGameTeams().get(this.playerMlgWarsTeamId)
-                    .getAlivePlayers().isEmpty()) {
-                this.mlgWars.getData().getGameTeams().remove(this.playerMlgWarsTeamId);
-            }
-
-            if (this.mlgWars.getTeamSize() > 1) {
-                if (this.playerMlgWarsTeamId != - 1) {
-                    playersLeftMessage = "§a" + playersLeft + " Spieler verbleiben §8(§a"
-                            + this.mlgWars.getData().getGameTeams().size() + " Teams§8)";
-                }
-            } else if (this.mlgWars.getTeamSize() == 1) {
-                playersLeftMessage = "§a" + playersLeft + " Spieler verbleiben";
-            }
-
-            if (playersLeftMessage != null && playersLeft > 1) {
-                Bukkit.broadcastMessage(this.mlgWars.getPrefix() + playersLeftMessage);
-            }
-        } else if (gamestate == Gamestate.IDLE || gamestate == Gamestate.LOBBY) {
-                if (this.playerMlgWarsTeamId != -1) {
-                    this.mlgWars.getData().getGameTeams().get(this.playerMlgWarsTeamId)
-                            .getTeamPlayers().remove(this.player);
-
-                    this.mlgWars.getTeamReworkInventory().getGui().updateItem(this.playerMlgWarsTeamId, // Update inventory item with
-                            this.mlgWars.getData().getGameTeams().get(this.playerMlgWarsTeamId).getGUIItemStack());  // player team list
-
-                    this.playerMlgWarsTeamId = -1;
-                }
-        }
-    }
-
-    public void setJoinItems() {
-
-        this.player.getInventory().setItem(0, new ItemBuilder(Material.CHEST_MINECART).setName("§8● §aKitauswahl").toItemStack());
-
-        if (this.player.hasPermission("mlgwars.forcemap") || this.player.isOp()) {
-            int slot = 2; //this.mlgWars.getTeamSize() > 1 ? 2 : 1;
-            this.player.getInventory().setItem(slot, new ItemBuilder(Material.REDSTONE_TORCH).setName("§8● §cForcemap").toItemStack());
-        }
-
-        if(this.mlgWars.getTeamSize() == 1) {
-            this.player.getInventory().setItem(7, new ItemBuilder(Material.GLOW_BERRIES)
-                    .setName("§8● §fFür Spielmodus abstimmen").toItemStack());
-        }
-
-        //if (this.mlgWars.getTeamSize() > 1) {
-            this.player.getInventory().setItem(1, new ItemBuilder(Material.AMETHYST_SHARD).setName("§8● §eTeamauswahl").toItemStack());
-        //}
-
-    }
-
-    public void teleport(Spawns spawns) {
-        try {
-            Bukkit.getScheduler().runTaskLater(this.mlgWars, () -> this.player.teleport(spawns.getLocation()), 1L);
-        } catch (NullPointerException exception) {
-            this.player.sendMessage(this.mlgWars.getPrefix() + "§cEin Fehler ist aufgetreten!");
-            exception.printStackTrace();
-        }
-    }
-
-
-    public void activateSpectatorMode() {
-
-        this.player.setGameMode(GameMode.ADVENTURE);
-
-        this.player.getInventory().clear();
-        this.player.getInventory().setArmorContents(null);
-
-        this.player.setHealth(20);
-        this.player.setFoodLevel(25);
-
-        this.player.setLevel(0);
-        this.player.setExp(0);
-
-        this.player.getActivePotionEffects().forEach(potionEffect -> this.player.removePotionEffect(potionEffect.getType()));
-        this.player.addPotionEffect(new PotionEffect(PotionEffectType.INVISIBILITY, Integer.MAX_VALUE, 0, true, false));
-
-        this.player.setAllowFlight(true);
-        this.player.setFlying(true);
-
-        this.player.setPlayerListName("§o§8[§4✖§8] §7" + this.player.getName());
-
-        this.player.getInventory().setItem(0, new ItemBuilder(Material.COMPASS)
-                .setName("§8● §aSpieler beobachten")
-                .toItemStack());
-
-        this.player.setFlying(true);
-
-    }
-
-    public void activateSpectatorModeOnJoin() {
-
-        this.player.setGameMode(GameMode.ADVENTURE);
-
-        this.player.getInventory().clear();
-        this.player.getInventory().setArmorContents(null);
-
-        this.player.setHealth(20);
-        this.player.setFoodLevel(25);
-
-        this.player.setLevel(0);
-        this.player.setExp(0);
-
-        this.player.setFireTicks(0);
-
-        this.player.getActivePotionEffects().forEach(potionEffect -> this.player.removePotionEffect(potionEffect.getType()));
-        this.player.addPotionEffect(new PotionEffect(PotionEffectType.INVISIBILITY, Integer.MAX_VALUE, 0, true, false));
-
-        this.player.setAllowFlight(true);
-        this.player.setFlying(true);
-
-        this.player.setPlayerListName("§o§8[§4✖§8] §7" + this.player.getName());
-
-        this.player.getInventory().setItem(0, new ItemBuilder(Material.COMPASS)
-                .setName("§8● §aSpieler beobachten")
-                .toItemStack());
-
-        Bukkit.getScheduler().runTaskLater(this.mlgWars, () -> {
-            this.player.setAllowFlight(true);
-            this.player.setFlying(true);
-        }, 40L);
-
-        this.removeFromPlayers();
-        this.addToSpectators();
-
-        this.data.getPlayers().forEach(ingamePlayer -> ingamePlayer.hidePlayer(this.player));
-        this.data.getSpectators().forEach(this.player::showPlayer);
-
-    }
-
-    public void onDeath() {
-        // Disable kit
-        try {
-            this.activeKit.disableKit();
-        } catch (Exception exception) {
-            this.player.sendMessage(this.mlgWars.getPrefix() + "§cEin Fehler beim deaktivieren deines Kits ist aufgetreten:");
-            this.player.sendMessage("§c" + exception.getMessage());
-        }
-
-        this.player.setAllowFlight(true);
-        this.player.setFlying(true);
-
-        this.removeFromPlayers();
-        this.addToSpectators();
-
-        this.data.getPlayers().forEach(ingamePlayer -> ingamePlayer.hidePlayer(this.mlgWars, this.player));
-        this.data.getSpectators().forEach(spectators -> spectators.showPlayer(this.mlgWars, this.player));
-
-        this.stats.increaseDeathsByOne();
-        this.saveStats();
-    }
-
-    public void createPlayerData() {
-        this.player.sendMessage(this.mlgWars.getPrefix() + "§7Nutzerdaten werden angelegt...");
-
-        Document basicDBObject = new Document("_id", this.player.getUniqueId().toString())
-                .append("name", this.player.getName())
-                .append("kills", 0)
-                .append("deaths", 0)
-                .append("gamesPlayed", 0)
-                .append("gamesWon", 0)
-                .append("selectedKit", Kit.STARTER.name());
-
-        for (KitRegistry kit : KitRegistry.values()) {
-            basicDBObject.append(kit.name(), this.player.hasPermission("mlgwars.kits")
-                    || (kit == KitRegistry.STARTER));
-        }
-
-        this.mlgWars.getCrimxAPI().getMongoDB().insertDocumentInCollectionSync(basicDBObject, MongoDBCollection.MLGWARS);
-        this.player.sendMessage(this.mlgWars.getPrefix() + "§7Nutzerdaten wurden erfolgreich angelegt!");
+    public Set<KitRegistry> getBoughtKits() {
+        return this.boughtKits;
     }
 
     public KitRegistry getSelectedKit() {
@@ -509,27 +162,152 @@ public class GamePlayer {
     }
 
     public InventoryKitManager.InventoryKit getSelectedInventoryKit() {
-        return this.mlgWars.getInventoryKitManager().getAvailableKits().get(this.selectedKit);
+        return this.mlgWars.getInventoryKitManager().get(this.selectedKit);
     }
 
-    public void setSelectedKit(KitRegistry kitRegistry) {
-        this.selectedKit = kitRegistry;
+    public void setSelectedKit(KitRegistry kit) {
+        this.selectedKit = kit;
+        this.showSelectedKit();
 
-        InventoryKitManager.InventoryKit selectedKit = this.mlgWars.getInventoryKitManager().getAvailableKits().get(kitRegistry);
-
-        this.player.getInventory().setItem(8, selectedKit.toItemStack());
-        this.scoreboardHandler.updateBoard(this.player, selectedKit.getScoreboardName(), "kit");
-
-        this.mlgWars.getCrimxAPI().getMongoDB().insertObjectInDocumentAsync(this.player.getUniqueId(),
-                MongoDBCollection.MLGWARS, "selectedKit", kitRegistry.name());
+        UUID uniqueId = this.player.getUniqueId();
+        Tasks.async(() -> this.mlgWars.getStatsService().setSelectedKit(uniqueId, kit));
     }
 
-    public void setLobbyScoreboard() {
-        this.scoreboardHandler.setLobbyScoreboard(this.player);
+    private void showSelectedKit() {
+        this.player.getInventory().setItem(SLOT_SELECTED_KIT, this.getSelectedInventoryKit().toItemStack());
+        this.mlgWars.getScoreboardHandler().updateKit(this.player);
     }
 
-    public void setInGameScoreboard() {
-        this.scoreboardHandler.setIngameScoreboard(this.player);
+    /**
+     * Buys a kit. The coins are only removed if the balance is high enough.
+     */
+    public void unlockKit(KitRegistry kit) {
+        this.player.closeInventory();
+        if (this.boughtKits.contains(kit)) {
+            return;
+        }
+
+        InventoryKitManager.InventoryKit inventoryKit = this.mlgWars.getInventoryKitManager().get(kit);
+        UUID uniqueId = this.player.getUniqueId();
+
+        Tasks.async(() -> {
+            boolean paid = CrimxAPI.get().coins().remove(uniqueId, inventoryKit.getKitCost()).isPresent();
+            if (paid) {
+                this.mlgWars.getStatsService().unlockKit(uniqueId, kit);
+            }
+            return paid;
+        }, paid -> {
+            if (!paid) {
+                this.player.playSound(this.player.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 2, 0.5f);
+                this.player.sendMessage(Messages.error(Prefix.MLGWARS, "Du hast nicht genügend Coins"));
+                return;
+            }
+
+            this.boughtKits.add(kit);
+            this.mlgWars.getKitInventory().invalidate(this.player);
+            this.player.playSound(this.player.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 2, 0.5f);
+            this.player.sendMessage(Messages.info(Prefix.MLGWARS, "Du hast erfolgreich [",
+                    inventoryKit.getKitName(), "] freigeschaltet"));
+            if (this.mlgWars.getGamestateHandler().isLobbyPhase()) {
+                this.setSelectedKit(kit);
+            }
+        });
+    }
+
+    public @Nullable Kit getActiveKit() {
+        return this.activeKit;
+    }
+
+    public void setActiveKit(@Nullable Kit activeKit) {
+        this.activeKit = activeKit;
+    }
+
+    public void disableKit() {
+        if (this.activeKit != null) {
+            try {
+                this.activeKit.disableKit();
+            } catch (RuntimeException exception) {
+                this.mlgWars.getSLF4JLogger().warn("Could not disable kit of {}", this.player.getName(), exception);
+            }
+            this.activeKit = null;
+        }
+    }
+
+    // ---------------------------------------------------------------- teams
+
+    public int getPlayerMlgWarsTeamId() {
+        return this.playerMlgWarsTeamId;
+    }
+
+    public @Nullable MlgWarsTeam getTeam() {
+        return this.data.getGameTeams().get(this.playerMlgWarsTeamId);
+    }
+
+    /**
+     * Moves the player into a team.
+     *
+     * @return {@code false} if the team is full or the player is already a member
+     */
+    public boolean setTeam(MlgWarsTeam team) {
+        if (team.getId() == this.playerMlgWarsTeamId || team.isFull()) {
+            return false;
+        }
+        this.leaveTeam();
+        this.playerMlgWarsTeamId = team.getId();
+        team.getTeamPlayers().add(this.player);
+        return true;
+    }
+
+    public void leaveTeam() {
+        MlgWarsTeam team = this.getTeam();
+        if (team != null) {
+            team.getTeamPlayers().remove(this.player);
+            team.getAlivePlayers().remove(this.player);
+        }
+        this.playerMlgWarsTeamId = -1;
+    }
+
+    /** Forgets the team without touching it - used when all teams were rebuilt. */
+    public void clearTeam() {
+        this.playerMlgWarsTeamId = -1;
+    }
+
+    // ---------------------------------------------------------------- state
+
+    public Player getPlayer() {
+        return this.player;
+    }
+
+    public boolean isPlayer() {
+        return this.data.getPlayers().contains(this.player);
+    }
+
+    public boolean isSpectator() {
+        return this.data.getSpectators().contains(this.player);
+    }
+
+    public int getGameKills() {
+        return this.gameKills;
+    }
+
+    public void addGameKill() {
+        this.gameKills++;
+    }
+
+    public Component getChatName() {
+        return this.chatName;
+    }
+
+    public MlgActionbar getMlgActionbar() {
+        return this.mlgActionbar;
+    }
+
+    public boolean isActionbarOverridden() {
+        return this.actionbarOverridden;
+    }
+
+    public void setActionbarOverridden(boolean actionbarOverridden) {
+        this.actionbarOverridden = actionbarOverridden;
     }
 
     public boolean hasWrittenGG() {
@@ -540,131 +318,77 @@ public class GamePlayer {
         this.hasWrittenGG = hasWrittenGG;
     }
 
-    public void unlockKit(KitRegistry kitRegistry) {
-        this.player.closeInventory();
+    // ---------------------------------------------------------------- player handling
 
-        InventoryKitManager.InventoryKit inventoryKit = this.mlgWars.getInventoryKitManager().getAvailableKits().get(kitRegistry);
-        CrimxCoins crimxCoins = new CrimxCoins(this.player.getUniqueId());
+    /**
+     * Resets inventory, health, effects and visibility.
+     */
+    public void reset() {
+        this.player.getInventory().clear();
+        this.player.getInventory().setArmorContents(null);
+        this.player.setGameMode(GameMode.ADVENTURE);
+        this.player.setHealth(this.player.getAttribute(Attribute.MAX_HEALTH).getValue());
+        this.player.setFoodLevel(20);
+        this.player.setLevel(0);
+        this.player.setExp(0);
+        this.player.setFireTicks(0);
+        this.player.setGlowing(false);
+        this.player.setAllowFlight(false);
+        this.player.setFlying(false);
+        this.player.getActivePotionEffects().forEach(effect -> this.player.removePotionEffect(effect.getType()));
 
-        int currentCoins = crimxCoins.getCoinsSync();
-        int requiredCoins = inventoryKit.getKitCost();
-
-        if (currentCoins >= requiredCoins) {
-            this.player.sendMessage(this.mlgWars.prefix()
-                    .append(Component.text("Du hast erfolgreich [", NamedTextColor.GRAY)
-                    .append(inventoryKit.getKitName().color(NamedTextColor.YELLOW))
-                    .append(Component.text("] freigeschalten", NamedTextColor.GRAY))));
-
-            this.player.playSound(this.player.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 2, 0.5f);
-
-            crimxCoins.removeCoinsAsync(requiredCoins);
-            this.mlgWars.getCrimxAPI().getMongoDB().insertObjectInDocument(this.player.getUniqueId(),
-                    MongoDBCollection.MLGWARS, kitRegistry.name(), true);
-
-            this.setSelectedKit(kitRegistry);
-            this.boughtKits.put(kitRegistry, true);
-
-        } else {
-            this.player.playSound(this.player.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 2, 0.5f);
-            this.player.sendMessage(this.mlgWars.getPrefix() + "§7Du hast nicht genügend Coins!");
+        for (Player other : Bukkit.getOnlinePlayers()) {
+            other.showPlayer(this.mlgWars, this.player);
+            this.player.showPlayer(this.mlgWars, other);
         }
     }
 
-    public int setTeam(MlgWarsTeam mlgWarsTeam) {
-        this.player.closeInventory();
+    public void setJoinItems() {
+        this.player.getInventory().setItem(SLOT_KIT_SELECTION, KIT_SELECTION);
+        this.player.getInventory().setItem(SLOT_TEAM_SELECTION, TEAM_SELECTION);
+        if (this.player.hasPermission("mlgwars.forcemap")) {
+            this.player.getInventory().setItem(SLOT_FORCEMAP, FORCEMAP);
+        }
+        if (this.mlgWars.getTeamSize() == 1) {
+            this.player.getInventory().setItem(SLOT_MODE_VOTE, MODE_VOTE);
+        }
+        this.player.getInventory().setItem(SLOT_SELECTED_KIT, this.getSelectedInventoryKit().toItemStack());
+    }
 
-        if(mlgWarsTeam.getId() == this.playerMlgWarsTeamId) {
-            return -1;
+    public void teleport(Spawns spawn) {
+        Location location = spawn.getLocation();
+        if (location == null) {
+            this.player.sendMessage(Messages.error(Prefix.MLGWARS, "Dieser Spawn wurde nicht gesetzt"));
+            return;
+        }
+        this.player.teleport(location);
+    }
+
+    /**
+     * Turns the player into an invisible, flying spectator who is hidden from living players.
+     */
+    public void activateSpectatorMode() {
+        this.data.getPlayers().remove(this.player);
+        if (!this.data.getSpectators().contains(this.player)) {
+            this.data.getSpectators().add(this.player);
         }
 
-        if(mlgWarsTeam.getTeamPlayers().size() == mlgWarsTeam.getMaxPlayers()) {
-            this.player.sendMessage(this.mlgWars.prefix().append(this.mlgWars.miniMessage()
-                    .deserialize("<#" + mlgWarsTeam.getColor().getRGB() + ">Team " + mlgWarsTeam.getTeamId()
-                            + " <gray>ist bereits voll")));
-            return -1;
+        this.reset();
+        this.player.addPotionEffect(new PotionEffect(PotionEffectType.INVISIBILITY, PotionEffect.INFINITE_DURATION, 0, true, false));
+        this.player.setAllowFlight(true);
+        this.player.setFlying(true);
+        this.player.getInventory().setItem(0, SPECTATOR_COMPASS);
+        this.player.playerListName(Component.text().decorate(TextDecoration.ITALIC)
+                .append(Component.text("[", NamedTextColor.DARK_GRAY))
+                .append(Component.text("✖", NamedTextColor.DARK_RED))
+                .append(Component.text("] ", NamedTextColor.DARK_GRAY))
+                .append(Component.text(this.player.getName(), NamedTextColor.GRAY)).build());
+
+        for (Player alive : this.data.getPlayers()) {
+            alive.hidePlayer(this.mlgWars, this.player);
         }
-
-        if(this.playerMlgWarsTeamId != -1) {
-            this.data.getGameTeams().get(this.playerMlgWarsTeamId).getTeamPlayers().remove(this.player);
-        }
-
-        int oldSlot = this.playerMlgWarsTeamId;
-
-        this.playerMlgWarsTeamId = mlgWarsTeam.getId();
-        this.data.getGameTeams().get(this.playerMlgWarsTeamId).getTeamPlayers().add(this.player);
-
-        this.player.setMetadata("team", new FixedMetadataValue(this.mlgWars, this.playerMlgWarsTeamId));
-
-        this.player.sendMessage(this.mlgWars.getPrefix() + "§7Du bist nun in §aTeam #" + mlgWarsTeam.getTeamId());
-
-        return oldSlot;
-    }
-
-    public void checkForTeam() {
-        if (this.playerMlgWarsTeamId == -1) {
-            for (MlgWarsTeam value : this.data.getGameTeams().values()) {
-                if (!value.getTeamPlayers().contains(this.player)
-                        && value.getTeamPlayers().size() != value.getMaxPlayers()) {
-                    this.setTeam(value);
-                    this.player.playerListName(this.player.name().color(NamedTextColor.WHITE));
-                    break;
-                }
-            }
-        }
-    }
-
-    public int getPlayerMlgWarsTeamId() {
-        return this.playerMlgWarsTeamId;
-    }
-
-    public Player getPlayer() {
-        return this.player;
-    }
-
-    // TEMPORARY
-    public void stopCosmetics() {
-        ActiveCosmetics activeCosmetics = CrimxSpigotAPI.getInstance().getActiveCosmeticsHashMap().get(this.player.getUniqueId());
-        for (CosmeticCategory value : CosmeticCategory.values()) {
-            BaseCosmetic baseCosmetic = activeCosmetics.getSelectedCosmetic().get(value);
-            if(baseCosmetic == null || baseCosmetic.getCosmeticCategory() == CosmeticCategory.WIN_ANIMATION) {
-                continue;
-            }
-            baseCosmetic.stopCosmetic(this.player);
-        }
-    }
-
-    @Deprecated
-    // fix cosmetic system lol its not pausing just stopping
-    public void startCosmetics() {
-        /*ActiveCosmetics activeCosmetics = CrimxSpigotAPI.getInstance().getActiveCosmeticsHashMap().get(this.player.getUniqueId());
-        for (CosmeticCategory value : CosmeticCategory.values()) {
-            BaseCosmetic baseCosmetic = activeCosmetics.getSelectedCosmetic().get(value);
-            if(baseCosmetic == null) {
-                continue;
-            }
-            baseCosmetic.startCosmetic(this.player);
-        } */
-    }
-
-    public void createTournamentData() {
-        Document basicDBObject = new Document("_id", this.player.getUniqueId().toString())
-                .append("name", this.player.getName())
-                .append("kills", 0)
-                .append("deaths", 0)
-                .append("gamesPlayed", 0)
-                .append("gamesWon", 0)
-                .append("points", 0);
-
-        this.mlgWars.getCrimxAPI().getMongoDB().insertDocumentInCollectionSync(basicDBObject, MongoDBCollection.MLGWARS_TOURNAMENT);
-    }
-
-    public void winAnimation() {
-        ActiveCosmetics activeCosmetics = CrimxSpigotAPI.getInstance().getActiveCosmeticsHashMap().get(this.player.getUniqueId());
-        BaseCosmetic baseCosmetic = activeCosmetics.getSelectedCosmetic().get(CosmeticCategory.WIN_ANIMATION);
-        if(baseCosmetic != null) {
-            if(baseCosmetic instanceof WinAnimationCosmetic winAnimationCosmetic) {
-                winAnimationCosmetic.win();
-            }
+        for (Player spectator : this.data.getSpectators()) {
+            this.player.showPlayer(this.mlgWars, spectator);
         }
     }
 }

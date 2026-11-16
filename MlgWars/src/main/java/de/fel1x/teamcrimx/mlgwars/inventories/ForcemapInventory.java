@@ -1,87 +1,75 @@
 package de.fel1x.teamcrimx.mlgwars.inventories;
 
-import de.fel1x.teamcrimx.crimxapi.utils.ItemBuilder;
+import de.fel1x.teamcrimx.crimxapi.text.Messages;
+import de.fel1x.teamcrimx.crimxapi.text.Prefix;
+import de.fel1x.teamcrimx.crimxpaper.utils.ItemBuilder;
 import de.fel1x.teamcrimx.mlgwars.MlgWars;
-import de.fel1x.teamcrimx.mlgwars.enums.Size;
-import de.fel1x.teamcrimx.mlgwars.maphandler.MapHandler;
-import fr.minuskube.inv.ClickableItem;
-import fr.minuskube.inv.SmartInventory;
-import fr.minuskube.inv.content.InventoryContents;
-import fr.minuskube.inv.content.InventoryProvider;
+import de.fel1x.teamcrimx.mlgwars.objects.GameMap;
+import dev.triumphteam.gui.guis.Gui;
+import dev.triumphteam.gui.guis.GuiItem;
+import dev.triumphteam.gui.guis.PaginatedGui;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import org.bukkit.Bukkit;
 import org.bukkit.Material;
-import org.bukkit.configuration.file.FileConfiguration;
-import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
 
-import java.io.File;
+/**
+ * Lets team members with permission pick another map. One inventory for everybody, built once -
+ * the maps of a running server never change.
+ */
+public class ForcemapInventory {
 
-@Deprecated
-public class ForcemapInventory implements InventoryProvider {
+    private final MlgWars mlgWars;
+    private final PaginatedGui gui;
 
-    public static final SmartInventory FORCEMAP_INVENTORY = SmartInventory.builder()
-            .id("customInventory")
-            .provider(new ForcemapInventory())
-            .size(5, 9)
-            .title("§8● §cForcemap")
-            .manager(MlgWars.getInstance().getInventoryManager())
-            .build();
+    public ForcemapInventory(MlgWars mlgWars) {
+        this.mlgWars = mlgWars;
+        this.gui = Gui.paginated().title(Component.text("● Forcemap")).rows(4).pageSize(36)
+                .disableAllInteractions().create();
 
-    private final MlgWars mlgWars = MlgWars.getInstance();
-    private final MapHandler mapHandler = new MapHandler();
+        // only maps of the mode this server was started for can ever be forced
+        for (GameMap map : mlgWars.getMapManager().getMaps()) {
+            if (map.size().getTeamSize() != mlgWars.getTeamSize()) {
+                continue;
+            }
+            ItemStack item = new ItemBuilder(Material.PAPER)
+                    .setName(Messages.itemName(map.name(), NamedTextColor.GRAY))
+                    .setLore(Component.empty(),
+                            Messages.join(NamedTextColor.GRAY, "Größe", Prefix.SEPARATOR, Messages.text(map.size().getName(), NamedTextColor.AQUA)),
+                            Messages.join(NamedTextColor.GRAY, "Erbauer", Prefix.SEPARATOR, Messages.text(map.builder(), NamedTextColor.AQUA)),
+                            Component.empty())
+                    .toItemStack();
+            this.gui.addItem(new GuiItem(item, event -> {
+                if (event.getWhoClicked() instanceof Player player) {
+                    player.closeInventory();
+                    this.force(player, map);
+                }
+            }));
+        }
+    }
 
-    @Override
-    public void init(Player player, InventoryContents contents) {
+    public void open(Player player) {
+        this.gui.open(player);
+    }
 
-        File dir = new File("plugins/MlgWars/maps");
-        File[] directoryListing = dir.listFiles();
-
-        if (directoryListing == null) {
-            contents.set(3, 4, ClickableItem.empty(new ItemBuilder(Material.BARRIER).setName("§8● §cKeine Maps vorhanden!").toItemStack()));
+    private void force(Player player, GameMap map) {
+        if (!player.hasPermission("mlgwars.forcemap")) {
             return;
         }
 
-        int column = 0;
-        int row = 0;
-
-        for (File file : directoryListing) {
-            FileConfiguration config = YamlConfiguration.loadConfiguration(file);
-
-            String mapName = config.getString("name");
-            Size size = this.mapHandler.getSize(mapName);
-
-            if(size.getTeamSize() != this.mlgWars.getTeamSize()) {
-                continue;
-            }
-
-            contents.set(row, column, ClickableItem.of(new ItemBuilder(Material.PAPER).setName("§8● §7" + mapName).setLore("", "§7Größe §8● §b" + size.getName(), "").toItemStack(), event -> {
-                player.closeInventory();
-                if (mapName.equalsIgnoreCase(this.mlgWars.getSelectedMap().getMapName())) {
-                    player.sendMessage(this.mlgWars.getPrefix() + "§cDiese Map ist bereits ausgewählt");
-                } else {
-                    if (this.mlgWars.getLobbyCountdown() <= 10) {
-                        player.sendMessage(this.mlgWars.getPrefix() + "§7Du kannst die Map nicht mehr ändern");
-                    } else {
-                        player.sendMessage(this.mlgWars.getPrefix() + "§7Versuche §a'" + mapName + "' §7zu laden!");
-                        //this.mlgWars.getWorldLoader().forceMap(mapName);
-                        this.mlgWars.getGameType().loadMap(mapName); // New GameType Impl
-                        player.sendMessage(this.mlgWars.getPrefix() + "§aDie Map '" + mapName + "' wurde erfolgreich geladen!");
-                    }
-                    player.closeInventory();
-                }
-            }));
-
-            column++;
-
-            if (column == 9) {
-                column = 0;
-                row++;
-            }
+        switch (this.mlgWars.getMapManager().force(map)) {
+            case SUCCESS -> Bukkit.broadcast(Messages.info(Prefix.MLGWARS, "Die Map wurde zu ", Messages.hl(map.name()),
+                    Messages.text(" (" + map.size().getName() + ")", NamedTextColor.DARK_GRAY), " geändert"));
+            case ALREADY_SELECTED -> player.sendMessage(Messages.error(Prefix.MLGWARS, "Diese Map ist bereits ausgewählt"));
+            case WRONG_TEAM_SIZE -> player.sendMessage(Messages.error(Prefix.MLGWARS,
+                    "Diese Map hat eine andere Teamgröße"));
+            case TOO_SMALL -> player.sendMessage(Messages.error(Prefix.MLGWARS,
+                    "Diese Map hat zu wenige Plätze (" + map.size().getName() + ") - es wird niemand für eine Map gekickt"));
+            case TOO_LATE -> player.sendMessage(Messages.error(Prefix.MLGWARS, "Du kannst die Map nicht mehr ändern"));
+            case BROKEN -> player.sendMessage(Messages.error(Prefix.MLGWARS,
+                    "Die Map ist nicht vollständig eingerichtet und konnte nicht geladen werden"));
         }
-
-    }
-
-    @Override
-    public void update(Player player, InventoryContents contents) {
-
     }
 }

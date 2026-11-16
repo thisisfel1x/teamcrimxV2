@@ -1,35 +1,37 @@
 package de.fel1x.teamcrimx.mlgwars.objects;
 
-import de.fel1x.teamcrimx.mlgwars.MlgWars;
-import dev.triumphteam.gui.builder.item.ItemBuilder;
+import de.fel1x.teamcrimx.crimxapi.text.Messages;
+import de.fel1x.teamcrimx.crimxpaper.utils.ItemBuilder;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
-import net.kyori.adventure.text.format.TextDecoration;
-import net.kyori.adventure.text.minimessage.MiniMessage;
+import net.kyori.adventure.text.format.TextColor;
 import org.bukkit.Color;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.meta.LeatherArmorMeta;
 
 import java.util.ArrayList;
 import java.util.List;
 
-public class MlgWarsTeam {
+/**
+ * A team of a round. Solo rounds use teams of size one, so the game logic is the same for
+ * every mode: a team is out when none of its members is alive.
+ */
+public final class MlgWarsTeam {
 
-    private int id;
-    private int teamId;
-    private int maxPlayers;
-    private ArrayList<Player> teamPlayers;
-    private ArrayList<Player> alivePlayers;
-    private final java.awt.Color color;
+    private final int id;
+    private final int maxPlayers;
+    private final TextColor color;
+    private final List<Player> teamPlayers = new ArrayList<>();
+    private final List<Player> alivePlayers = new ArrayList<>();
 
-    public MlgWarsTeam(int id, int teamId, int maxPlayers, ArrayList<Player> teamPlayers, ArrayList<Player> alivePlayers, java.awt.Color color) {
+    /**
+     * @param id    index of the team, starting at 0
+     * @param color unique color of the team
+     */
+    public MlgWarsTeam(int id, int maxPlayers, TextColor color) {
         this.id = id;
-        this.teamId = teamId;
         this.maxPlayers = maxPlayers;
-        this.teamPlayers = teamPlayers;
-        this.alivePlayers = alivePlayers;
         this.color = color;
     }
 
@@ -37,80 +39,56 @@ public class MlgWarsTeam {
         return this.id;
     }
 
-    public void setId(int id) {
-        this.id = id;
-    }
-
+    /** @return the number shown to players ({@code #1, #2, ...}) */
     public int getTeamId() {
-        return this.teamId;
-    }
-
-    public void setTeamId(int teamId) {
-        this.teamId = teamId;
+        return this.id + 1;
     }
 
     public int getMaxPlayers() {
         return this.maxPlayers;
     }
 
-    public void setMaxPlayers(int maxPlayers) {
-        this.maxPlayers = maxPlayers;
-    }
-
-    public ArrayList<Player> getTeamPlayers() {
-        return this.teamPlayers;
-    }
-
-    public void setTeamPlayers(ArrayList<Player> teamPlayers) {
-        this.teamPlayers = teamPlayers;
-    }
-
-    public ArrayList<Player> getAlivePlayers() {
-        return this.alivePlayers;
-    }
-
-    public void setAlivePlayers(ArrayList<Player> alivePlayers) {
-        this.alivePlayers = alivePlayers;
-    }
-
-    public java.awt.Color getColor() {
+    public TextColor getColor() {
         return this.color;
     }
 
-    public ItemStack getGUIItemStack() {
-        this.teamPlayers.removeIf(teamPlayer -> !teamPlayer.isOnline());
-
-        MiniMessage miniMessage = MlgWars.getInstance().miniMessage();
-
-        ItemStack itemStack = new ItemStack(Material.LEATHER_BOOTS);
-        itemStack.editMeta(LeatherArmorMeta.class, leatherArmorMeta -> {
-            leatherArmorMeta.setColor(Color.fromRGB(this.color.getRed(), this.color.getGreen(), this.color.getBlue()));
-        });
-
-        String teamName = "Team #" + this.getTeamId();
-        int color = this.color.darker().darker().getRGB();
-
-        String displayName = "<#" + color + ">" + teamName + "<gray> (" + this.teamPlayers.size() + "/" + this.maxPlayers + " Spieler)";
-        String joinInformation = "<gray>Klicke, um <#" + color + ">" + teamName + "<gray> beizutreten!";
-
-        List<Component> lore = new ArrayList<>();
-        lore.add(Component.empty());
-        for(int i = 0; i < this.maxPlayers; i++) {
-            Player teamPlayer = null;
-            try {
-                teamPlayer = this.getTeamPlayers().get(i);
-            } catch (Exception ignored) {}
-            Component loreDisplayName = teamPlayer != null ? teamPlayer.displayName() : Component.text("-", NamedTextColor.DARK_GRAY);
-            Component completeLore = Component.text("» ", NamedTextColor.GRAY).decoration(TextDecoration.ITALIC, false).append(loreDisplayName);
-            lore.add(completeLore);
-        }
-        lore.add(Component.empty());
-        lore.add(miniMessage.deserialize(joinInformation));
-
-        return ItemBuilder.from(itemStack)
-                .name(miniMessage.deserialize(displayName))
-                .lore(lore)
-                .build();
+    /** @return members of the team, also those who already died */
+    public List<Player> getTeamPlayers() {
+        return this.teamPlayers;
     }
 
+    /** @return members who are still in the round (filled when the round starts) */
+    public List<Player> getAlivePlayers() {
+        return this.alivePlayers;
+    }
+
+    public boolean isFull() {
+        return this.teamPlayers.size() >= this.maxPlayers;
+    }
+
+    public Component getDisplayName() {
+        return Component.text("Team #" + this.getTeamId(), this.color);
+    }
+
+    /**
+     * @return the icon of the team for the team selection, including the current members
+     */
+    public ItemStack getGUIItemStack() {
+        List<Component> lore = new ArrayList<>();
+        lore.add(Component.empty());
+        for (int i = 0; i < this.maxPlayers; i++) {
+            Component member = i < this.teamPlayers.size()
+                    ? this.teamPlayers.get(i).displayName() : Component.text("-", NamedTextColor.DARK_GRAY);
+            lore.add(Messages.join(NamedTextColor.GRAY, "» ", member));
+        }
+        lore.add(Component.empty());
+        lore.add(Messages.join(NamedTextColor.GRAY, "Klicke, um ", this.getDisplayName(), " beizutreten!"));
+
+        return new ItemBuilder(Material.LEATHER_BOOTS)
+                .setLeatherArmorColor(Color.fromRGB(this.color.value()))
+                .setName(Messages.join(NamedTextColor.GRAY, this.getDisplayName(),
+                        " (" + this.teamPlayers.size() + "/" + this.maxPlayers + " Spieler)"))
+                .setLore(lore)
+                .toItemStack();
+    }
 }

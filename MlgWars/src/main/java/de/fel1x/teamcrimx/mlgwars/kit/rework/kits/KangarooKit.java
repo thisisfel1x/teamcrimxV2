@@ -1,10 +1,17 @@
 package de.fel1x.teamcrimx.mlgwars.kit.rework.kits;
 
-import de.fel1x.teamcrimx.crimxapi.utils.ProgressBar;
+import java.util.Arrays;
+import java.util.List;
+import de.fel1x.teamcrimx.crimxpaper.utils.Titles;
+import de.fel1x.teamcrimx.crimxapi.text.Prefix;
+import de.fel1x.teamcrimx.crimxapi.text.Messages;
+import de.fel1x.teamcrimx.mlgwars.utils.MlgActionbar;
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.Component;
+import de.fel1x.teamcrimx.crimxpaper.utils.ProgressBar;
 import de.fel1x.teamcrimx.mlgwars.MlgWars;
 import de.fel1x.teamcrimx.mlgwars.kit.rework.Kit;
 import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
 import org.bukkit.Sound;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -65,12 +72,12 @@ public class KangarooKit extends Kit {
     }
 
     public void runKangarooTask() {
-        this.gamePlayer.getMlgActionbar().sendActionbar(this.player, "§aKänguru  §8● "
-                + ProgressBar.getProgressBar(this.timer, 5, 5,
-                '█', ChatColor.GREEN, ChatColor.DARK_GRAY));
+        this.gamePlayer.getMlgActionbar().sendActionbar(this.player, MlgActionbar.status("Känguru", NamedTextColor.GREEN,
+                ProgressBar.of(this.timer, 5, 5, '█', NamedTextColor.GREEN, NamedTextColor.DARK_GRAY)));
 
         if(this.timer <= 0) {
-            this.gamePlayer.getMlgActionbar().sendActionbar(this.player, "§aKänguru §8● §aBereit");
+            this.gamePlayer.getMlgActionbar().sendActionbar(this.player, MlgActionbar.status("Känguru", NamedTextColor.GREEN,
+                    Component.text("Bereit", NamedTextColor.GREEN)));
             Bukkit.getScheduler().cancelTask(this.taskId);
             this.hasDelay = false;
             this.player.setAllowFlight(true);

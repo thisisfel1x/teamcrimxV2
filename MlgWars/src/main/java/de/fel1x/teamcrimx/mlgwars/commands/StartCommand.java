@@ -1,56 +1,46 @@
 package de.fel1x.teamcrimx.mlgwars.commands;
 
+import de.fel1x.teamcrimx.crimxapi.text.Messages;
+import de.fel1x.teamcrimx.crimxapi.text.Prefix;
 import de.fel1x.teamcrimx.mlgwars.MlgWars;
-import de.fel1x.teamcrimx.mlgwars.gamestate.Gamestate;
 import de.fel1x.teamcrimx.mlgwars.timer.LobbyTimer;
-import org.bukkit.Bukkit;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
-import org.bukkit.entity.Player;
+import org.jetbrains.annotations.NotNull;
 
+/**
+ * {@code /start} shortens the lobby countdown to ten seconds.
+ */
 public class StartCommand implements CommandExecutor {
 
     private final MlgWars mlgWars;
 
     public StartCommand(MlgWars mlgWars) {
         this.mlgWars = mlgWars;
-        this.mlgWars.getCommand("start").setExecutor(this);
     }
 
     @Override
-    public boolean onCommand(CommandSender commandSender, Command command, String string, String[] args) {
-        if (!(commandSender instanceof Player player)) {
-            return false;
+    public boolean onCommand(@NotNull CommandSender sender, @NotNull Command command, @NotNull String label, @NotNull String[] args) {
+        if (!this.mlgWars.getGamestateHandler().isLobbyPhase()) {
+            sender.sendMessage(Messages.error(Prefix.MLGWARS, "Das Spiel läuft bereits"));
+            return true;
+        }
+        if (!this.mlgWars.isPlayable()) {
+            sender.sendMessage(Messages.error(Prefix.MLGWARS, "Der Server ist im Setup oder hat keine Map"));
+            return true;
+        }
+        if (this.mlgWars.getData().getPlayers().size() < 2) {
+            sender.sendMessage(Messages.error(Prefix.MLGWARS, "Es werden mindestens zwei Spieler benötigt"));
+            return true;
+        }
+        if (this.mlgWars.getLobbyCountdown() <= LobbyTimer.LOCK_SECONDS) {
+            sender.sendMessage(Messages.error(Prefix.MLGWARS, "Der Countdown kann nicht mehr verkürzt werden"));
+            return true;
         }
 
-        Gamestate gamestate = this.mlgWars.getGamestateHandler().getGamestate();
-
-        if (!player.hasPermission("mlgwars.start")) {
-            return false;
-        }
-
-        LobbyTimer lobbyTimer = new LobbyTimer();
-
-        if (gamestate != Gamestate.IDLE && gamestate != Gamestate.LOBBY) {
-            player.sendMessage(this.mlgWars.getPrefix() + "§cDas Spiel läuft bereits");
-            return false;
-        }
-
-        if (this.mlgWars.getLobbyCountdown() <= 10) {
-            player.sendMessage(this.mlgWars.getPrefix() + "§7Der Countdown kann nicht mehr verkürzt werden!");
-            return false;
-        }
-
-        if (gamestate == Gamestate.IDLE) {
-            Bukkit.getScheduler().cancelTasks(this.mlgWars);
-            lobbyTimer.start(10);
-            player.sendMessage(this.mlgWars.getPrefix() + "§7Der Countdown wurde verkürzt und das Spiel wird gestartet");
-        } else {
-            Bukkit.getScheduler().cancelTasks(this.mlgWars);
-            lobbyTimer.start(10);
-            player.sendMessage(this.mlgWars.getPrefix() + "§7Der Countdown wurde verkürzt");
-        }
+        this.mlgWars.forceStart();
+        sender.sendMessage(Messages.info(Prefix.MLGWARS, "Der Countdown wurde verkürzt"));
         return true;
     }
 }

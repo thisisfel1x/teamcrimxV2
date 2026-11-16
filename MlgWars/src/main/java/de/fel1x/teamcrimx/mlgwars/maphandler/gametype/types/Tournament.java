@@ -26,7 +26,7 @@ public class Tournament extends SoloGameType {
         super.finish();
 
         Bukkit.getScheduler().runTaskAsynchronously(this.mlgWars, () -> {
-            List<Document> documents = this.mlgWars.getTop(12, true); // todo: better
+            List<Document> documents = this.mlgWars.getStatsService().getTournamentTop(12);
             List<Component> messages = new ArrayList<>();
             messages.add(Component.empty());
             messages.add(Component.text("Turnier - Standings:", NamedTextColor.YELLOW, TextDecoration.BOLD));

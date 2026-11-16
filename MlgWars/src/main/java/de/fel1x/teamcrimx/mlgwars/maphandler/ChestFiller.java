@@ -1,6 +1,8 @@
 package de.fel1x.teamcrimx.mlgwars.maphandler;
 
-import de.fel1x.teamcrimx.crimxapi.utils.ItemBuilder;
+import de.fel1x.teamcrimx.crimxapi.text.Messages;
+import net.kyori.adventure.text.format.NamedTextColor;
+import de.fel1x.teamcrimx.crimxpaper.utils.ItemBuilder;
 import de.fel1x.teamcrimx.mlgwars.MlgWars;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.TextColor;
@@ -9,7 +11,6 @@ import org.bukkit.Material;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.PotionMeta;
-import org.bukkit.potion.PotionData;
 import org.bukkit.potion.PotionType;
 
 import java.util.ArrayList;
@@ -24,7 +25,6 @@ public class ChestFiller {
         ArrayList<ItemStack> items = new ArrayList<>();
 
         for (PotionType potionType : PotionType.values()) {
-            if (potionType == PotionType.UNCRAFTABLE) continue;
             if (potionType == PotionType.WATER) continue;
             if (potionType == PotionType.MUNDANE) continue;
             if (potionType == PotionType.THICK) continue;
@@ -32,7 +32,7 @@ public class ChestFiller {
 
             ItemStack potion = new ItemStack(Material.SPLASH_POTION);
             PotionMeta potionMeta = (PotionMeta) potion.getItemMeta();
-            potionMeta.setBasePotionData(new PotionData(potionType));
+            potionMeta.setBasePotionType(potionType);
             potion.setItemMeta(potionMeta);
 
             potion.setAmount(1);
@@ -44,7 +44,7 @@ public class ChestFiller {
 
         for (int i = 0; i < 20; i++) {
             items.add(new ItemBuilder(Material.TNT, 5 + random.nextInt(20))
-                    .setName("§cInstant TNT").setLore("§7Dieses TNT explodiert sofort")
+                    .setName(Messages.item("Instant TNT", NamedTextColor.RED)).setLore(Messages.item("Dieses TNT explodiert sofort", NamedTextColor.GRAY))
                     .setPDC(MlgWars.getInstance(), "instatnt", "")
                     .toItemStack());
 
@@ -52,28 +52,28 @@ public class ChestFiller {
             items.add(new ItemBuilder(Material.OAK_PLANKS, 20 + random.nextInt(44)).toItemStack());
 
             items.add(new ItemBuilder(Material.TNT, random.nextInt(5) + 1)
-                    .setName("§cVelocity TNT").addGlow().setLore("§7Dieses TNT boostet dich weit")
+                    .setName(Messages.item("Velocity TNT", NamedTextColor.RED)).addGlow().setLore(Messages.item("Dieses TNT boostet dich weit", NamedTextColor.GRAY))
                     .setPDC(MlgWars.getInstance(), "velocitytnt", "")
                     .toItemStack());
             items.add(new ItemBuilder(Material.TNT, 1 + random.nextInt(2))
-                    .setName("§cInstant TNT Boost").setLore("§7Dieses TNT baut einen TNT Boost auf").addGlow()
+                    .setName(Messages.item("Instant TNT Boost", NamedTextColor.RED)).setLore(Messages.item("Dieses TNT baut einen TNT Boost auf", NamedTextColor.GRAY)).addGlow()
                     .setPDC(MlgWars.getInstance(), "instaboost", "")
                     .toItemStack());
             items.add(new ItemBuilder(Material.ARROW, 3 + random.nextInt(6)).toItemStack());
         }
 
         for (int i = 0; i < 5; i++) {
-            items.add(new ItemBuilder(Material.WOODEN_SWORD).addEnchant(Enchantment.DAMAGE_ALL, 2).toItemStack());
-            items.add(new ItemBuilder(Material.STONE_SWORD).addEnchant(Enchantment.DAMAGE_ALL, 1).toItemStack());
-            items.add(new ItemBuilder(Material.GOLDEN_SWORD).addEnchant(Enchantment.DAMAGE_ALL, 1).toItemStack());
+            items.add(new ItemBuilder(Material.WOODEN_SWORD).addEnchant(Enchantment.SHARPNESS, 2).toItemStack());
+            items.add(new ItemBuilder(Material.STONE_SWORD).addEnchant(Enchantment.SHARPNESS, 1).toItemStack());
+            items.add(new ItemBuilder(Material.GOLDEN_SWORD).addEnchant(Enchantment.SHARPNESS, 1).toItemStack());
 
-            items.add(new ItemBuilder(Material.CREEPER_SPAWN_EGG).setColor(50).toItemStack());
-            items.add(new ItemBuilder(Material.SKELETON_SPAWN_EGG).setColor(61).toItemStack());
-            items.add(new ItemBuilder(Material.ZOMBIE_SPAWN_EGG).setColor(60).toItemStack());
+            items.add(new ItemBuilder(Material.CREEPER_SPAWN_EGG).toItemStack());
+            items.add(new ItemBuilder(Material.SKELETON_SPAWN_EGG).toItemStack());
+            items.add(new ItemBuilder(Material.ZOMBIE_SPAWN_EGG).toItemStack());
 
-            items.add(new ItemBuilder(Material.BOW).addGlow().setName("Explosionsbogen")
+            items.add(new ItemBuilder(Material.BOW).addGlow().setName(Messages.item("Explosionsbogen", NamedTextColor.RED))
                     .setPDC(MlgWars.getInstance(), "explodebow", "").toItemStack());
-            items.add(new ItemBuilder(Material.BOW).addGlow().setName("TNT-Bogen")
+            items.add(new ItemBuilder(Material.BOW).addGlow().setName(Messages.item("TNT-Bogen", NamedTextColor.RED))
                     .setPDC(MlgWars.getInstance(), "tntbow", "").toItemStack());
 
             items.add(new ItemBuilder(Material.COOKED_CHICKEN, 3 + random.nextInt(8)).toItemStack());
@@ -88,10 +88,10 @@ public class ChestFiller {
             items.add(new ItemBuilder(Material.WATER_BUCKET).toItemStack());
             items.add(new ItemBuilder(Material.COBWEB).toItemStack());
             items.add(new ItemBuilder(Material.SNOWBALL, 1 + random.nextInt(4))
-                    .setName("§cWerfbares TNT")
+                    .setName(Messages.item("Werfbares TNT", NamedTextColor.RED))
                     .setPDC(MlgWars.getInstance(), "snowtnt", "")
                     .addGlow()
-                    .setLore("§7Werfe mit TNT")
+                    .setLore(Messages.item("Werfe mit TNT", NamedTextColor.GRAY))
                     .toItemStack());
             items.add(new ItemBuilder(Material.EGG, 3 + random.nextInt(4))
                     .toItemStack());
@@ -111,7 +111,7 @@ public class ChestFiller {
 
         ItemStack potion = new ItemStack(Material.SPLASH_POTION);
         PotionMeta potionMeta = (PotionMeta) potion.getItemMeta();
-        potionMeta.setBasePotionData(new PotionData(PotionType.INSTANT_HEAL));
+        potionMeta.setBasePotionType(PotionType.HEALING);
         potion.setItemMeta(potionMeta);
 
 
@@ -203,9 +203,9 @@ public class ChestFiller {
         }
 
         for (int i = 0; i < 5; i++) {
-            items.add(new ItemBuilder(Material.WOODEN_SWORD).addEnchant(Enchantment.DAMAGE_ALL, 2).toItemStack());
-            items.add(new ItemBuilder(Material.STONE_SWORD).addEnchant(Enchantment.DAMAGE_ALL, 1).toItemStack());
-            items.add(new ItemBuilder(Material.GOLDEN_SWORD).addEnchant(Enchantment.DAMAGE_ALL, 1).toItemStack());
+            items.add(new ItemBuilder(Material.WOODEN_SWORD).addEnchant(Enchantment.SHARPNESS, 2).toItemStack());
+            items.add(new ItemBuilder(Material.STONE_SWORD).addEnchant(Enchantment.SHARPNESS, 1).toItemStack());
+            items.add(new ItemBuilder(Material.GOLDEN_SWORD).addEnchant(Enchantment.SHARPNESS, 1).toItemStack());
         }
 
 
@@ -215,34 +215,34 @@ public class ChestFiller {
 
         }
 
-        items.add(new ItemBuilder(Material.IRON_PICKAXE).addEnchant(Enchantment.DIG_SPEED, 1).toItemStack());
-        items.add(new ItemBuilder(Material.IRON_AXE).addEnchant(Enchantment.DIG_SPEED, 1).toItemStack());
-        items.add(new ItemBuilder(Material.GOLDEN_PICKAXE).addEnchant(Enchantment.DIG_SPEED, 1).toItemStack());
-        items.add(new ItemBuilder(Material.DIAMOND_AXE).addEnchant(Enchantment.DIG_SPEED, 1).toItemStack());
-        items.add(new ItemBuilder(Material.DIAMOND_PICKAXE).addEnchant(Enchantment.DIG_SPEED, 1).toItemStack());
+        items.add(new ItemBuilder(Material.IRON_PICKAXE).addEnchant(Enchantment.EFFICIENCY, 1).toItemStack());
+        items.add(new ItemBuilder(Material.IRON_AXE).addEnchant(Enchantment.EFFICIENCY, 1).toItemStack());
+        items.add(new ItemBuilder(Material.GOLDEN_PICKAXE).addEnchant(Enchantment.EFFICIENCY, 1).toItemStack());
+        items.add(new ItemBuilder(Material.DIAMOND_AXE).addEnchant(Enchantment.EFFICIENCY, 1).toItemStack());
+        items.add(new ItemBuilder(Material.DIAMOND_PICKAXE).addEnchant(Enchantment.EFFICIENCY, 1).toItemStack());
 
         for (int i = 0; i < 3; i++) {
 
-            items.add(new ItemBuilder(Material.CHAINMAIL_HELMET).addEnchant(Enchantment.PROTECTION_ENVIRONMENTAL, 1).toItemStack());
-            items.add(new ItemBuilder(Material.CHAINMAIL_CHESTPLATE).addEnchant(Enchantment.PROTECTION_ENVIRONMENTAL, 1).toItemStack());
-            items.add(new ItemBuilder(Material.CHAINMAIL_LEGGINGS).addEnchant(Enchantment.PROTECTION_ENVIRONMENTAL, 1).toItemStack());
-            items.add(new ItemBuilder(Material.CHAINMAIL_BOOTS).addEnchant(Enchantment.PROTECTION_ENVIRONMENTAL, 1).toItemStack());
+            items.add(new ItemBuilder(Material.CHAINMAIL_HELMET).addEnchant(Enchantment.PROTECTION, 1).toItemStack());
+            items.add(new ItemBuilder(Material.CHAINMAIL_CHESTPLATE).addEnchant(Enchantment.PROTECTION, 1).toItemStack());
+            items.add(new ItemBuilder(Material.CHAINMAIL_LEGGINGS).addEnchant(Enchantment.PROTECTION, 1).toItemStack());
+            items.add(new ItemBuilder(Material.CHAINMAIL_BOOTS).addEnchant(Enchantment.PROTECTION, 1).toItemStack());
 
         }
 
         for (int i = 0; i < 4; i++) {
-            items.add(new ItemBuilder(Material.GOLDEN_HELMET).addEnchant(Enchantment.PROTECTION_ENVIRONMENTAL, 1).toItemStack());
-            items.add(new ItemBuilder(Material.GOLDEN_LEGGINGS).addEnchant(Enchantment.PROTECTION_ENVIRONMENTAL, 1).toItemStack());
-            items.add(new ItemBuilder(Material.GOLDEN_BOOTS).addEnchant(Enchantment.PROTECTION_ENVIRONMENTAL, 1).toItemStack());
-            items.add(new ItemBuilder(Material.GOLDEN_CHESTPLATE).addEnchant(Enchantment.PROTECTION_ENVIRONMENTAL, 1).toItemStack());
+            items.add(new ItemBuilder(Material.GOLDEN_HELMET).addEnchant(Enchantment.PROTECTION, 1).toItemStack());
+            items.add(new ItemBuilder(Material.GOLDEN_LEGGINGS).addEnchant(Enchantment.PROTECTION, 1).toItemStack());
+            items.add(new ItemBuilder(Material.GOLDEN_BOOTS).addEnchant(Enchantment.PROTECTION, 1).toItemStack());
+            items.add(new ItemBuilder(Material.GOLDEN_CHESTPLATE).addEnchant(Enchantment.PROTECTION, 1).toItemStack());
         }
 
         for (int i = 0; i < 2; i++) {
 
-            items.add(new ItemBuilder(Material.IRON_HELMET).addEnchant(Enchantment.PROTECTION_ENVIRONMENTAL, 2).toItemStack());
-            items.add(new ItemBuilder(Material.IRON_BOOTS).addEnchant(Enchantment.PROTECTION_ENVIRONMENTAL, 2).toItemStack());
-            items.add(new ItemBuilder(Material.IRON_LEGGINGS).addEnchant(Enchantment.PROTECTION_ENVIRONMENTAL, 2).toItemStack());
-            items.add(new ItemBuilder(Material.IRON_CHESTPLATE).addEnchant(Enchantment.PROTECTION_ENVIRONMENTAL, 2).toItemStack());
+            items.add(new ItemBuilder(Material.IRON_HELMET).addEnchant(Enchantment.PROTECTION, 2).toItemStack());
+            items.add(new ItemBuilder(Material.IRON_BOOTS).addEnchant(Enchantment.PROTECTION, 2).toItemStack());
+            items.add(new ItemBuilder(Material.IRON_LEGGINGS).addEnchant(Enchantment.PROTECTION, 2).toItemStack());
+            items.add(new ItemBuilder(Material.IRON_CHESTPLATE).addEnchant(Enchantment.PROTECTION, 2).toItemStack());
 
         }
 
@@ -258,10 +258,10 @@ public class ChestFiller {
         }
 
 
-        items.add(new ItemBuilder(Material.DIAMOND_HELMET).addEnchant(Enchantment.PROTECTION_ENVIRONMENTAL, 1).toItemStack());
-        items.add(new ItemBuilder(Material.DIAMOND_BOOTS).addEnchant(Enchantment.PROTECTION_ENVIRONMENTAL, 1).toItemStack());
-        items.add(new ItemBuilder(Material.DIAMOND_CHESTPLATE).addEnchant(Enchantment.PROTECTION_ENVIRONMENTAL, 1).toItemStack());
-        items.add(new ItemBuilder(Material.DIAMOND_LEGGINGS).addEnchant(Enchantment.PROTECTION_ENVIRONMENTAL, 1).toItemStack());
+        items.add(new ItemBuilder(Material.DIAMOND_HELMET).addEnchant(Enchantment.PROTECTION, 1).toItemStack());
+        items.add(new ItemBuilder(Material.DIAMOND_BOOTS).addEnchant(Enchantment.PROTECTION, 1).toItemStack());
+        items.add(new ItemBuilder(Material.DIAMOND_CHESTPLATE).addEnchant(Enchantment.PROTECTION, 1).toItemStack());
+        items.add(new ItemBuilder(Material.DIAMOND_LEGGINGS).addEnchant(Enchantment.PROTECTION, 1).toItemStack());
 
 
         Collections.shuffle(items);
@@ -278,7 +278,7 @@ public class ChestFiller {
 
         ItemStack potion = new ItemStack(Material.SPLASH_POTION);
         PotionMeta potionMeta = (PotionMeta) potion.getItemMeta();
-        potionMeta.setBasePotionData(new PotionData(PotionType.INSTANT_HEAL));
+        potionMeta.setBasePotionType(PotionType.HEALING);
         potion.setItemMeta(potionMeta);
 
 
@@ -368,7 +368,7 @@ public class ChestFiller {
         }
 
         for (int i = 0; i < 5; i++) {
-            items.add(new ItemBuilder(Material.WOODEN_SWORD).addEnchant(Enchantment.DAMAGE_ALL, 2).toItemStack());
+            items.add(new ItemBuilder(Material.WOODEN_SWORD).addEnchant(Enchantment.SHARPNESS, 2).toItemStack());
         }
 
 
@@ -378,35 +378,35 @@ public class ChestFiller {
 
         }
 
-        items.add(new ItemBuilder(Material.IRON_PICKAXE).addEnchant(Enchantment.DIG_SPEED, 1).toItemStack());
-        items.add(new ItemBuilder(Material.IRON_AXE).addEnchant(Enchantment.DIG_SPEED, 1).toItemStack());
-        items.add(new ItemBuilder(Material.GOLDEN_PICKAXE).addEnchant(Enchantment.DIG_SPEED, 1).toItemStack());
-        items.add(new ItemBuilder(Material.DIAMOND_AXE).addEnchant(Enchantment.DIG_SPEED, 1).toItemStack());
-        items.add(new ItemBuilder(Material.DIAMOND_PICKAXE).addEnchant(Enchantment.DIG_SPEED, 1).toItemStack());
+        items.add(new ItemBuilder(Material.IRON_PICKAXE).addEnchant(Enchantment.EFFICIENCY, 1).toItemStack());
+        items.add(new ItemBuilder(Material.IRON_AXE).addEnchant(Enchantment.EFFICIENCY, 1).toItemStack());
+        items.add(new ItemBuilder(Material.GOLDEN_PICKAXE).addEnchant(Enchantment.EFFICIENCY, 1).toItemStack());
+        items.add(new ItemBuilder(Material.DIAMOND_AXE).addEnchant(Enchantment.EFFICIENCY, 1).toItemStack());
+        items.add(new ItemBuilder(Material.DIAMOND_PICKAXE).addEnchant(Enchantment.EFFICIENCY, 1).toItemStack());
 
         for (int i = 0; i < 2; i++) {
-            items.add(new ItemBuilder(Material.GOLDEN_HELMET).addEnchant(Enchantment.PROTECTION_ENVIRONMENTAL, 1).toItemStack());
-            items.add(new ItemBuilder(Material.GOLDEN_LEGGINGS).addEnchant(Enchantment.PROTECTION_ENVIRONMENTAL, 1).toItemStack());
-            items.add(new ItemBuilder(Material.GOLDEN_BOOTS).addEnchant(Enchantment.PROTECTION_ENVIRONMENTAL, 1).toItemStack());
-            items.add(new ItemBuilder(Material.GOLDEN_CHESTPLATE).addEnchant(Enchantment.PROTECTION_ENVIRONMENTAL, 1).toItemStack());
+            items.add(new ItemBuilder(Material.GOLDEN_HELMET).addEnchant(Enchantment.PROTECTION, 1).toItemStack());
+            items.add(new ItemBuilder(Material.GOLDEN_LEGGINGS).addEnchant(Enchantment.PROTECTION, 1).toItemStack());
+            items.add(new ItemBuilder(Material.GOLDEN_BOOTS).addEnchant(Enchantment.PROTECTION, 1).toItemStack());
+            items.add(new ItemBuilder(Material.GOLDEN_CHESTPLATE).addEnchant(Enchantment.PROTECTION, 1).toItemStack());
         }
 
         for (int i = 0; i < 3; i++) {
 
-            items.add(new ItemBuilder(Material.IRON_HELMET).addEnchant(Enchantment.PROTECTION_ENVIRONMENTAL, 2).toItemStack());
-            items.add(new ItemBuilder(Material.IRON_BOOTS).addEnchant(Enchantment.PROTECTION_ENVIRONMENTAL, 2).toItemStack());
-            items.add(new ItemBuilder(Material.IRON_LEGGINGS).addEnchant(Enchantment.PROTECTION_ENVIRONMENTAL, 2).toItemStack());
-            items.add(new ItemBuilder(Material.IRON_CHESTPLATE).addEnchant(Enchantment.PROTECTION_ENVIRONMENTAL, 2).toItemStack());
+            items.add(new ItemBuilder(Material.IRON_HELMET).addEnchant(Enchantment.PROTECTION, 2).toItemStack());
+            items.add(new ItemBuilder(Material.IRON_BOOTS).addEnchant(Enchantment.PROTECTION, 2).toItemStack());
+            items.add(new ItemBuilder(Material.IRON_LEGGINGS).addEnchant(Enchantment.PROTECTION, 2).toItemStack());
+            items.add(new ItemBuilder(Material.IRON_CHESTPLATE).addEnchant(Enchantment.PROTECTION, 2).toItemStack());
 
         }
 
 
         for (int i = 0; i < 5; i++) {
 
-            items.add(new ItemBuilder(Material.DIAMOND_HELMET).addEnchant(Enchantment.PROTECTION_ENVIRONMENTAL, 1).toItemStack());
-            items.add(new ItemBuilder(Material.DIAMOND_BOOTS).addEnchant(Enchantment.PROTECTION_ENVIRONMENTAL, 1).toItemStack());
-            items.add(new ItemBuilder(Material.DIAMOND_CHESTPLATE).addEnchant(Enchantment.PROTECTION_ENVIRONMENTAL, 1).toItemStack());
-            items.add(new ItemBuilder(Material.DIAMOND_LEGGINGS).addEnchant(Enchantment.PROTECTION_ENVIRONMENTAL, 1).toItemStack());
+            items.add(new ItemBuilder(Material.DIAMOND_HELMET).addEnchant(Enchantment.PROTECTION, 1).toItemStack());
+            items.add(new ItemBuilder(Material.DIAMOND_BOOTS).addEnchant(Enchantment.PROTECTION, 1).toItemStack());
+            items.add(new ItemBuilder(Material.DIAMOND_CHESTPLATE).addEnchant(Enchantment.PROTECTION, 1).toItemStack());
+            items.add(new ItemBuilder(Material.DIAMOND_LEGGINGS).addEnchant(Enchantment.PROTECTION, 1).toItemStack());
 
             items.add(new ItemBuilder(Material.SNOWBALL, 10 + random.nextInt(6)).toItemStack());
             items.add(new ItemBuilder(Material.EGG, 10 + random.nextInt(6)).toItemStack());

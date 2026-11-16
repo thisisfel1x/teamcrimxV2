@@ -1,98 +1,82 @@
 package de.fel1x.teamcrimx.mlgwars.inventories;
 
-import de.fel1x.teamcrimx.crimxapi.utils.SkullCreator;
+import de.fel1x.teamcrimx.crimxapi.text.Messages;
+import de.fel1x.teamcrimx.crimxapi.text.Prefix;
+import de.fel1x.teamcrimx.crimxpaper.utils.ItemBuilder;
 import de.fel1x.teamcrimx.mlgwars.MlgWars;
-import fr.minuskube.inv.ClickableItem;
-import fr.minuskube.inv.SmartInventory;
-import fr.minuskube.inv.content.InventoryContents;
-import fr.minuskube.inv.content.InventoryProvider;
-import org.bukkit.Bukkit;
+import de.fel1x.teamcrimx.mlgwars.objects.GamePlayer;
+import dev.triumphteam.gui.guis.Gui;
+import dev.triumphteam.gui.guis.GuiItem;
+import dev.triumphteam.gui.guis.PaginatedGui;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.meta.ItemMeta;
 
-public class SpectatorInventory implements InventoryProvider {
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
 
-    public static final SmartInventory INVENTORY = SmartInventory.builder()
-            .id("d")
-            .provider(new SpectatorInventory())
-            .size(3, 9)
-            .title("§8● §aLebende Spieler")
-            .closeable(true)
-            .manager(MlgWars.getInstance().getInventoryManager())
-            .build();
+/**
+ * Teleporter for spectators. One inventory for all spectators; the head of a player is created
+ * once per round and the list is only rebuilt when somebody is eliminated.
+ */
+public class SpectatorInventory {
 
-    int column;
-    int row;
+    private final MlgWars mlgWars;
+    private final PaginatedGui gui;
+    private final Map<UUID, ItemStack> heads = new HashMap<>();
+    private boolean dirty = true;
 
-    @Override
-    public void init(Player player, InventoryContents contents) {
-
-        this.column = 0;
-        this.row = 0;
-        MlgWars.getInstance().getData().getPlayers().forEach(current -> {
-
-            ItemStack skull = SkullCreator.itemFromName(current.getName());
-            ItemMeta itemMeta = skull.getItemMeta();
-            itemMeta.setDisplayName(current.getName());
-            skull.setItemMeta(itemMeta);
-            contents.set(this.row, this.column, ClickableItem.of(skull, event -> {
-
-                if (!(event.getWhoClicked() instanceof Player)) return;
-
-                Player clicker = (Player) event.getWhoClicked();
-                Player toTp = Bukkit.getPlayer(event.getCurrentItem().getItemMeta().getDisplayName());
-
-                try {
-                    clicker.teleport(toTp);
-                } catch (Exception ex) {
-                    clicker.sendMessage("§cEin Fehler ist aufgetreten!");
-                }
-
-                clicker.closeInventory();
-
-            }));
-
-            this.column++;
-
-            if (this.column == 9) {
-                this.column = 0;
-                this.row += 1;
-            }
-        });
+    public SpectatorInventory(MlgWars mlgWars) {
+        this.mlgWars = mlgWars;
+        this.gui = Gui.paginated().title(Component.text("● Spieler beobachten")).rows(3).pageSize(27)
+                .disableAllInteractions().create();
     }
 
-    @Override
-    public void update(Player player, InventoryContents contents) {
-
-        this.column = 0;
-        this.row = 0;
-        MlgWars.getInstance().getData().getPlayers().forEach(current -> {
-
-            ItemStack skull = SkullCreator.itemFromName(current.getName());
-            contents.set(this.row, this.column, ClickableItem.of(skull, event -> {
-
-                if (!(event.getWhoClicked() instanceof Player)) return;
-
-                Player clicker = (Player) event.getWhoClicked();
-                Player toTp = Bukkit.getPlayer(event.getCurrentItem().getItemMeta().getDisplayName());
-
-                try {
-                    clicker.teleport(toTp);
-                    clicker.closeInventory();
-                } catch (Exception ex) {
-                    clicker.sendMessage("§cEin Fehler ist aufgetreten!");
-                }
-
-            }));
-
-            this.column++;
-
-            if (this.column == 9) {
-                this.column = 0;
-                this.row += 1;
-            }
-        });
+    /**
+     * Marks the list as outdated - call whenever the living players change.
+     */
+    public void refresh() {
+        this.dirty = true;
+        if (!this.gui.getInventory().getViewers().isEmpty()) {
+            this.rebuild();
+        }
     }
 
+    public void open(Player player) {
+        if (this.dirty) {
+            this.rebuild();
+        }
+        this.gui.open(player);
+    }
+
+    private void rebuild() {
+        this.dirty = false;
+        this.gui.clearPageItems();
+
+        for (Player alive : this.mlgWars.getData().getPlayers()) {
+            GamePlayer gamePlayer = this.mlgWars.getData().getGamePlayers().get(alive.getUniqueId());
+            ItemStack head = this.heads.computeIfAbsent(alive.getUniqueId(), key -> new ItemBuilder(Material.PLAYER_HEAD)
+                    .setSkullProfile(alive.getPlayerProfile())
+                    .setName(alive.displayName())
+                    .setLore(Messages.join(NamedTextColor.GRAY, "Team ",
+                            Messages.text("#" + (gamePlayer.getPlayerMlgWarsTeamId() + 1), NamedTextColor.AQUA)))
+                    .toItemStack());
+
+            this.gui.addItem(new GuiItem(head, event -> {
+                if (!(event.getWhoClicked() instanceof Player spectator)) {
+                    return;
+                }
+                spectator.closeInventory();
+                if (!alive.isOnline() || !this.mlgWars.getData().getPlayers().contains(alive)) {
+                    spectator.sendMessage(Messages.error(Prefix.MLGWARS, "Dieser Spieler lebt nicht mehr"));
+                    return;
+                }
+                spectator.teleport(alive);
+            }));
+        }
+        this.gui.update();
+    }
 }

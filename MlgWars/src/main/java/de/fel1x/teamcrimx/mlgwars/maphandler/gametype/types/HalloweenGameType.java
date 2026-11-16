@@ -1,6 +1,6 @@
 package de.fel1x.teamcrimx.mlgwars.maphandler.gametype.types;
 
-import de.fel1x.teamcrimx.crimxapi.utils.Cuboid;
+import de.fel1x.teamcrimx.crimxpaper.utils.Cuboid;
 import de.fel1x.teamcrimx.mlgwars.MlgWars;
 import de.fel1x.teamcrimx.mlgwars.enums.Spawns;
 import dev.triumphteam.gui.builder.item.ItemBuilder;
@@ -92,7 +92,7 @@ public class HalloweenGameType extends SoloGameType {
                             attempts++;
                         }
                         foundBlock.setType(this.possibleMaterials[this.random.nextInt(this.possibleMaterials.length)]);
-                        player.getWorld().spawnParticle(Particle.BLOCK_CRACK, foundBlock.getLocation(), 3,
+                        player.getWorld().spawnParticle(Particle.BLOCK, foundBlock.getLocation(), 3,
                                 Bukkit.createBlockData(foundBlock.getType()));
                     } catch (Exception ignored) { }
                 }

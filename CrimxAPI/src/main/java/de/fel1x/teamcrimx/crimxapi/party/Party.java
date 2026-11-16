@@ -1,54 +1,28 @@
 package de.fel1x.teamcrimx.crimxapi.party;
 
-import de.dytanic.cloudnet.driver.service.ServiceId;
-import org.jetbrains.annotations.Nullable;
-
-import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
-public class Party {
+/**
+ * Snapshot of a party.
+ *
+ * @param members all members including the leader, in join order
+ */
+public record Party(UUID id, UUID leader, List<UUID> members) {
 
-    private UUID partyUUID;
-    private UUID partyLeader;
-    private ArrayList<UUID> partyMembers;
-    private ServiceId leaderServiceId;
-
-    public Party(UUID partyUUID, UUID partyLeader, ArrayList<UUID> partyMembers, @Nullable ServiceId leaderServiceId) {
-        this.partyUUID = partyUUID;
-        this.partyLeader = partyLeader;
-        this.partyMembers = partyMembers;
-        this.leaderServiceId = leaderServiceId;
+    public Party {
+        members = List.copyOf(members);
     }
 
-    public UUID getPartyUUID() {
-        return this.partyUUID;
+    public boolean isLeader(UUID uniqueId) {
+        return this.leader.equals(uniqueId);
     }
 
-    public void setPartyUUID(UUID partyUUID) {
-        this.partyUUID = partyUUID;
+    public boolean isMember(UUID uniqueId) {
+        return this.members.contains(uniqueId);
     }
 
-    public UUID getPartyLeader() {
-        return this.partyLeader;
-    }
-
-    public void setPartyLeader(UUID partyLeader) {
-        this.partyLeader = partyLeader;
-    }
-
-    public ArrayList<UUID> getPartyMembers() {
-        return this.partyMembers;
-    }
-
-    public void setPartyMembers(ArrayList<UUID> partyMembers) {
-        this.partyMembers = partyMembers;
-    }
-
-    public ServiceId getLeaderServiceId() {
-        return this.leaderServiceId;
-    }
-
-    public void setLeaderServiceId(ServiceId leaderServiceId) {
-        this.leaderServiceId = leaderServiceId;
+    public int size() {
+        return this.members.size();
     }
 }

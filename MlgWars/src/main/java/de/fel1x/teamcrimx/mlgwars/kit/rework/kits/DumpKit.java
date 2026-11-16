@@ -1,6 +1,14 @@
 package de.fel1x.teamcrimx.mlgwars.kit.rework.kits;
 
-import de.fel1x.teamcrimx.crimxapi.utils.ItemBuilder;
+import java.util.List;
+import de.fel1x.teamcrimx.crimxpaper.utils.Titles;
+import de.fel1x.teamcrimx.crimxpaper.utils.ProgressBar;
+import de.fel1x.teamcrimx.crimxapi.text.Prefix;
+import de.fel1x.teamcrimx.crimxapi.text.Messages;
+import de.fel1x.teamcrimx.mlgwars.utils.MlgActionbar;
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.Component;
+import de.fel1x.teamcrimx.crimxpaper.utils.ItemBuilder;
 import de.fel1x.teamcrimx.mlgwars.MlgWars;
 import de.fel1x.teamcrimx.mlgwars.kit.rework.Kit;
 import de.fel1x.teamcrimx.mlgwars.kit.rework.KitRegistry;
@@ -27,7 +35,7 @@ public class DumpKit extends Kit {
     public void initializeKit() {
         super.initializeKit();
 
-        ArrayList<Material> mats = MlgWars.getInstance().getAllMaterials();
+        List<Material> mats = Arrays.stream(Material.values()).filter(Material::isItem).toList();
 
         for (int i = 0; i < 40; i++) {
             Material selectedMat = mats.get(this.random.nextInt(mats.size()));
@@ -69,7 +77,7 @@ public class DumpKit extends Kit {
 
                 this.player.dropItem(true);
 
-                this.player.sendMessage(this.mlgWars.getPrefix() + "§7Dein Inventar wurde vertauscht");
+                this.player.sendMessage(Messages.info(Prefix.MLGWARS, "Dein Inventar wurde vertauscht"));
                 this.player.playSound(this.player.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 1, 0.5f);
             }
         }

@@ -1,25 +1,37 @@
 package de.fel1x.teamcrimx.mlgwars.utils;
 
-import de.fel1x.teamcrimx.crimxapi.utils.actionbar.ActionbarImpl;
-import de.fel1x.teamcrimx.mlgwars.MlgWars;
+import de.fel1x.teamcrimx.crimxapi.text.Prefix;
+import de.fel1x.teamcrimx.mlgwars.objects.GamePlayer;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import org.bukkit.entity.Player;
+import org.jetbrains.annotations.Nullable;
 
-import java.util.UUID;
+/**
+ * Action bar of a player during a round: {@code Team #x ● <kit status>}.
+ */
+public class MlgActionbar {
 
-public class MlgActionbar extends ActionbarImpl {
+    private final GamePlayer gamePlayer;
 
-    private final MlgWars mlgWars;
-    private final UUID playerUUID;
-
-    public MlgActionbar(MlgWars mlgWars, UUID playerUUID) {
-        this.mlgWars = mlgWars;
-        this.playerUUID = playerUUID;
+    public MlgActionbar(GamePlayer gamePlayer) {
+        this.gamePlayer = gamePlayer;
     }
 
-    @Override
-    public Component getAdditionalComponent() {
-        int teamId = this.mlgWars.getData().getGamePlayers().get(this.playerUUID).getPlayerMlgWarsTeamId() + 1;
-        return this.mlgWars.miniMessage().deserialize("<gray>Team <green>#" + teamId);
+    /** {@code Kit ● value} - the usual content of a kit status */
+    public static Component status(String kit, net.kyori.adventure.text.format.TextColor color, Component value) {
+        return Component.text().append(Component.text(kit, color)).append(Prefix.SEPARATOR).append(value).build();
     }
 
+    /**
+     * @param content status of the kit, {@code null} to only show the team
+     */
+    public void sendActionbar(Player player, @Nullable Component content) {
+        Component message = Component.text().append(Component.text("Team ", NamedTextColor.GRAY))
+                .append(Component.text("#" + (this.gamePlayer.getPlayerMlgWarsTeamId() + 1), NamedTextColor.GREEN)).build();
+        if (content != null) {
+            message = message.append(Prefix.SEPARATOR).append(content);
+        }
+        player.sendActionBar(message);
+    }
 }

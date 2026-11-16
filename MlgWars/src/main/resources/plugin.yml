@@ -1,25 +1,28 @@
 name: MlgWars
-version: ${project.version}
+version: ${version}
 main: de.fel1x.teamcrimx.mlgwars.MlgWars
-api-version: 1.16
+api-version: '26.3'
 authors: [ fel1x ]
 description: A minigame with too much mlg
 website: teamcrimx.de
 depend:
   - CrimxAPI
   - CloudNet-Bridge
-  - SmartInvs
-  - ProtocolLib
   - LibsDisguises
+  - FastAsyncWorldEdit
 
 commands:
   start:
-    description: Start the game
+    description: Verkürzt den Countdown
+    permission: mlgwars.start
   setup:
-    description: Setup a game
+    description: Richtet Maps und die Wartelobby ein
+    permission: mlgwars.setup
   stats:
-    description: Check your current stats
+    description: Zeigt Statistiken
   forcemode:
-    description: Force the gamemode
+    description: Legt den Spielmodus fest
+    permission: mlgwars.forcemode
   multiplier:
-   description: Increase game items
+    description: Vervielfacht die Kit-Items
+    permission: mlgwars.multiplier

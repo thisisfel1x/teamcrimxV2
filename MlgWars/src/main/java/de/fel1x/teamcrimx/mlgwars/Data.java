@@ -1,66 +1,40 @@
 package de.fel1x.teamcrimx.mlgwars;
 
-import de.fel1x.teamcrimx.crimxapi.utils.Cuboid;
+import de.fel1x.teamcrimx.crimxpaper.utils.Cuboid;
 import de.fel1x.teamcrimx.mlgwars.objects.GamePlayer;
 import de.fel1x.teamcrimx.mlgwars.objects.MlgWarsTeam;
 import org.bukkit.Location;
-import org.bukkit.block.Block;
 import org.bukkit.entity.Player;
-import org.bukkit.scheduler.BukkitRunnable;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 
+/**
+ * Mutable state of the current round. Main thread only.
+ */
 public class Data {
 
-    private final List<Player> players;
-    private final List<Player> spectators;
+    // read by the asynchronous chat event as well
+    private final List<Player> players = new java.util.concurrent.CopyOnWriteArrayList<>();
+    private final List<Player> spectators = new ArrayList<>();
+    private final Map<UUID, GamePlayer> gamePlayers = new java.util.concurrent.ConcurrentHashMap<>();
+    private final Map<UUID, UUID> lastHit = new HashMap<>();
+    private final List<Location> playerSpawns = new ArrayList<>();
+    private final Map<Integer, MlgWarsTeam> gameTeams = new LinkedHashMap<>();
 
-    private final HashMap<UUID, GamePlayer> gamePlayers;
-
-    private final Map<Player, Player> lastHit;
-
-    private final List<Location> playerSpawns;
-
-    private final Map<Integer, MlgWarsTeam> gameTeams;
-
-    // KIT-STORAGE
-    private final Map<UUID, ArrayList<Block>> placedExploderTnt;
-    private final Map<UUID, BukkitRunnable> thorTask;
-    private final Map<UUID, BukkitRunnable> kangarooTask;
-    private final Map<UUID, BukkitRunnable> farmerTask;
-    private final Map<UUID, BukkitRunnable> teleporterTask;
-    private final Map<UUID, ArrayList<BukkitRunnable>> eggTask;
-    private final Map<UUID, ArrayList<BukkitRunnable>> turtleTask;
-    private final Map<UUID, ArrayList<BukkitRunnable>> csgoTasks;
     private Cuboid middleRegion;
     private Cuboid mapRegion;
 
-    public Data() {
-        this.players = new ArrayList<>();
-        this.spectators = new ArrayList<>();
-
-        this.lastHit = new HashMap<>();
-
-        this.playerSpawns = new ArrayList<>();
-
-        this.gameTeams = new HashMap<>();
-
-        this.placedExploderTnt = new HashMap<>();
-        this.thorTask = new HashMap<>();
-        this.kangarooTask = new HashMap<>();
-        this.farmerTask = new HashMap<>();
-        this.teleporterTask = new HashMap<>();
-        this.eggTask = new HashMap<>();
-        this.turtleTask = new HashMap<>();
-        this.csgoTasks = new HashMap<>();
-
-        this.gamePlayers = new HashMap<>();
-    }
-
-    public HashMap<UUID, GamePlayer> getGamePlayers() {
+    /** @return every online player, no matter if playing or spectating */
+    public Map<UUID, GamePlayer> getGamePlayers() {
         return this.gamePlayers;
     }
 
+    /** @return players who take part in the round (before the start: everybody in the lobby) */
     public List<Player> getPlayers() {
         return this.players;
     }
@@ -69,12 +43,19 @@ public class Data {
         return this.spectators;
     }
 
-    public Map<Player, Player> getLastHit() {
+    /** @return victim -> last player who damaged them */
+    public Map<UUID, UUID> getLastHit() {
         return this.lastHit;
     }
 
+    /** @return one spawn per team of the loaded map */
     public List<Location> getPlayerSpawns() {
         return this.playerSpawns;
+    }
+
+    /** @return team id -> team. Teams without living members are removed during the round */
+    public Map<Integer, MlgWarsTeam> getGameTeams() {
+        return this.gameTeams;
     }
 
     public Cuboid getMiddleRegion() {
@@ -91,41 +72,5 @@ public class Data {
 
     public void setMapRegion(Cuboid mapRegion) {
         this.mapRegion = mapRegion;
-    }
-
-    public Map<UUID, ArrayList<Block>> getPlacedExploderTnt() {
-        return this.placedExploderTnt;
-    }
-
-    public Map<UUID, BukkitRunnable> getThorTask() {
-        return this.thorTask;
-    }
-
-    public Map<UUID, BukkitRunnable> getKangarooTask() {
-        return this.kangarooTask;
-    }
-
-    public Map<UUID, ArrayList<BukkitRunnable>> getEggTask() {
-        return this.eggTask;
-    }
-
-    public Map<UUID, BukkitRunnable> getFarmerTask() {
-        return this.farmerTask;
-    }
-
-    public Map<UUID, ArrayList<BukkitRunnable>> getTurtleTask() {
-        return this.turtleTask;
-    }
-
-    public Map<UUID, BukkitRunnable> getTeleporterTask() {
-        return this.teleporterTask;
-    }
-
-    public Map<UUID, ArrayList<BukkitRunnable>> getCsgoTasks() {
-        return this.csgoTasks;
-    }
-
-    public Map<Integer, MlgWarsTeam> getGameTeams() {
-        return this.gameTeams;
     }
 }

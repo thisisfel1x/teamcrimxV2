@@ -2,20 +2,19 @@ package de.fel1x.teamcrimx.mlgwars.enums;
 
 import org.bukkit.Location;
 
+/**
+ * Positions of the currently loaded lobby and map.
+ */
 public enum Spawns {
 
-    LOBBY(null),
-    SPECTATOR(null),
-    LOC_1(null),
-    LOC_2(null),
-    MIDDLE_1(null),
-    MIDDLE_2(null);
+    LOBBY,
+    SPECTATOR,
+    LOC_1,
+    LOC_2,
+    MIDDLE_1,
+    MIDDLE_2;
 
     private Location location;
-
-    Spawns(Location location) {
-        this.location = location;
-    }
 
     public Location getLocation() {
         return this.location;

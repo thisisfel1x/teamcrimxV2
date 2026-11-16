@@ -1,100 +1,159 @@
 package de.fel1x.teamcrimx.crimxapi;
 
-import de.dytanic.cloudnet.driver.CloudNetDriver;
-import de.dytanic.cloudnet.ext.bridge.player.IPlayerManager;
-import de.fel1x.teamcrimx.crimxapi.clanSystem.database.ClanDatabase;
-import de.fel1x.teamcrimx.crimxapi.database.mongodb.MongoDB;
+import de.fel1x.teamcrimx.crimxapi.clan.ClanService;
+import de.fel1x.teamcrimx.crimxapi.coins.CoinService;
+import de.fel1x.teamcrimx.crimxapi.cosmetic.CosmeticService;
+import de.fel1x.teamcrimx.crimxapi.database.MongoDB;
+import de.fel1x.teamcrimx.crimxapi.friends.FriendService;
+import de.fel1x.teamcrimx.crimxapi.network.NetworkBridge;
+import de.fel1x.teamcrimx.crimxapi.party.PartyService;
 import de.fel1x.teamcrimx.crimxapi.server.ServerType;
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.format.NamedTextColor;
-import net.kyori.adventure.text.format.TextColor;
-import net.kyori.adventure.text.format.TextDecoration;
-import org.bukkit.Bukkit;
+import de.fel1x.teamcrimx.crimxapi.user.UserService;
 
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Supplier;
+import java.util.logging.Level;
 import java.util.logging.Logger;
 
+/**
+ * Entry point of the platform independent network API.
+ * <p>
+ * There is exactly one instance per JVM. It is created by the platform plugin through
+ * {@link #init(CrimxConfig, NetworkBridge, ServerType)} and owns the one and only MongoDB client.
+ * Never create additional instances - use {@link #get()}.
+ * <p>
+ * All service methods are blocking. Call them through {@link #async(Supplier)} or from an
+ * asynchronous context, never from the server main thread.
+ */
 public final class CrimxAPI {
 
-    public static CrimxAPI instance;
-    private final IPlayerManager playerManager = CloudNetDriver.getInstance().getServicesRegistry().getFirstService(IPlayerManager.class);
-    private final Logger logger;
+    private static volatile CrimxAPI instance;
+
+    private final Logger logger = Logger.getLogger("CrimxAPI");
+    private final ExecutorService executor = Executors.newThreadPerTaskExecutor(
+            Thread.ofVirtual().name("crimx-api-", 0).factory());
+
     private final MongoDB mongoDB;
-    private final ClanDatabase clanDatabase;
-    private ServerType serverType = ServerType.UNKNOWN;
-    private boolean displayCosmetics = false;
+    private final NetworkBridge network;
+    private final ServerType serverType;
 
-    public CrimxAPI() {
+    private final UserService users;
+    private final CoinService coins;
+    private final FriendService friends;
+    private final PartyService parties;
+    private final ClanService clans;
+    private final CosmeticService cosmetics;
 
-        instance = this;
+    private CrimxAPI(CrimxConfig config, NetworkBridge network, ServerType serverType) {
+        this.network = network;
+        this.serverType = serverType;
+        this.mongoDB = new MongoDB(config);
 
-        this.logger = Logger.getLogger(this.getClass().getName());
-        this.mongoDB = new MongoDB();
-        this.mongoDB.initMongoDBClass();
-
-        this.clanDatabase = new ClanDatabase(this);
-
+        this.users = new UserService(this);
+        this.coins = new CoinService(this);
+        this.friends = new FriendService(this);
+        this.parties = new PartyService(this);
+        this.clans = new ClanService(this);
+        this.cosmetics = new CosmeticService(this);
     }
 
-    public static CrimxAPI getInstance() {
+    public static synchronized CrimxAPI init(CrimxConfig config, NetworkBridge network, ServerType serverType) {
+        if (instance != null) {
+            throw new IllegalStateException("CrimxAPI is already initialized");
+        }
+        instance = new CrimxAPI(config, network, serverType);
         return instance;
     }
 
-    public static Component gadgetPrefix() {
-        return Component.text("Gadgets ", TextColor.fromHexString("#1358f4"))
-                .append(Component.text("● ", NamedTextColor.DARK_GRAY)).asComponent()
-                .decoration(TextDecoration.ITALIC, false);
+    public static CrimxAPI get() {
+        CrimxAPI api = instance;
+        if (api == null) {
+            throw new IllegalStateException("CrimxAPI is not initialized yet - is the CrimxAPI plugin enabled?");
+        }
+        return api;
     }
 
-    public String getPrefix() {
-        return "§bteamcrimx§lDE §8● §r";
+    /** @deprecated use {@link #get()} */
+    @Deprecated
+    public static CrimxAPI getInstance() {
+        return get();
     }
 
-    public String getSuggestionPrefix() {
-        return "§aVorschläge §8● §r";
+    public static synchronized void shutdown() {
+        CrimxAPI api = instance;
+        if (api == null) {
+            return;
+        }
+        instance = null;
+        api.executor.shutdown();
+        try {
+            if (!api.executor.awaitTermination(5, TimeUnit.SECONDS)) {
+                api.logger.warning("Some database tasks did not finish in time");
+            }
+        } catch (InterruptedException ignored) {
+            Thread.currentThread().interrupt();
+        }
+        api.mongoDB.close();
     }
 
-    public String getBugreportPrefix() {
-        return "§cBugreport §8● §r";
+    /**
+     * Runs a blocking task off the calling thread. Failures are logged instead of being swallowed.
+     */
+    public <T> CompletableFuture<T> async(Supplier<T> task) {
+        return CompletableFuture.supplyAsync(task, this.executor).whenComplete((result, throwable) -> {
+            if (throwable != null) {
+                this.logger.log(Level.SEVERE, "Async task failed", throwable);
+            }
+        });
     }
 
-    public String getClanPrefix() {
-        return "§4Clan §8● §r";
-    }
-
-    public String getFriendPrefix() {
-        return "§aFreunde §8● §r";
+    public CompletableFuture<Void> async(Runnable task) {
+        return this.async(() -> {
+            task.run();
+            return null;
+        });
     }
 
     public MongoDB getMongoDB() {
         return this.mongoDB;
     }
 
-    public Logger getLogger() {
-        return this.logger;
-    }
-
-    public IPlayerManager getPlayerManager() {
-        return this.playerManager;
-    }
-
-    public ClanDatabase getClanDatabase() {
-        return this.clanDatabase;
-    }
-
-    public boolean shouldDisplayCosmetics() {
-        return this.displayCosmetics;
-    }
-
-    public void setDisplayCosmetics(boolean displayCosmetics) {
-        this.displayCosmetics = displayCosmetics;
+    public NetworkBridge network() {
+        return this.network;
     }
 
     public ServerType getServerType() {
         return this.serverType;
     }
 
-    public void setServerType(ServerType serverType) {
-        Bukkit.getConsoleSender().sendMessage(this.getPrefix() + "ServerType: " + serverType.name());
-        this.serverType = serverType;
+    public Logger getLogger() {
+        return this.logger;
+    }
+
+    public UserService users() {
+        return this.users;
+    }
+
+    public CoinService coins() {
+        return this.coins;
+    }
+
+    public FriendService friends() {
+        return this.friends;
+    }
+
+    public PartyService parties() {
+        return this.parties;
+    }
+
+    public ClanService clans() {
+        return this.clans;
+    }
+
+    public CosmeticService cosmetics() {
+        return this.cosmetics;
     }
 }
