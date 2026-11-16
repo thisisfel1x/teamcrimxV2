@@ -6,4 +6,4 @@ updates:
       interval: "weekly"
     labels:
       - "dependencies"
-    target-branch: "dev/1.19"
+    target-branch: "dev/26.3"
