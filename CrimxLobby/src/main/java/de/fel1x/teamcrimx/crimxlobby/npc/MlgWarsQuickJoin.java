@@ -1,13 +1,7 @@
 package de.fel1x.teamcrimx.crimxlobby.npc;
 
-import de.dytanic.cloudnet.common.document.gson.JsonDocument;
-import de.dytanic.cloudnet.driver.CloudNetDriver;
-import de.dytanic.cloudnet.driver.service.ServiceConfiguration;
-import de.dytanic.cloudnet.driver.service.ServiceInfoSnapshot;
-import de.dytanic.cloudnet.driver.service.ServiceLifeCycle;
-import de.dytanic.cloudnet.driver.service.ServiceTask;
-import de.dytanic.cloudnet.ext.bridge.BridgeServiceProperty;
 import de.fel1x.teamcrimx.crimxapi.CrimxAPI;
+import de.fel1x.teamcrimx.crimxapi.network.ServerInfo;
 import de.fel1x.teamcrimx.crimxapi.text.Messages;
 import de.fel1x.teamcrimx.crimxapi.text.Prefix;
 import de.fel1x.teamcrimx.crimxlobby.CrimxLobby;
@@ -112,12 +106,12 @@ public final class MlgWarsQuickJoin {
     // ---------------------------------------------------------------- async part
 
     private void handleRequest(Player player, Mode mode) {
-        List<ServiceInfoSnapshot> services = this.fetchServices();
+        List<ServerInfo> services = this.fetchServices();
 
-        ServiceInfoSnapshot joinable = this.findJoinable(services, mode, 1);
+        ServerInfo joinable = this.findJoinable(services, mode, 1);
         if (joinable != null) {
-            player.sendMessage(Messages.info(PREFIX, "Du wirst mit ", Messages.hl(joinable.getName()), " verbunden"));
-            CrimxAPI.get().network().connect(player.getUniqueId(), joinable.getName());
+            player.sendMessage(Messages.info(PREFIX, "Du wirst mit ", Messages.hl(joinable.name()), " verbunden"));
+            CrimxAPI.get().network().connect(player.getUniqueId(), joinable.name());
             return;
         }
 
@@ -152,13 +146,13 @@ public final class MlgWarsQuickJoin {
             return;
         }
 
-        List<ServiceInfoSnapshot> services = this.fetchServices();
+        List<ServerInfo> services = this.fetchServices();
         long now = System.currentTimeMillis();
 
         for (Mode mode : Mode.values()) {
             List<UUID> toConnect = new ArrayList<>();
             List<UUID> timedOut = new ArrayList<>();
-            ServiceInfoSnapshot target;
+            ServerInfo target;
 
             synchronized (this.waiting) {
                 Map<UUID, Long> queue = this.waiting.get(mode);
@@ -184,8 +178,8 @@ public final class MlgWarsQuickJoin {
 
             for (UUID uniqueId : toConnect) {
                 CrimxAPI.get().network().sendMessage(uniqueId, Messages.info(PREFIX, "Dein Server ",
-                        Messages.hl(target.getName()), " ist bereit"));
-                CrimxAPI.get().network().connect(uniqueId, target.getName());
+                        Messages.hl(target.name()), " ist bereit"));
+                CrimxAPI.get().network().connect(uniqueId, target.name());
             }
             for (UUID uniqueId : timedOut) {
                 CrimxAPI.get().network().sendMessage(uniqueId, Messages.error(PREFIX,
@@ -194,65 +188,52 @@ public final class MlgWarsQuickJoin {
         }
     }
 
-    private List<ServiceInfoSnapshot> fetchServices() {
+    private List<ServerInfo> fetchServices() {
         return this.serviceCache.refresh().stream()
-                .filter(service -> service.getServiceId().getTaskName().equalsIgnoreCase(this.taskName))
+                .filter(service -> service.task().equalsIgnoreCase(this.taskName))
                 .toList();
     }
 
     /**
      * @return the fullest server of the mode which is in its lobby phase and has room, or {@code null}
      */
-    private @Nullable ServiceInfoSnapshot findJoinable(List<ServiceInfoSnapshot> services, Mode mode, int neededSlots) {
+    private @Nullable ServerInfo findJoinable(List<ServerInfo> services, Mode mode, int neededSlots) {
         return services.stream()
-                .filter(ServiceCache::isOnline)
+                .filter(service -> service.online() && !service.inGame())
                 .filter(service -> modeOf(service) == mode)
-                .filter(service -> !service.getProperty(BridgeServiceProperty.IS_IN_GAME).orElse(true))
-                .filter(service -> freeSlots(service) >= neededSlots)
-                .max(Comparator.comparingInt(service -> service.getProperty(BridgeServiceProperty.ONLINE_COUNT).orElse(0)))
+                .filter(service -> service.freeSlots() >= neededSlots)
+                .max(Comparator.comparingInt(ServerInfo::onlineCount))
                 .orElse(null);
     }
 
     /**
      * @return {@code true} if a server of the mode was requested recently or is booting right now
      */
-    private boolean isStarting(List<ServiceInfoSnapshot> services, Mode mode) {
+    private boolean isStarting(List<ServerInfo> services, Mode mode) {
         Long started = this.lastStart.get(mode);
         if (started != null && System.currentTimeMillis() - started < this.startTimeoutMillis) {
             return true;
         }
-        return services.stream().anyMatch(service -> modeOf(service) == mode && !ServiceCache.isOnline(service)
-                && service.getLifeCycle() == ServiceLifeCycle.RUNNING);
+        return services.stream().anyMatch(service -> modeOf(service) == mode && service.starting());
     }
 
-    private boolean startService(List<ServiceInfoSnapshot> services, Mode mode) {
+    private boolean startService(List<ServerInfo> services, Mode mode) {
         // a prepared service of the mode which was never started is used before a new one is created
-        ServiceInfoSnapshot prepared = services.stream()
-                .filter(service -> modeOf(service) == mode && service.getLifeCycle() == ServiceLifeCycle.PREPARED)
+        ServerInfo prepared = services.stream()
+                .filter(service -> modeOf(service) == mode && service.prepared())
                 .findFirst().orElse(null);
         if (prepared != null) {
             this.lastStart.put(mode, System.currentTimeMillis());
-            prepared.provider().start();
+            CrimxAPI.get().network().startPreparedServer(prepared.name());
             return true;
         }
 
-        ServiceTask task = CloudNetDriver.getInstance().getServiceTaskProvider().getServiceTask(this.taskName);
-        if (task == null) {
-            this.plugin.getLogger().warning("CloudNet task '" + this.taskName + "' does not exist");
-            return false;
-        }
-
         // MlgWars reads this property on startup and only picks maps of the requested mode
-        ServiceInfoSnapshot service = ServiceConfiguration.builder()
-                .task(task)
-                .properties(new JsonDocument("team", mode == Mode.TEAM))
-                .build().createNewService();
-        if (service == null) {
+        if (!CrimxAPI.get().network().startServer(this.taskName, Map.of("team", mode == Mode.TEAM))) {
+            this.plugin.getLogger().warning("Could not start a server of task '" + this.taskName + "'");
             return false;
         }
-
         this.lastStart.put(mode, System.currentTimeMillis());
-        service.provider().start();
         return true;
     }
 
@@ -262,22 +243,20 @@ public final class MlgWarsQuickJoin {
         }
     }
 
-    private static int freeSlots(ServiceInfoSnapshot service) {
-        return service.getProperty(BridgeServiceProperty.MAX_PLAYERS).orElse(0)
-                - service.getProperty(BridgeServiceProperty.ONLINE_COUNT).orElse(0);
+    private static int freeSlots(ServerInfo service) {
+        return service.freeSlots();
     }
 
     /**
      * A running server publishes its real team size ("teamSize"); a server which is still
      * booting is only known by the mode it was requested with ("team").
      */
-    private static @Nullable Mode modeOf(ServiceInfoSnapshot service) {
-        if (service.getProperties().contains("teamSize")) {
-            return service.getProperties().getInt("teamSize") > 1 ? Mode.TEAM : Mode.SOLO;
+    private static @Nullable Mode modeOf(ServerInfo service) {
+        if (service.hasProperty("teamSize")) {
+            return service.intProperty("teamSize", 1) > 1 ? Mode.TEAM : Mode.SOLO;
         }
-        JsonDocument requested = service.getConfiguration().getProperties();
-        if (requested != null && requested.contains("team")) {
-            return requested.getBoolean("team") ? Mode.TEAM : Mode.SOLO;
+        if (service.hasProperty("team")) {
+            return service.booleanProperty("team", false) ? Mode.TEAM : Mode.SOLO;
         }
         return null;
     }

@@ -1,9 +1,8 @@
 package de.fel1x.teamcrimx.mlgwars.timer;
 
-import de.dytanic.cloudnet.driver.CloudNetDriver;
-import de.dytanic.cloudnet.driver.service.ServiceInfoSnapshot;
-import de.dytanic.cloudnet.ext.bridge.BridgeServiceProperty;
-import de.dytanic.cloudnet.ext.bridge.player.IPlayerManager;
+import de.fel1x.teamcrimx.crimxapi.CrimxAPI;
+import de.fel1x.teamcrimx.crimxapi.network.NetworkBridge;
+import de.fel1x.teamcrimx.crimxapi.network.ServerInfo;
 import de.fel1x.teamcrimx.crimxapi.text.Messages;
 import de.fel1x.teamcrimx.crimxapi.text.Prefix;
 import de.fel1x.teamcrimx.mlgwars.MlgWars;
@@ -61,20 +60,16 @@ public class EndingTimer extends GameTimer {
         String lobbyTask = this.mlgWars.getConfig().getString("lobby-task", "Lobby");
 
         Bukkit.getScheduler().runTaskAsynchronously(this.mlgWars, () -> {
-            IPlayerManager playerManager = CloudNetDriver.getInstance().getServicesRegistry()
-                    .getFirstService(IPlayerManager.class);
-            List<ServiceInfoSnapshot> lobbies = CloudNetDriver.getInstance().getCloudServiceProvider()
-                    .getCloudServices(lobbyTask).stream()
-                    .filter(service -> service.getProperty(BridgeServiceProperty.IS_ONLINE).orElse(false)
-                            && !service.getProperty(BridgeServiceProperty.IS_FULL).orElse(true))
+            NetworkBridge network = CrimxAPI.get().network();
+            List<ServerInfo> lobbies = network.getServers().stream()
+                    .filter(server -> server.task().equalsIgnoreCase(lobbyTask) && server.online() && server.freeSlots() > 0)
                     .toList();
 
             for (UUID uniqueId : players) {
                 if (lobbies.isEmpty()) {
-                    playerManager.getPlayerExecutor(uniqueId).connectToFallback();
+                    network.connectToFallback(uniqueId);
                 } else {
-                    playerManager.getPlayerExecutor(uniqueId)
-                            .connect(lobbies.get(ThreadLocalRandom.current().nextInt(lobbies.size())).getName());
+                    network.connect(uniqueId, lobbies.get(ThreadLocalRandom.current().nextInt(lobbies.size())).name());
                 }
             }
         });

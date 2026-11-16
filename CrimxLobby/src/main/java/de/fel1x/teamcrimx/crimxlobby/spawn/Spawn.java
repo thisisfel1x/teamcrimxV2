@@ -15,5 +15,6 @@ public enum Spawn {
     MLGWARS,
     FLOOR_IS_LAVA,
     BINGO,
-    CAPTURE_THE_FLAG
+    CAPTURE_THE_FLAG,
+    FORCE_ITEM_BATTLE
 }

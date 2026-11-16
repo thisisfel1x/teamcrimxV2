@@ -7,6 +7,8 @@ website: teamcrimx.de
 api-version: '26.3'
 depend:
   - CloudNet-Bridge
+softdepend:
+  - LuckPerms
 
 commands:
   coins:

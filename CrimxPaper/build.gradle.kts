@@ -12,6 +12,8 @@ dependencies {
     runtimeOnly(libs.scoreboard.library.implementation)
 
     compileOnlyApi(libs.paper.api)
+    // ranks, prefixes and permissions (provided by the LuckPerms plugin)
+    compileOnlyApi(libs.luckperms)
 }
 
 tasks {

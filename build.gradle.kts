@@ -28,3 +28,11 @@ subprojects {
         filesMatching("plugin.yml") { expand(props) }
     }
 }
+
+// the included ForceItemBattle build is not a subproject - hook it into the root lifecycle
+tasks.named("build") {
+    dependsOn(gradle.includedBuild("ForceItemBattle").task(":build"))
+}
+tasks.named("clean") {
+    dependsOn(gradle.includedBuild("ForceItemBattle").task(":clean"))
+}

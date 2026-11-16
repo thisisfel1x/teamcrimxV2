@@ -7,7 +7,6 @@ description: A minigame with too much mlg
 website: teamcrimx.de
 depend:
   - CrimxAPI
-  - CloudNet-Bridge
   - LibsDisguises
   - FastAsyncWorldEdit
 

@@ -70,6 +70,8 @@ public class DelayTimer extends GameTimer {
             this.mlgWars.getScoreboardHandler().setIngameScoreboard(player);
         }
 
+        // team prefixes replace the rank name tags for the duration of the round
+        CrimxPaper.getInstance().getRankService().setNameTagsEnabled(false);
         this.mlgWars.getScoreboardHandler().startTeams();
         this.mlgWars.getGameType().gameInit();
     }

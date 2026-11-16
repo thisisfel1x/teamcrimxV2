@@ -1,7 +1,6 @@
 package de.fel1x.teamcrimx.mlgwars.maphandler;
 
-import de.dytanic.cloudnet.common.document.gson.JsonDocument;
-import de.dytanic.cloudnet.wrapper.Wrapper;
+import de.fel1x.teamcrimx.crimxapi.CrimxAPI;
 import de.fel1x.teamcrimx.crimxpaper.utils.Cuboid;
 import de.fel1x.teamcrimx.mlgwars.Data;
 import de.fel1x.teamcrimx.mlgwars.MlgWars;
@@ -100,9 +99,7 @@ public final class MapManager {
     public boolean selectInitialMap() {
         List<GameMap> candidates = new ArrayList<>(this.maps);
 
-        JsonDocument properties = Wrapper.getInstance().getServiceConfiguration().getProperties();
-        if (properties != null && properties.contains("team")) {
-            boolean team = properties.getBoolean("team");
+        if (CrimxAPI.get().network().getStartProperties().get("team") instanceof Boolean team) {
             candidates.removeIf(map -> (map.size().getTeamSize() > 1) != team);
         }
 

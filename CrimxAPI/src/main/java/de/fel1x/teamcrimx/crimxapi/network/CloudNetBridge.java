@@ -1,114 +1,294 @@
 package de.fel1x.teamcrimx.crimxapi.network;
 
-import de.dytanic.cloudnet.driver.CloudNetDriver;
-import de.dytanic.cloudnet.driver.permission.IPermissionGroup;
-import de.dytanic.cloudnet.driver.permission.IPermissionUser;
-import de.dytanic.cloudnet.ext.bridge.AdventureComponentMessenger;
-import de.dytanic.cloudnet.ext.bridge.player.ICloudOfflinePlayer;
-import de.dytanic.cloudnet.ext.bridge.player.ICloudPlayer;
-import de.dytanic.cloudnet.ext.bridge.player.IPlayerManager;
-import de.dytanic.cloudnet.wrapper.Wrapper;
+import eu.cloudnetservice.driver.document.Document;
+import eu.cloudnetservice.driver.event.EventListener;
+import eu.cloudnetservice.driver.event.EventManager;
+import eu.cloudnetservice.driver.inject.InjectionLayer;
+import eu.cloudnetservice.driver.provider.CloudServiceProvider;
+import eu.cloudnetservice.driver.provider.ServiceTaskProvider;
+import eu.cloudnetservice.driver.registry.ServiceRegistry;
+import eu.cloudnetservice.driver.service.ServiceConfiguration;
+import eu.cloudnetservice.driver.service.ServiceCreateResult;
+import eu.cloudnetservice.driver.service.ServiceInfoSnapshot;
+import eu.cloudnetservice.driver.service.ServiceLifeCycle;
+import eu.cloudnetservice.driver.service.ServiceTask;
+import eu.cloudnetservice.modules.bridge.BridgeDocProperties;
+import eu.cloudnetservice.modules.bridge.BridgeServiceHelper;
+import eu.cloudnetservice.modules.bridge.event.BridgeProxyPlayerDisconnectEvent;
+import eu.cloudnetservice.modules.bridge.event.BridgeProxyPlayerLoginEvent;
+import eu.cloudnetservice.modules.bridge.event.BridgeProxyPlayerServerSwitchEvent;
+import eu.cloudnetservice.modules.bridge.player.CloudOfflinePlayer;
+import eu.cloudnetservice.modules.bridge.player.CloudPlayer;
+import eu.cloudnetservice.modules.bridge.player.PlayerManager;
+import eu.cloudnetservice.wrapper.configuration.WrapperConfiguration;
+import eu.cloudnetservice.wrapper.event.ServiceInfoPropertiesConfigureEvent;
+import eu.cloudnetservice.wrapper.holder.ServiceInfoHolder;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
-import net.kyori.adventure.text.format.TextColor;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
- * {@link NetworkBridge} backed by CloudNet v3 (driver + bridge + cloudperms module).
+ * {@link NetworkBridge} backed by CloudNet v4 (driver + bridge module).
+ * <p>
+ * This is the only class of the whole project which talks to CloudNet. CloudNet v4 hands out its
+ * services through dependency injection; they are looked up once in the constructor.
  */
 public class CloudNetBridge implements NetworkBridge {
 
-    private final IPlayerManager playerManager = CloudNetDriver.getInstance().getServicesRegistry()
-            .getFirstService(IPlayerManager.class);
+    private final PlayerManager playerManager;
+    private final CloudServiceProvider serviceProvider;
+    private final ServiceTaskProvider taskProvider;
+    private final EventManager eventManager;
+    private final WrapperConfiguration wrapperConfiguration;
+    private final ServiceInfoHolder serviceInfoHolder;
+    private final BridgeServiceHelper serviceHelper;
 
-    public IPlayerManager getPlayerManager() {
-        return this.playerManager;
+    private final List<NetworkListener> listeners = new CopyOnWriteArrayList<>();
+    /** custom properties of this server, added to every service info update */
+    private final Map<String, Object> publishedProperties = new ConcurrentHashMap<>();
+
+    public CloudNetBridge() {
+        InjectionLayer<?> layer = InjectionLayer.ext();
+        this.playerManager = ServiceRegistry.registry().defaultInstance(PlayerManager.class);
+        this.serviceProvider = layer.instance(CloudServiceProvider.class);
+        this.taskProvider = layer.instance(ServiceTaskProvider.class);
+        this.eventManager = layer.instance(EventManager.class);
+        this.wrapperConfiguration = layer.instance(WrapperConfiguration.class);
+        this.serviceInfoHolder = layer.instance(ServiceInfoHolder.class);
+        this.serviceHelper = layer.instance(BridgeServiceHelper.class);
+
+        this.eventManager.registerListener(this);
     }
+
+    /**
+     * Stops listening to CloudNet events.
+     */
+    public void close() {
+        this.eventManager.unregisterListener(this);
+        this.listeners.clear();
+    }
+
+    // ---------------------------------------------------------------- players
 
     @Override
     public boolean isOnline(UUID uniqueId) {
-        return this.playerManager.getOnlinePlayer(uniqueId) != null;
+        return this.playerManager.onlinePlayer(uniqueId) != null;
     }
 
     @Override
     public @Nullable String getName(UUID uniqueId) {
-        ICloudPlayer onlinePlayer = this.playerManager.getOnlinePlayer(uniqueId);
+        CloudPlayer onlinePlayer = this.playerManager.onlinePlayer(uniqueId);
         if (onlinePlayer != null) {
-            return onlinePlayer.getName();
+            return onlinePlayer.name();
         }
-        ICloudOfflinePlayer offlinePlayer = this.playerManager.getOfflinePlayer(uniqueId);
-        return offlinePlayer != null ? offlinePlayer.getName() : null;
+        CloudOfflinePlayer offlinePlayer = this.playerManager.offlinePlayer(uniqueId);
+        return offlinePlayer != null ? offlinePlayer.name() : null;
     }
 
     @Override
     public @Nullable UUID getUniqueId(String name) {
-        ICloudPlayer onlinePlayer = this.playerManager.getFirstOnlinePlayer(name);
+        CloudPlayer onlinePlayer = this.playerManager.firstOnlinePlayer(name);
         if (onlinePlayer != null) {
-            return onlinePlayer.getUniqueId();
+            return onlinePlayer.uniqueId();
         }
-        ICloudOfflinePlayer offlinePlayer = this.playerManager.getFirstOfflinePlayer(name);
-        return offlinePlayer != null ? offlinePlayer.getUniqueId() : null;
+        CloudOfflinePlayer offlinePlayer = this.playerManager.firstOfflinePlayer(name);
+        return offlinePlayer != null ? offlinePlayer.uniqueId() : null;
     }
 
     @Override
     public @Nullable String getServerName(UUID uniqueId) {
-        ICloudPlayer player = this.playerManager.getOnlinePlayer(uniqueId);
-        return player != null && player.getConnectedService() != null
-                ? player.getConnectedService().getServerName() : null;
+        CloudPlayer player = this.playerManager.onlinePlayer(uniqueId);
+        return player != null && player.connectedService() != null ? player.connectedService().serverName() : null;
     }
 
     @Override
     public @Nullable String getTaskName(UUID uniqueId) {
-        ICloudPlayer player = this.playerManager.getOnlinePlayer(uniqueId);
-        return player != null && player.getConnectedService() != null
-                ? player.getConnectedService().getTaskName() : null;
+        CloudPlayer player = this.playerManager.onlinePlayer(uniqueId);
+        return player != null && player.connectedService() != null ? player.connectedService().taskName() : null;
     }
 
     @Override
     public void sendMessage(UUID uniqueId, Component message) {
         if (this.isOnline(uniqueId)) {
-            AdventureComponentMessenger.sendMessage(uniqueId, message);
+            this.playerManager.playerExecutor(uniqueId).sendChatMessage(message);
         }
     }
 
     @Override
     public void broadcastMessage(Component message) {
-        AdventureComponentMessenger.broadcastMessage(message);
+        this.playerManager.globalPlayerExecutor().sendChatMessage(message);
     }
 
     @Override
     public void connect(UUID uniqueId, String serverName) {
-        this.playerManager.getPlayerExecutor(uniqueId).connect(serverName);
+        this.playerManager.playerExecutor(uniqueId).connect(serverName);
+    }
+
+    @Override
+    public void connectToFallback(UUID uniqueId) {
+        this.playerManager.playerExecutor(uniqueId).connectToFallback();
     }
 
     @Override
     public Component getDisplayName(UUID uniqueId) {
         String name = this.getName(uniqueId);
-        if (name == null) {
-            name = "Unbekannt";
-        }
-
-        TextColor color = NamedTextColor.GRAY;
-        IPermissionUser permissionUser = CloudNetDriver.getInstance().getPermissionManagement().getUser(uniqueId);
-        if (permissionUser != null) {
-            IPermissionGroup group = CloudNetDriver.getInstance().getPermissionManagement()
-                    .getHighestPermissionGroup(permissionUser);
-            if (group != null) {
-                color = LegacyColors.lastColor(group.getDisplay(), color);
-            }
-        }
-        return Component.text(name, color);
+        return Component.text(name != null ? name : "Unbekannt", NamedTextColor.YELLOW);
     }
+
+    // ---------------------------------------------------------------- servers
 
     @Override
     public String getCurrentServerName() {
-        return Wrapper.getInstance().getServiceId().getName();
+        return this.wrapperConfiguration.serviceConfiguration().serviceId().name();
     }
 
     @Override
     public String getCurrentTaskName() {
-        return Wrapper.getInstance().getServiceId().getTaskName();
+        return this.wrapperConfiguration.serviceConfiguration().serviceId().taskName();
+    }
+
+    @Override
+    public List<ServerInfo> getServers() {
+        List<ServerInfo> servers = new ArrayList<>();
+        for (ServiceInfoSnapshot service : this.serviceProvider.services()) {
+            servers.add(toServerInfo(service));
+        }
+        return servers;
+    }
+
+    @Override
+    public boolean startServer(String taskName, Map<String, Object> properties) {
+        ServiceTask task = this.taskProvider.serviceTask(taskName);
+        if (task == null) {
+            return false;
+        }
+
+        ServiceCreateResult result = ServiceConfiguration.builder(task)
+                .properties(toDocument(properties))
+                .build().createNewService();
+        if (result.state() != ServiceCreateResult.State.CREATED) {
+            return false;
+        }
+        result.serviceInfo().provider().start();
+        return true;
+    }
+
+    @Override
+    public void startPreparedServer(String serverName) {
+        this.serviceProvider.serviceProviderByName(serverName).start();
+    }
+
+    @Override
+    public Map<String, Object> getStartProperties() {
+        return toMap(this.wrapperConfiguration.serviceConfiguration().propertyHolder());
+    }
+
+    @Override
+    public void publishServerState(String motd, int maxPlayers, boolean joinable, Map<String, Object> properties) {
+        this.serviceHelper.motd().set(motd);
+        this.serviceHelper.maxPlayers().set(maxPlayers);
+        // the bridge treats a server as "in game" if state or extra contain "ingame"
+        this.serviceHelper.state().set(joinable ? "LOBBY" : "INGAME");
+        this.serviceHelper.extra().set(joinable ? "lobby" : "ingame");
+
+        this.publishedProperties.clear();
+        this.publishedProperties.putAll(properties);
+        this.serviceInfoHolder.publishServiceInfoUpdate();
+    }
+
+    @Override
+    public void addListener(NetworkListener listener) {
+        this.listeners.add(listener);
+    }
+
+    @Override
+    public void removeListener(NetworkListener listener) {
+        this.listeners.remove(listener);
+    }
+
+    // ---------------------------------------------------------------- CloudNet events
+
+    // CloudNet rebuilds the service info on every update - custom properties have to be added each time
+    @EventListener
+    public void handle(ServiceInfoPropertiesConfigureEvent event) {
+        this.publishedProperties.forEach((key, value) -> event.propertyHolder().append(key, value));
+    }
+
+    @EventListener
+    public void handle(BridgeProxyPlayerLoginEvent event) {
+        UUID uniqueId = event.cloudPlayer().uniqueId();
+        this.listeners.forEach(listener -> listener.onNetworkJoin(uniqueId));
+    }
+
+    @EventListener
+    public void handle(BridgeProxyPlayerDisconnectEvent event) {
+        UUID uniqueId = event.cloudPlayer().uniqueId();
+        this.listeners.forEach(listener -> listener.onNetworkQuit(uniqueId));
+    }
+
+    @EventListener
+    public void handle(BridgeProxyPlayerServerSwitchEvent event) {
+        UUID uniqueId = event.cloudPlayer().uniqueId();
+        String server = event.target().serverName();
+        String task = event.target().taskName();
+        this.listeners.forEach(listener -> listener.onServerSwitch(uniqueId, server, task));
+    }
+
+    // ---------------------------------------------------------------- conversion
+
+    private static ServerInfo toServerInfo(ServiceInfoSnapshot service) {
+        boolean online = service.connected() && service.readPropertyOrDefault(BridgeDocProperties.IS_ONLINE, false);
+        ServiceLifeCycle lifeCycle = service.lifeCycle();
+
+        // requested properties first, published ones win
+        Map<String, Object> properties = new HashMap<>(toMap(service.configuration().propertyHolder()));
+        properties.putAll(toMap(service.propertyHolder()));
+
+        return new ServerInfo(
+                service.name(),
+                service.serviceId().taskName(),
+                service.serviceId().taskServiceId(),
+                Set.copyOf(service.configuration().groups()),
+                online,
+                lifeCycle == ServiceLifeCycle.RUNNING && !online,
+                lifeCycle == ServiceLifeCycle.PREPARED,
+                BridgeServiceHelper.inGameService(service),
+                service.readPropertyOrDefault(BridgeDocProperties.ONLINE_COUNT, 0),
+                service.readPropertyOrDefault(BridgeDocProperties.MAX_PLAYERS, 0),
+                Map.copyOf(properties));
+    }
+
+    // only simple values are of interest - nested documents (player lists, plugins) are skipped
+    private static Map<String, Object> toMap(@Nullable Document document) {
+        Map<String, Object> map = new HashMap<>();
+        if (document == null) {
+            return map;
+        }
+        for (String key : document.keys()) {
+            try {
+                Object value = document.readObject(key, Object.class, null);
+                if (value instanceof String || value instanceof Number || value instanceof Boolean) {
+                    map.put(key, value);
+                }
+            } catch (RuntimeException ignored) {
+                // not a simple value
+            }
+        }
+        return map;
+    }
+
+    private static Document toDocument(Map<String, Object> properties) {
+        Document.Mutable document = Document.newJsonDocument();
+        properties.forEach(document::append);
+        return document;
     }
 }

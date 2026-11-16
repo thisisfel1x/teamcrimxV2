@@ -7,6 +7,3 @@ updates:
     labels:
       - "dependencies"
     target-branch: "dev/1.19"
-    ignore:
-      # CloudNet v3 is pinned on purpose
-      - dependency-name: "de.dytanic.cloudnet:*"

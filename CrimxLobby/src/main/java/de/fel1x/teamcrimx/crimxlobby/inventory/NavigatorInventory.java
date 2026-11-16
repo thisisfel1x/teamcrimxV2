@@ -117,7 +117,12 @@ public final class NavigatorInventory {
                 line("um die ", Messages.hl("Flagge"), " des ", Messages.hl("gegnerischen Teams")),
                 line("zu erobern und zu sichern!"),
                 Component.empty(), LEGACY_NOTE
-        }, "CTF");
+        }, "CTF"),
+        FORCE_ITEM_BATTLE("ForceItemBattle", NamedTextColor.LIGHT_PURPLE, 3, 5, Spawn.FORCE_ITEM_BATTLE, Material.ITEM_FRAME, new Component[]{
+                line("Finde mit deinem Team so viele"),
+                line("der ", Messages.hl("zufällig vorgegebenen Items"), " wie möglich."),
+                line("Wer am Ende die ", Messages.hl("meisten Items"), " hat, gewinnt!")
+        }, "ForceItemBattle");
 
         private final String displayName;
         private final TextColor color;

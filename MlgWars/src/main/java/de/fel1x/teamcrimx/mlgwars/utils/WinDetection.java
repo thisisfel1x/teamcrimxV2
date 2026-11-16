@@ -1,6 +1,5 @@
 package de.fel1x.teamcrimx.mlgwars.utils;
 
-import de.dytanic.cloudnet.ext.cloudperms.bukkit.BukkitCloudNetCloudPermissionsPlugin;
 import de.fel1x.teamcrimx.crimxapi.text.Messages;
 import de.fel1x.teamcrimx.crimxapi.text.Prefix;
 import de.fel1x.teamcrimx.crimxpaper.CrimxPaper;
@@ -138,10 +137,9 @@ public final class WinDetection {
             }
 
             mlgWars.getScoreboardHandler().remove(player);
-            BukkitCloudNetCloudPermissionsPlugin.getInstance().updateNameTags(player);
-            player.playerListName(null);
             player.playSound(player.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1f, 0.5f);
         }
+        CrimxPaper.getInstance().getRankService().setNameTagsEnabled(true);
         Titles.send(Bukkit.getServer(), title, Component.text("hat das Spiel gewonnen!", NamedTextColor.GRAY), 10, 50, 10);
 
         mlgWars.startTimer(new EndingTimer(mlgWars));

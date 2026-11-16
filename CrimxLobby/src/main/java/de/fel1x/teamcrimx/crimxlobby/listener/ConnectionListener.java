@@ -1,6 +1,5 @@
 package de.fel1x.teamcrimx.crimxlobby.listener;
 
-import de.dytanic.cloudnet.ext.cloudperms.bukkit.BukkitCloudNetCloudPermissionsPlugin;
 import de.fel1x.teamcrimx.crimxlobby.CrimxLobby;
 import io.papermc.paper.event.player.AsyncChatEvent;
 import net.kyori.adventure.text.Component;
@@ -25,7 +24,6 @@ public class ConnectionListener implements Listener {
         event.joinMessage(null);
 
         this.plugin.getPlayers().handleJoin(player);
-        BukkitCloudNetCloudPermissionsPlugin.getInstance().updateNameTags(player);
     }
 
     @EventHandler

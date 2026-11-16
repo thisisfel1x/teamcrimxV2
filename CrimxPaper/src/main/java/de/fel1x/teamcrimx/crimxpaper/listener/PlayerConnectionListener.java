@@ -53,6 +53,7 @@ public class PlayerConnectionListener implements Listener {
             }
         });
 
+        this.plugin.getRankService().apply(player);
         this.plugin.getCosmeticManager().load(player);
     }
 
@@ -61,6 +62,7 @@ public class PlayerConnectionListener implements Listener {
         Player player = event.getPlayer();
         UUID uniqueId = player.getUniqueId();
         this.plugin.getCosmeticManager().unload(player);
+        this.plugin.getRankService().remove(player);
 
         Long joined = this.joinTimes.remove(uniqueId);
         if (joined != null) {

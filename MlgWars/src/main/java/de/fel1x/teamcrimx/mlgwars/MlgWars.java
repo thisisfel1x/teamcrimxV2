@@ -4,11 +4,7 @@ import com.sk89q.worldedit.extent.clipboard.Clipboard;
 import com.sk89q.worldedit.extent.clipboard.io.ClipboardFormat;
 import com.sk89q.worldedit.extent.clipboard.io.ClipboardFormats;
 import com.sk89q.worldedit.extent.clipboard.io.ClipboardReader;
-import de.dytanic.cloudnet.driver.CloudNetDriver;
-import de.dytanic.cloudnet.driver.event.EventListener;
-import de.dytanic.cloudnet.ext.bridge.BridgeHelper;
-import de.dytanic.cloudnet.ext.bridge.bukkit.BukkitCloudNetHelper;
-import de.dytanic.cloudnet.wrapper.event.service.ServiceInfoSnapshotConfigureEvent;
+import de.fel1x.teamcrimx.crimxapi.CrimxAPI;
 import de.fel1x.teamcrimx.crimxapi.text.Messages;
 import de.fel1x.teamcrimx.crimxapi.text.Prefix;
 import de.fel1x.teamcrimx.mlgwars.commands.ForceModeCommand;
@@ -53,6 +49,7 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.logging.Level;
 
@@ -130,14 +127,12 @@ public final class MlgWars extends JavaPlugin {
         this.register("forcemode", new ForceModeCommand(this));
         this.register("multiplier", new ItemMultiplierCommand(this));
 
-        CloudNetDriver.getInstance().getEventManager().registerListener(this);
         this.startTimer(new IdleTimer(this));
         this.publishServiceState();
     }
 
     @Override
     public void onDisable() {
-        CloudNetDriver.getInstance().getEventManager().unregisterListener(this);
         if (this.timer != null) {
             this.timer.stop();
         }
@@ -172,31 +167,22 @@ public final class MlgWars extends JavaPlugin {
     // ---------------------------------------------------------------- cloud
 
     /**
-     * CloudNet rebuilds the service info on every update - custom properties have to be added
-     * each time, otherwise they are gone after the first update. The lobby reads
-     * {@code teamSize} to find servers for its quick join.
-     */
-    @EventListener
-    public void on(ServiceInfoSnapshotConfigureEvent event) {
-        event.getServiceInfoSnapshot().getProperties().append("teamSize", this.teamSize);
-    }
-
-    /**
-     * Tells the cloud whether players can be sent to this server: only while it waits for players
-     * with a working map. A server in setup or in a round counts as "ingame".
+     * Tells the network whether players can be sent to this server: only while it waits for
+     * players with a working map. A server in setup or in a round counts as "in game".
+     * The lobby reads {@code teamSize} to find servers for its quick join.
      */
     public void publishServiceState() {
         GameMap map = this.mapManager != null ? this.mapManager.getSelectedMap() : null;
         boolean joinable = this.isPlayable() && this.gamestateHandler.isLobbyPhase();
 
-        if (map != null) {
-            BukkitCloudNetHelper.setMotd(map.name() + " " + map.size().getName());
-            // during a round the extra slots are for spectators
-            BukkitCloudNetHelper.setMaxPlayers(joinable ? map.size().getSize() : map.size().getSize() + 30);
-        }
-        BukkitCloudNetHelper.setExtra(joinable ? "lobby" : "ingame");
-        BukkitCloudNetHelper.setState(joinable ? "LOBBY" : "INGAME");
-        BridgeHelper.updateServiceInfo();
+        String motd = map != null ? map.name() + " " + map.size().getName() : "Setup";
+        int slots = map != null ? map.size().getSize() : Bukkit.getMaxPlayers();
+        // shown by /joinme
+        Bukkit.motd(Component.text(map != null ? map.name() : "Setup"));
+
+        // during a round the extra slots are for spectators
+        CrimxAPI.get().network().publishServerState(motd, joinable ? slots : slots + 30, joinable,
+                Map.of("teamSize", this.teamSize));
     }
 
     // ---------------------------------------------------------------- game flow

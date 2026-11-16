@@ -5,11 +5,6 @@ dependencyResolutionManagement {
     repositories {
         mavenCentral()
         maven("https://repo.papermc.io/repository/maven-public/") { name = "papermc" }
-        // CloudNet v3 (legacy artifacts, moved from the old Nexus layout)
-        maven("https://repo.cloudnetservice.eu/releases/") {
-            name = "cloudnet"
-            content { includeGroup("de.dytanic.cloudnet") }
-        }
         maven("https://mvn.lib.co.nz/public/") {
             name = "libsdisguises"
             content { includeGroup("me.libraryaddict.disguises") }
@@ -27,6 +22,10 @@ include("CrimxAPI")
 include("CrimxPaper")
 include("CrimxLobby")
 include("MlgWars")
+
+// Standalone plugin with its own Gradle build (git submodule, branch version/1.1).
+// As composite build it is built together with the network: ./gradlew build
+includeBuild("ForceItemBattle")
 
 // Bingo, CaptureTheFlag and FloorIsLava2 still contain the old Maven based 1.19 sources.
 // They are intentionally not part of the build until they are migrated.

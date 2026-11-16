@@ -273,6 +273,41 @@ class ServicesIntegrationTest {
         }
 
         @Override
+        public void connectToFallback(UUID uniqueId) {
+        }
+
+        @Override
+        public List<de.fel1x.teamcrimx.crimxapi.network.ServerInfo> getServers() {
+            return List.of();
+        }
+
+        @Override
+        public boolean startServer(String taskName, Map<String, Object> properties) {
+            return false;
+        }
+
+        @Override
+        public void startPreparedServer(String serverName) {
+        }
+
+        @Override
+        public Map<String, Object> getStartProperties() {
+            return Map.of();
+        }
+
+        @Override
+        public void publishServerState(String motd, int maxPlayers, boolean joinable, Map<String, Object> properties) {
+        }
+
+        @Override
+        public void addListener(de.fel1x.teamcrimx.crimxapi.network.NetworkListener listener) {
+        }
+
+        @Override
+        public void removeListener(de.fel1x.teamcrimx.crimxapi.network.NetworkListener listener) {
+        }
+
+        @Override
         public Component getDisplayName(UUID uniqueId) {
             return Component.text(String.valueOf(this.online.get(uniqueId)));
         }

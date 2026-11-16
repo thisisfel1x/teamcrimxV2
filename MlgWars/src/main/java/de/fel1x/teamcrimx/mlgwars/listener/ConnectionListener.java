@@ -1,6 +1,5 @@
 package de.fel1x.teamcrimx.mlgwars.listener;
 
-import de.dytanic.cloudnet.ext.cloudperms.bukkit.BukkitCloudNetCloudPermissionsPlugin;
 import de.fel1x.teamcrimx.crimxapi.text.Messages;
 import de.fel1x.teamcrimx.crimxapi.text.Prefix;
 import de.fel1x.teamcrimx.mlgwars.Data;
@@ -44,7 +43,6 @@ public class ConnectionListener implements Listener {
                 gamePlayer.setJoinItems();
                 gamePlayer.teleport(Spawns.LOBBY);
                 this.mlgWars.getScoreboardHandler().setLobbyScoreboard(player);
-                BukkitCloudNetCloudPermissionsPlugin.getInstance().updateNameTags(player);
 
                 event.joinMessage(Component.text().append(Component.text("» ", NamedTextColor.DARK_GRAY))
                         .append(player.displayName())

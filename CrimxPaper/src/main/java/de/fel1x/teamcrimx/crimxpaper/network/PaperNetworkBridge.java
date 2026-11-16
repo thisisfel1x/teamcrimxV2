@@ -1,6 +1,8 @@
 package de.fel1x.teamcrimx.crimxpaper.network;
 
 import de.fel1x.teamcrimx.crimxapi.network.CloudNetBridge;
+import de.fel1x.teamcrimx.crimxpaper.CrimxPaper;
+import de.fel1x.teamcrimx.crimxpaper.rank.RankService;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
@@ -8,8 +10,8 @@ import org.bukkit.entity.Player;
 import java.util.UUID;
 
 /**
- * CloudNet bridge which delivers messages directly if the receiver is on this server and only
- * takes the detour over the proxy for players on other servers.
+ * CloudNet bridge with shortcuts for players who are on this server: messages are delivered
+ * directly and names carry the rank prefix from LuckPerms.
  */
 public class PaperNetworkBridge extends CloudNetBridge {
 
@@ -21,5 +23,15 @@ public class PaperNetworkBridge extends CloudNetBridge {
             return;
         }
         super.sendMessage(uniqueId, message);
+    }
+
+    @Override
+    public Component getDisplayName(UUID uniqueId) {
+        String name = this.getName(uniqueId);
+        RankService ranks = CrimxPaper.getInstance().getRankService();
+        if (ranks == null || name == null) {
+            return super.getDisplayName(uniqueId);
+        }
+        return ranks.getDisplayName(uniqueId, name);
     }
 }

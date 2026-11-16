@@ -3,6 +3,8 @@ package de.fel1x.teamcrimx.crimxapi.network;
 import net.kyori.adventure.text.Component;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -46,11 +48,55 @@ public interface NetworkBridge {
     void connect(UUID uniqueId, String serverName);
 
     /**
-     * @return rank display + name (legacy formatted by the permission system) or the plain name
+     * Sends the player to a lobby / fallback server chosen by the proxy.
+     */
+    void connectToFallback(UUID uniqueId);
+
+    /**
+     * @return the name of the player as it should be shown in messages
      */
     Component getDisplayName(UUID uniqueId);
 
     String getCurrentServerName();
 
     String getCurrentTaskName();
+
+    // ---------------------------------------------------------------- servers
+
+    /**
+     * @return all servers of the network. This is a request to the cloud - never call it on the main thread
+     */
+    List<ServerInfo> getServers();
+
+    /**
+     * Creates and starts a new server of a task.
+     *
+     * @param properties values the new server can read on startup through {@link #getStartProperties()}
+     * @return {@code false} if the task does not exist or the cloud refused to create the server
+     */
+    boolean startServer(String taskName, Map<String, Object> properties);
+
+    /**
+     * Starts a server which was created but never started ({@link ServerInfo#prepared()}).
+     */
+    void startPreparedServer(String serverName);
+
+    /**
+     * @return the properties this server was requested with, empty if it was started by the cloud itself
+     */
+    Map<String, Object> getStartProperties();
+
+    /**
+     * Publishes the state of this server to the network.
+     *
+     * @param motd       short description, e.g. the map
+     * @param maxPlayers slots of the server
+     * @param joinable   {@code false} marks the server as "in game": nobody is sent to it anymore
+     * @param properties custom values other servers can read from {@link ServerInfo#properties()}
+     */
+    void publishServerState(String motd, int maxPlayers, boolean joinable, Map<String, Object> properties);
+
+    void addListener(NetworkListener listener);
+
+    void removeListener(NetworkListener listener);
 }

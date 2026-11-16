@@ -7,7 +7,6 @@ description: Lobby of the network - navigation, profile, cosmetics and quick joi
 website: teamcrimx.de
 depend:
   - CrimxAPI
-  - CloudNet-Bridge
 
 commands:
   build:

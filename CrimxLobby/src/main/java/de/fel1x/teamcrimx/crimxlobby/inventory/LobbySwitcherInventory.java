@@ -1,12 +1,10 @@
 package de.fel1x.teamcrimx.crimxlobby.inventory;
 
-import de.dytanic.cloudnet.driver.service.ServiceInfoSnapshot;
-import de.dytanic.cloudnet.ext.bridge.BridgeServiceProperty;
 import de.fel1x.teamcrimx.crimxapi.CrimxAPI;
+import de.fel1x.teamcrimx.crimxapi.network.ServerInfo;
 import de.fel1x.teamcrimx.crimxapi.text.Messages;
 import de.fel1x.teamcrimx.crimxapi.text.Prefix;
 import de.fel1x.teamcrimx.crimxlobby.CrimxLobby;
-import de.fel1x.teamcrimx.crimxlobby.util.ServiceCache;
 import de.fel1x.teamcrimx.crimxpaper.utils.Heads;
 import de.fel1x.teamcrimx.crimxpaper.utils.ItemBuilder;
 import dev.triumphteam.gui.guis.Gui;
@@ -55,21 +53,21 @@ public final class LobbySwitcherInventory {
             return;
         }
 
-        List<ServiceInfoSnapshot> lobbies = this.plugin.getServiceCache().getServicesByTask(this.lobbyTask).stream()
-                .filter(ServiceCache::isOnline)
-                .sorted(Comparator.comparingInt(service -> service.getServiceId().getTaskServiceId()))
+        List<ServerInfo> lobbies = this.plugin.getServiceCache().getServersByTask(this.lobbyTask).stream()
+                .filter(ServerInfo::online)
+                .sorted(Comparator.comparingInt(ServerInfo::taskServiceId))
                 .toList();
 
         // name:online/max of every lobby - if this did not change there is nothing to redraw
         StringBuilder state = new StringBuilder();
         int players = 0;
         int slots = 0;
-        for (ServiceInfoSnapshot lobby : lobbies) {
-            int online = lobby.getProperty(BridgeServiceProperty.ONLINE_COUNT).orElse(0);
-            int max = lobby.getProperty(BridgeServiceProperty.MAX_PLAYERS).orElse(0);
+        for (ServerInfo lobby : lobbies) {
+            int online = lobby.onlineCount();
+            int max = lobby.maxPlayers();
             players += online;
             slots += max;
-            state.append(lobby.getName()).append(':').append(online).append('/').append(max).append(';');
+            state.append(lobby.name()).append(':').append(online).append('/').append(max).append(';');
         }
         if (state.toString().equals(this.shownState)) {
             return;
@@ -88,8 +86,8 @@ public final class LobbySwitcherInventory {
                 .toItemStack());
 
         this.gui.clearPageItems();
-        for (ServiceInfoSnapshot lobby : lobbies) {
-            String name = lobby.getName();
+        for (ServerInfo lobby : lobbies) {
+            String name = lobby.name();
             boolean sameServer = name.equalsIgnoreCase(this.ownServer);
 
             ItemBuilder item = new ItemBuilder(Material.LIME_DYE)
@@ -97,9 +95,9 @@ public final class LobbySwitcherInventory {
                     .addGlow(sameServer)
                     .setLore(Component.empty(),
                             Messages.join(NamedTextColor.GRAY, "Aktuelle Spieler", Prefix.SEPARATOR,
-                                    Messages.text(lobby.getProperty(BridgeServiceProperty.ONLINE_COUNT).orElse(0), NamedTextColor.GREEN),
+                                    Messages.text(lobby.onlineCount(), NamedTextColor.GREEN),
                                     Messages.text("/", NamedTextColor.DARK_GRAY),
-                                    Messages.text(lobby.getProperty(BridgeServiceProperty.MAX_PLAYERS).orElse(0), NamedTextColor.RED)),
+                                    Messages.text(lobby.maxPlayers(), NamedTextColor.RED)),
                             Component.empty());
             if (sameServer) {
                 item.addLoreLine(Messages.item("Du befindest dich hier", NamedTextColor.GREEN));

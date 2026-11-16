@@ -1,9 +1,6 @@
 package de.fel1x.teamcrimx.crimxpaper.command;
 
 import com.destroystokyo.paper.profile.PlayerProfile;
-import de.dytanic.cloudnet.driver.service.ServiceInfoSnapshot;
-import de.dytanic.cloudnet.ext.bridge.BridgeServiceProperty;
-import de.dytanic.cloudnet.wrapper.Wrapper;
 import de.fel1x.teamcrimx.crimxapi.CrimxAPI;
 import de.fel1x.teamcrimx.crimxapi.text.Messages;
 import de.fel1x.teamcrimx.crimxapi.text.Prefix;
@@ -17,6 +14,8 @@ import net.kyori.adventure.text.event.HoverEvent;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextColor;
 import net.kyori.adventure.text.format.TextDecoration;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
+import org.bukkit.Bukkit;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabExecutor;
@@ -68,10 +67,10 @@ public class JoinMeCommand implements TabExecutor {
             return true;
         }
 
-        ServiceInfoSnapshot service = Wrapper.getInstance().getCurrentServiceInfoSnapshot();
-        int online = service.getProperty(BridgeServiceProperty.ONLINE_COUNT).orElse(0);
-        int max = service.getProperty(BridgeServiceProperty.MAX_PLAYERS).orElse(0);
-        String map = service.getProperty(BridgeServiceProperty.MOTD).orElse("???");
+        int online = Bukkit.getOnlinePlayers().size();
+        int max = Bukkit.getMaxPlayers();
+        // game plugins put the current map into the motd
+        String map = PlainTextComponentSerializer.plainText().serialize(Bukkit.motd());
         String serverName = this.api.network().getCurrentServerName();
 
         UUID uniqueId = player.getUniqueId();

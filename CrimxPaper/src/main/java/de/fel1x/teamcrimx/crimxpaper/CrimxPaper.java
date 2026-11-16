@@ -16,6 +16,7 @@ import de.fel1x.teamcrimx.crimxpaper.listener.CloudNetListener;
 import de.fel1x.teamcrimx.crimxpaper.listener.PlayerConnectionListener;
 import de.fel1x.teamcrimx.crimxpaper.network.PaperNetworkBridge;
 import de.fel1x.teamcrimx.crimxpaper.npc.NpcFactory;
+import de.fel1x.teamcrimx.crimxpaper.rank.RankService;
 import de.fel1x.teamcrimx.crimxpaper.util.Tasks;
 import net.megavex.scoreboardlibrary.api.ScoreboardLibrary;
 import net.megavex.scoreboardlibrary.api.exception.NoPacketAdapterAvailableException;
@@ -41,7 +42,9 @@ public final class CrimxPaper extends JavaPlugin {
     private CosmeticManager cosmeticManager;
     private ScoreboardLibrary scoreboardLibrary;
     private NpcFactory npcFactory;
+    private RankService rankService;
     private CloudNetListener cloudNetListener;
+    private PaperNetworkBridge network;
     private List<String> lobbyTasks = List.of();
 
     public static CrimxPaper getInstance() {
@@ -54,7 +57,8 @@ public final class CrimxPaper extends JavaPlugin {
         this.saveDefaultConfig();
         this.lobbyTasks = this.getConfig().getStringList("lobby-tasks");
 
-        PaperNetworkBridge network = new PaperNetworkBridge();
+        this.network = new PaperNetworkBridge();
+        PaperNetworkBridge network = this.network;
         ServerType serverType = this.isLobbyTask(network.getCurrentTaskName())
                 ? ServerType.LOBBY_SERVER : ServerType.GAME_SERVER;
 
@@ -78,6 +82,8 @@ public final class CrimxPaper extends JavaPlugin {
             this.getLogger().warning("No scoreboard packet adapter for this server version - scoreboards are disabled");
             this.scoreboardLibrary = new NoopScoreboardLibrary();
         }
+
+        this.rankService = new RankService(this);
 
         // coin changes happen off the main thread - hand them over as Bukkit event
         this.api.coins().addListener((uniqueId, newBalance) -> Tasks.sync(() -> {
@@ -106,8 +112,14 @@ public final class CrimxPaper extends JavaPlugin {
         if (this.cosmeticManager != null) {
             Bukkit.getOnlinePlayers().forEach(this.cosmeticManager::unload);
         }
+        if (this.rankService != null) {
+            this.rankService.close();
+        }
         if (this.scoreboardLibrary != null) {
             this.scoreboardLibrary.close();
+        }
+        if (this.network != null) {
+            this.network.close();
         }
         CrimxAPI.shutdown();
     }
@@ -135,6 +147,13 @@ public final class CrimxPaper extends JavaPlugin {
      */
     public ScoreboardLibrary getScoreboardLibrary() {
         return this.scoreboardLibrary;
+    }
+
+    /**
+     * Ranks from LuckPerms: display names, tab list and name tags.
+     */
+    public RankService getRankService() {
+        return this.rankService;
     }
 
     public NpcFactory getNpcFactory() {
