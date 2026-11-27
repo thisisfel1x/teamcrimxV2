@@ -1,0 +1,28 @@
+# Size used when the server was not started with a size by the lobby (2x1, 4x1, 8x1, 16x1, 2x2, 4x2)
+default-size: 4x2
+
+# CloudNet task of the lobby servers players are sent to after a round
+lobby-task: Lobby
+
+world:
+  # A new world with this name is created on every start - the old one is deleted
+  name: bingo
+  # Half the size of the playable area in blocks. Everything inside is generated before players can join
+  radius: 400
+  # Biomes are this many times smaller than in vanilla (1 = vanilla)
+  biome-scale: 4
+  # Chunks generated at the same time - more is faster but needs more CPU
+  parallel-chunks: 16
+
+map:
+  # Downloads the item textures for the bingo map once from Mojang (cached in plugins/Bingo/textures)
+  download-textures: true
+
+events:
+  # Seconds between two random events
+  min-delay: 60
+  max-delay: 180
+
+coins:
+  win: 100
+  gg: 10

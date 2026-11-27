@@ -10,10 +10,11 @@ Minecraft-Minigames-Netzwerk für Paper 26.3 (Java 25) auf CloudNet v4 (4.0.0-RC
 | `CrimxPaper` | Das Plugin `CrimxAPI` für alle Paper-Server: Commands, Cosmetics, NPCs, Scoreboards, Utilities. Enthält `CrimxAPI` und alle geteilten Bibliotheken. |
 | `CrimxLobby` | Lobby: Navigator, Profil, Cosmetics, Coinshop, MlgWars-QuickJoin. |
 | `MlgWars` | Das MlgWars-Minispiel. |
+| `Bingo` | Das Bingo-Minispiel. |
 
 `ForceItemBattle` ist ein eigenständiges Plugin und als Git-Submodul eingebunden (Branch `version/1.1`). Es behält sein eigenes Gradle-Projekt und wird als Composite Build mitgebaut. Nach dem Klonen: `git submodule update --init`.
 
-`Bingo`, `CaptureTheFlag` und `FloorIsLava2` enthalten noch den alten 1.19-Stand und sind nicht Teil des Builds.
+`CaptureTheFlag` und `FloorIsLava2` enthalten noch den alten 1.19-Stand und sind nicht Teil des Builds.
 
 ## Bauen
 
@@ -21,7 +22,7 @@ Minecraft-Minigames-Netzwerk für Paper 26.3 (Java 25) auf CloudNet v4 (4.0.0-RC
 ./gradlew build
 ```
 
-Die Plugins liegen danach in `CrimxPaper/build/libs/CrimxAPI-*.jar`, `CrimxLobby/build/libs` und `MlgWars/build/libs`.
+Die Plugins liegen danach in `CrimxPaper/build/libs/CrimxAPI-*.jar`, `CrimxLobby/build/libs`, `MlgWars/build/libs` und `Bingo/build/libs`.
 
 ## Server
 

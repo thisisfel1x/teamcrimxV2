@@ -22,10 +22,11 @@ include("CrimxAPI")
 include("CrimxPaper")
 include("CrimxLobby")
 include("MlgWars")
+include("Bingo")
 
 // Standalone plugin with its own Gradle build (git submodule, branch version/1.1).
 // As composite build it is built together with the network: ./gradlew build
 includeBuild("ForceItemBattle")
 
-// Bingo, CaptureTheFlag and FloorIsLava2 still contain the old Maven based 1.19 sources.
+// CaptureTheFlag and FloorIsLava2 still contain the old Maven based 1.19 sources.
 // They are intentionally not part of the build until they are migrated.

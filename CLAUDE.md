@@ -27,8 +27,9 @@ teamcrimxV2/
 ├── CrimxPaper/        Das Plugin "CrimxAPI" für jeden Paper-Server (bündelt CrimxAPI + Libraries)
 ├── CrimxLobby/        Lobby-Plugin
 ├── MlgWars/           MlgWars-Minispiel
+├── Bingo/             Bingo-Minispiel
 ├── ForceItemBattle/   Git-Submodul (eigenes Repo, Branch version/1.1), Composite Build
-├── Bingo/, CaptureTheFlag/, FloorIsLava2/   Alter 1.19-Code, NICHT im Build, noch nicht migriert
+├── CaptureTheFlag/, FloorIsLava2/   Alter 1.19-Code, NICHT im Build, noch nicht migriert
 ├── gradle/libs.versions.toml   Alle Versionen
 ├── build.gradle.kts / settings.gradle.kts
 └── CLAUDE.md, README.md
@@ -62,6 +63,7 @@ Package-Basis: `de.fel1x.teamcrimx.<modul>`.
 | `event` | Bukkit-Events: `PlayerCoinsChangeEvent`, `FriendStatusEvent`, `ClanUpdateEvent` |
 | `listener` | Join/Quit, Netzwerk-Events |
 | `network` | `PaperNetworkBridge` (lokale Abkürzungen über der CloudNetBridge) |
+| `game` | `WaitingLobby` (Wartelobby mit Top-3-NPCs, von allen Spielen genutzt) |
 | `npc` | `NpcFactory` (npc-lib v3) |
 | `rank` | `RankService` (LuckPerms: Prefix, Tab, Nametags) |
 | `util` | `Tasks` (async/sync-Brücke) |
@@ -69,11 +71,17 @@ Package-Basis: `de.fel1x.teamcrimx.<modul>`.
 
 ### CrimxLobby (`crimxlobby`)
 
-`player` (Spielerzustand, Hotbar, Player-Hider, Baumodus), `inventory` (Navigator, Lobby-Switcher, Profil, Cosmetics/Coinshop), `npc` (NPCs, `MlgWarsQuickJoin`), `scoreboard`, `spawn` (`spawns.yml`), `connectfour`, `listener`, `command`, `util` (`ServiceCache`, Texturen).
+`player` (Spielerzustand, Hotbar, Player-Hider, Baumodus), `inventory` (Navigator, Lobby-Switcher, Profil, Cosmetics/Coinshop), `npc` (NPCs, `QuickJoinService` mit `QuickJoinVariant`s aus `GameVariants`), `scoreboard`, `spawn` (`spawns.yml`), `connectfour`, `listener`, `command`, `util` (`ServiceCache`, Texturen).
 
 ### MlgWars (`mlgwars`)
 
 `MlgWars` (Hauptklasse, Spielablauf), `Data` (Rundenzustand), `timer` (Idle → Lobby → Delay → PreGame → InGame → Ending), `maphandler` (`MapManager`, `LobbyWorld`, `ChestFiller`, Spielmodi unter `gametype`), `objects` (`GamePlayer`, `MlgWarsTeam`, `GameMap`, `Stats`), `stats` (`StatsService`), `kit/rework` (Kit-Framework + 20 Kits), `inventories`, `listener`, `scoreboard`, `commands`, `utils` (`WinDetection`, …).
+
+### Bingo (`bingo`)
+
+`Bingo` (Hauptklasse, Spielablauf), `game` (`BingoGame` Rundenzustand, `BingoSize` 2x1/4x1/8x1/16x1/2x2/4x2, `ItemTracker` prüft Inventare), `team` (`BingoTeam`, 16 `TeamColor`s), `item` (`ItemPool`, `BingoCard` 3x3, `BingoDifficulty`), `map` (Karte als Minecraft-Map: `CardRenderer`, `CardMaps`, `ItemTextures`), `world` (`GameWorld` mit Vorgenerierung, `ScaledBiomeProvider` für kleinere Biome), `settings` (Einstellungen, Schwierigkeits-Voting), `scenario` (Events), `inventory`, `scoreboard`, `timer`, `stats`, `listener`, `command`.
+
+Die Größe kommt beim Start aus der Start-Property `size` (QuickJoin der Lobby), sonst aus `default-size` der Config. Der Server meldet sich erst als betretbar, wenn die Welt fertig generiert ist.
 
 ## Architektur-Regeln
 
@@ -159,6 +167,7 @@ Strings werden in der Grundfarbe gesetzt, Components behalten ihre eigene Farbe.
 
 - Jeder Paper-Server: `CrimxAPI-*.jar`, CloudNet-Bridge, LuckPerms.
 - MlgWars zusätzlich: LibsDisguises, FastAsyncWorldEdit.
+- Bingo: lädt die Item-Texturen für die Karte einmalig von Mojang nach `plugins/Bingo/textures/<version>/` – den Ordner ins CloudNet-Template legen.
 - Datenbank: `plugins/CrimxAPI/config.yml` (`mongodb.uri`, `mongodb.database`, `lobby-tasks`).
 - Lobby-Positionen: `/setup <POSITION>` in der Lobby. MlgWars-Maps: `/setup` (Setup-Modus) und Unterbefehle.
 
@@ -173,11 +182,12 @@ Strings werden in der Grundfarbe gesetzt, Components behalten ihre eigene Farbe.
 | `cosmetics` | `registry.<KATEGORIE>.<ID>`, `selected<Kategorie>` |
 | `lobby` | Letzte Position, Player-Hider, Spawn-Einstellung |
 | `mlgwars` / `mlgwars_tournament` | Stats, gekaufte Kits, gewähltes Kit / Turnierpunkte |
+| `bingo` | Items aufgesammelt/gecraftet, Spiele, Siege |
 | `claims` | Kurzlebige Sperren für „nur einmal im Netzwerk“ |
 
 ## Offene Punkte
 
-- Bingo, CaptureTheFlag und FloorIsLava2 sind noch auf dem 1.19-Stand und nicht im Build.
+- CaptureTheFlag und FloorIsLava2 sind noch auf dem 1.19-Stand und nicht im Build.
 - Überlegung: MlgWars auf AdvancedSlimePaper (Maps im Slime-Format, dynamisch laden).
 - Redis nur, falls Live-Updates zwischen Servern nötig werden – dann als weitere `NetworkBridge`-Implementierung bzw. Pub/Sub.
 - Kein eigenes Cloud-System; CloudNet bleibt.

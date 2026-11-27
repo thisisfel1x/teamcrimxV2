@@ -1,23 +1,28 @@
 name: Bingo
-version: ${project.version}
-main: de.fel1x.bingo.Bingo
+version: ${version}
+main: de.fel1x.teamcrimx.bingo.Bingo
+api-version: '26.3'
 authors: [ fel1x ]
+description: Find the nine items of the bingo card before the other teams
 website: teamcrimx.de
-api-version: 1.16
+depend:
+  - CrimxAPI
+  - CloudNet-Bridge
 
 commands:
   items:
-    description: check the to-do items
-
+    description: Zeigt die Bingo-Karte
   backpack:
-    description: open your team backpack
+    description: Öffnet den Rucksack deines Teams
     aliases: [ bp ]
-
   skipitem:
-    description: skip items which you don't want
-
+    description: Tauscht Items der Karte vor dem Start aus
+    permission: bingo.skipitem
   stats:
-    description: Check your current statistics
-
+    description: Zeigt Statistiken
   start:
-    description: Start the game
+    description: Verkürzt den Countdown
+    permission: bingo.start
+  setup:
+    description: Richtet die Wartelobby ein
+    permission: bingo.setup
