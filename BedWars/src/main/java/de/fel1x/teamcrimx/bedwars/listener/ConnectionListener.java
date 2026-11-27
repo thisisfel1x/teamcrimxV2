@@ -5,6 +5,7 @@ import de.fel1x.teamcrimx.bedwars.game.BedWarsGame;
 import de.fel1x.teamcrimx.bedwars.game.BedWarsPlayer;
 import de.fel1x.teamcrimx.bedwars.game.BedWarsTeam;
 import de.fel1x.teamcrimx.bedwars.game.Gamestate;
+import de.fel1x.teamcrimx.bedwars.inventory.ForcemapInventory;
 import de.fel1x.teamcrimx.crimxapi.text.Messages;
 import de.fel1x.teamcrimx.crimxpaper.util.Tasks;
 import de.fel1x.teamcrimx.crimxpaper.utils.ItemBuilder;
@@ -26,10 +27,13 @@ import java.util.UUID;
 public class ConnectionListener implements Listener {
 
     public static final int SLOT_TEAMS = 0;
+    public static final int SLOT_FORCEMAP = 1;
     public static final int SLOT_LEAVE = 8;
 
     public static final ItemStack TEAMS = new ItemBuilder(Material.WHITE_BED)
             .setName(Messages.itemName("Wähle dein Team", NamedTextColor.GREEN)).toItemStack();
+    public static final ItemStack FORCEMAP = new ItemBuilder(Material.REDSTONE_TORCH)
+            .setName(Messages.itemName("Forcemap", NamedTextColor.RED)).toItemStack();
     public static final ItemStack LEAVE = new ItemBuilder(Material.MAGMA_CREAM)
             .setName(Messages.itemName("Zurück zur Lobby", NamedTextColor.RED)).toItemStack();
 
@@ -59,6 +63,9 @@ public class ConnectionListener implements Listener {
             player.setGameMode(GameMode.ADVENTURE);
             player.getInventory().setItem(SLOT_TEAMS, TEAMS);
             player.getInventory().setItem(SLOT_LEAVE, LEAVE);
+            if (player.hasPermission(ForcemapInventory.PERMISSION)) {
+                player.getInventory().setItem(SLOT_FORCEMAP, FORCEMAP);
+            }
             Location spawn = this.bedWars.getWaitingLobby().getSpawn();
             if (spawn != null) {
                 player.teleport(spawn);
@@ -67,6 +74,7 @@ public class ConnectionListener implements Listener {
                     .append(player.displayName()).append(Component.text(" hat das Spiel betreten", NamedTextColor.GRAY)).build());
             this.bedWars.getScoreboardHandler().updatePlayers();
             this.bedWars.checkLobbyState();
+            this.bedWars.getPartyTeams().handleJoin(player);
             return;
         }
 

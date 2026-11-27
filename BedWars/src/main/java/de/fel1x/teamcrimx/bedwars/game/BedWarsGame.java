@@ -27,8 +27,8 @@ import java.util.concurrent.CopyOnWriteArrayList;
  */
 public final class BedWarsGame {
 
-    private final ArenaConfig arena;
-    private final World world;
+    private ArenaConfig arena;
+    private World world;
     private final List<BedWarsTeam> teams = new ArrayList<>();
     private final Map<UUID, BedWarsPlayer> players = new ConcurrentHashMap<>();
     private final List<Player> lobbyPlayers = new CopyOnWriteArrayList<>();
@@ -38,6 +38,19 @@ public final class BedWarsGame {
         this.arena = arena;
         this.world = world;
         arena.getTeams().forEach((color, config) -> this.teams.add(new BedWarsTeam(color, config, arena.getMode().getTeamSize())));
+    }
+
+    /**
+     * Switches to another map of the same mode before the round (forcemap). Teams keep their
+     * players, only their positions change.
+     */
+    public void changeMap(ArenaConfig arena, World world) {
+        this.arena = arena;
+        this.world = world;
+        for (BedWarsTeam team : this.teams) {
+            team.setConfig(arena.getTeams().get(team.getColor()));
+        }
+        this.placedBlocks.clear();
     }
 
     public ArenaConfig getArena() {

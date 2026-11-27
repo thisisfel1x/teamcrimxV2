@@ -133,6 +133,14 @@ public final class ScoreboardHandler {
         sidebar.addPlayer(player);
     }
 
+    public void updateMap() {
+        if (this.ingame) {
+            return;
+        }
+        Component map = value(Component.text(this.game.getArena().getName(), NamedTextColor.GOLD));
+        this.sidebars.values().forEach(sidebar -> sidebar.line(LOBBY_MAP, map));
+    }
+
     public void updatePlayers() {
         if (this.ingame) {
             return;

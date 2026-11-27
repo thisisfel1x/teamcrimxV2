@@ -91,6 +91,8 @@ Läuft auf **AdvancedSlimePaper** (Paper-Fork, Branch `dev/26.3`, API `com.infer
 `BedWars` (Hauptklasse, Spielablauf), `arena` (`ArenaConfig`/`TeamConfig` als Dokumente in `bedwars_arenas`, `MapWorlds` für Slime-Welten, `ArenaRepository`), `game` (`GameMode` 4x1 bis 16x2, 16 `TeamColor`s, `BedWarsGame` mit gesetzten Blöcken, `BedWarsTeam`, `BedWarsPlayer` mit Kampf-Markierung), `spawner` (`SpawnerTask`: Bronze 0,5 s, Eisen 10 s, Gold 30 s, mit Obergrenze), `shop` (`ShopCatalog` klassischer Gomme-Shop, `ShopGui`, `Currency` per PDC), `special` (Rettungsplattform, Warp-Pulver, Fallschirm, TNT-Schaf, Unsichtbarkeit), `setup` (Setup-Server: Import, Hotbar-Werkzeuge, Speichern), `listener`, `scoreboard`, `timer`, `stats`, `inventory`, `command`.
 
 - Modus aus der Start-Property `mode` (QuickJoin der Lobby), sonst `default-mode`; zufällige spielbare Map dieses Modus, Start-Property `map` erzwingt eine.
+- Forcemap (Permission `bedwars.forcemap`) tauscht vor der Runde die Map gegen eine andere desselben Modus; die Teams bleiben.
+- Parties: CrimxAPI zieht die Mitglieder dem Leader nach, `PartyTeams` setzt sie ins Team der Party (bzw. in ein Team mit genug Platz) oder meldet, dass kein Platz frei ist.
 - Maps einrichten nur auf einem Server mit `setup-server: true`: `/bw setup import <ordner> <map>`, `/bw setup create <map> <modus>`, Werkzeuge der Hotbar, `/bw setup save`. Nur vollständige Maps werden für Spielserver freigegeben.
 
 ## Architektur-Regeln

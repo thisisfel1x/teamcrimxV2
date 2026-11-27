@@ -14,7 +14,10 @@ import de.fel1x.teamcrimx.bedwars.game.BedWarsPlayer;
 import de.fel1x.teamcrimx.bedwars.game.BedWarsTeam;
 import de.fel1x.teamcrimx.bedwars.game.GameMode;
 import de.fel1x.teamcrimx.bedwars.game.Gamestate;
+import de.fel1x.teamcrimx.bedwars.inventory.ForcemapInventory;
 import de.fel1x.teamcrimx.bedwars.inventory.TeamSelector;
+import de.fel1x.teamcrimx.bedwars.game.ForceResult;
+import de.fel1x.teamcrimx.bedwars.game.PartyTeams;
 import de.fel1x.teamcrimx.bedwars.listener.BlockListener;
 import de.fel1x.teamcrimx.bedwars.listener.ChatListener;
 import de.fel1x.teamcrimx.bedwars.listener.CombatListener;
@@ -104,6 +107,10 @@ public final class BedWars extends JavaPlugin implements Listener {
     private ScoreboardHandler scoreboardHandler;
     private TeamSelector teamSelector;
     private ShopGui shopGui;
+    private ForcemapInventory forcemapInventory;
+    private PartyTeams partyTeams;
+    private List<ArenaConfig> maps = List.of();
+    private boolean mapLoading;
     private SpawnerTask spawnerTask;
     private NamespacedKey shopKey;
     private final List<Villager> shops = new ArrayList<>();
@@ -195,7 +202,7 @@ public final class BedWars extends JavaPlugin implements Listener {
 
     // ---------------------------------------------------------------- map
 
-    private record LoadedMap(ArenaConfig arena, SlimeWorld world) {
+    private record LoadedMap(ArenaConfig arena, SlimeWorld world, List<ArenaConfig> maps) {
     }
 
     /**
@@ -205,7 +212,8 @@ public final class BedWars extends JavaPlugin implements Listener {
     private void loadMap() {
         Object forced = CrimxAPI.get().network().getStartProperties().get("map");
         CrimxAPI.get().async(() -> {
-            List<ArenaConfig> playable = this.arenas.findPlayable(this.mode);
+            List<ArenaConfig> all = this.arenas.findPlayable(this.mode);
+            List<ArenaConfig> playable = all;
             if (forced != null) {
                 playable = playable.stream().filter(arena -> arena.getName().equalsIgnoreCase(forced.toString())).toList();
             }
@@ -213,7 +221,7 @@ public final class BedWars extends JavaPlugin implements Listener {
                 throw new IllegalStateException("No playable map for mode " + this.mode.getName());
             }
             ArenaConfig arena = playable.get(ThreadLocalRandom.current().nextInt(playable.size()));
-            return new LoadedMap(arena, this.mapWorlds.read(arena.getName(), true));
+            return new LoadedMap(arena, this.mapWorlds.read(arena.getName(), true), all);
         }).whenComplete((loaded, throwable) -> Tasks.sync(() -> {
             if (throwable != null) {
                 this.getLogger().log(Level.SEVERE, "No map could be loaded - the server stays closed", throwable);
@@ -225,10 +233,52 @@ public final class BedWars extends JavaPlugin implements Listener {
             this.scoreboardHandler = new ScoreboardHandler(this, this.game);
             this.teamSelector = new TeamSelector(this);
             this.shopGui = new ShopGui();
+            this.maps = loaded.maps();
+            this.forcemapInventory = new ForcemapInventory(this, this.maps);
+            this.partyTeams = new PartyTeams(this);
             this.registerGameListeners();
             this.getLogger().info("Map " + loaded.arena().getName() + " loaded");
             this.startTimer(new IdleTimer(this));
         }));
+    }
+
+    /**
+     * Loads another map of the same mode before the round. The waiting players are in the lobby
+     * world, so the map can simply be swapped; teams keep their players.
+     */
+    public ForceResult forceMap(ArenaConfig map) {
+        BedWarsGame game = Objects.requireNonNull(this.game);
+        if (this.isLocked() || (this.timer instanceof LobbyTimer lobbyTimer && lobbyTimer.getCountdown() <= LobbyTimer.FULL_COUNTDOWN)) {
+            return ForceResult.TOO_LATE;
+        }
+        if (this.mapLoading) {
+            return ForceResult.LOADING;
+        }
+        if (game.getArena().getName().equalsIgnoreCase(map.getName())) {
+            return ForceResult.ALREADY_SELECTED;
+        }
+        this.mapLoading = true;
+        CrimxAPI.get().async(() -> this.mapWorlds.read(map.getName(), true)).whenComplete((slimeWorld, throwable) -> Tasks.sync(() -> {
+            this.mapLoading = false;
+            if (throwable != null) {
+                this.getLogger().log(Level.SEVERE, "Forced map " + map.getName() + " could not be loaded", throwable);
+                Bukkit.broadcast(Messages.error(PREFIX, "Die Map ", Messages.hl(map.getName()), " konnte nicht geladen werden"));
+                return;
+            }
+            if (!this.getGamestate().isLobbyPhase()) {
+                return;
+            }
+            World old = game.getWorld();
+            World world = this.mapWorlds.load(slimeWorld);
+            this.prepareWorld(world);
+            game.changeMap(map, world);
+            Bukkit.unloadWorld(old, false);
+            this.scoreboardHandler.updateMap();
+            this.publishServerState();
+            Bukkit.broadcast(Messages.info(PREFIX, "Die Map wurde zu ", Messages.hl(map.getName()),
+                    Messages.text(" (von " + map.getBuilder() + ")", NamedTextColor.DARK_GRAY), " geändert"));
+        }));
+        return ForceResult.SUCCESS;
     }
 
     private void prepareWorld(World world) {
@@ -621,6 +671,11 @@ public final class BedWars extends JavaPlugin implements Listener {
         return this.lobbyLoaded && this.game != null;
     }
 
+    /** @return {@code true} while a forced map is loading */
+    public boolean isMapLoading() {
+        return this.mapLoading;
+    }
+
     public boolean isSetupServer() {
         return this.setupManager != null;
     }
@@ -683,6 +738,14 @@ public final class BedWars extends JavaPlugin implements Listener {
 
     public TeamSelector getTeamSelector() {
         return this.teamSelector;
+    }
+
+    public ForcemapInventory getForcemapInventory() {
+        return this.forcemapInventory;
+    }
+
+    public PartyTeams getPartyTeams() {
+        return this.partyTeams;
     }
 
     public ShopGui getShopGui() {

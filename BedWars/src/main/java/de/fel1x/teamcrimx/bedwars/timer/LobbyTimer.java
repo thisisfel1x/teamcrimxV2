@@ -35,6 +35,10 @@ public class LobbyTimer extends GameTimer {
     @Override
     protected void tick() {
         if (this.countdown <= 0) {
+            // a forced map is still loading - the round starts as soon as it is there
+            if (this.bedWars.isMapLoading()) {
+                return;
+            }
             this.bedWars.startRound();
             return;
         }

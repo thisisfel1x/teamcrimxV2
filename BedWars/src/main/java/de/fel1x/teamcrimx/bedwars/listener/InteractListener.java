@@ -3,6 +3,7 @@ package de.fel1x.teamcrimx.bedwars.listener;
 import de.fel1x.teamcrimx.bedwars.BedWars;
 import de.fel1x.teamcrimx.bedwars.game.BedWarsPlayer;
 import de.fel1x.teamcrimx.bedwars.game.Gamestate;
+import de.fel1x.teamcrimx.bedwars.inventory.ForcemapInventory;
 import de.fel1x.teamcrimx.crimxapi.CrimxAPI;
 import de.fel1x.teamcrimx.crimxapi.network.NetworkBridge;
 import de.fel1x.teamcrimx.crimxapi.network.ServerInfo;
@@ -48,6 +49,8 @@ public class InteractListener implements Listener {
             ItemStack item = event.getItem();
             if (ConnectionListener.TEAMS.isSimilar(item)) {
                 this.bedWars.getTeamSelector().open(player);
+            } else if (ConnectionListener.FORCEMAP.isSimilar(item) && player.hasPermission(ForcemapInventory.PERMISSION)) {
+                this.bedWars.getForcemapInventory().open(player);
             } else if (ConnectionListener.LEAVE.isSimilar(item)) {
                 this.sendToLobby(player.getUniqueId());
             }

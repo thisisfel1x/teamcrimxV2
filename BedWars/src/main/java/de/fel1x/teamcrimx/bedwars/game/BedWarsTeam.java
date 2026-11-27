@@ -16,7 +16,7 @@ import java.util.List;
 public final class BedWarsTeam {
 
     private final TeamColor color;
-    private final TeamConfig config;
+    private TeamConfig config;
     private final int maxPlayers;
     private final List<Player> members = new ArrayList<>();
     private final Inventory teamChest;
@@ -37,6 +37,15 @@ public final class BedWarsTeam {
 
     public TeamConfig getConfig() {
         return this.config;
+    }
+
+    /** Another map was forced: same color, new positions */
+    public void setConfig(TeamConfig config) {
+        this.config = config;
+    }
+
+    public int getFreeSlots() {
+        return this.maxPlayers - this.members.size();
     }
 
     public int getMaxPlayers() {
