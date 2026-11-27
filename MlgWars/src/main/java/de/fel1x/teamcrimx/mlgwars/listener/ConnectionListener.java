@@ -1,6 +1,7 @@
 package de.fel1x.teamcrimx.mlgwars.listener;
 
 import de.fel1x.teamcrimx.crimxapi.text.Messages;
+import de.fel1x.teamcrimx.crimxpaper.game.GamePlayers;
 import de.fel1x.teamcrimx.crimxapi.text.Prefix;
 import de.fel1x.teamcrimx.mlgwars.Data;
 import de.fel1x.teamcrimx.mlgwars.MlgWars;
@@ -44,9 +45,7 @@ public class ConnectionListener implements Listener {
                 gamePlayer.teleport(Spawns.LOBBY);
                 this.mlgWars.getScoreboardHandler().setLobbyScoreboard(player);
 
-                event.joinMessage(Component.text().append(Component.text("» ", NamedTextColor.DARK_GRAY))
-                        .append(player.displayName())
-                        .append(Component.text(" hat das Spiel betreten", NamedTextColor.GRAY)).build());
+                event.joinMessage(GamePlayers.joinMessage(player));
                 this.mlgWars.checkLobbyState();
             }
             case DELAY, PREGAME, INGAME -> {
@@ -74,9 +73,7 @@ public class ConnectionListener implements Listener {
 
         boolean wasPlaying = gamePlayer.isPlayer();
         if (wasPlaying) {
-            event.quitMessage(Component.text().append(Component.text("« ", NamedTextColor.DARK_GRAY))
-                    .append(player.displayName())
-                    .append(Component.text(" hat das Spiel verlassen", NamedTextColor.GRAY)).build());
+            event.quitMessage(GamePlayers.quitMessage(player));
         }
 
         this.mlgWars.getGameTypeVoteInventory().quit(player);

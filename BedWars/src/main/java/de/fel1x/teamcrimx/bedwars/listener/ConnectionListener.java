@@ -7,9 +7,9 @@ import de.fel1x.teamcrimx.bedwars.game.BedWarsTeam;
 import de.fel1x.teamcrimx.bedwars.game.Gamestate;
 import de.fel1x.teamcrimx.bedwars.inventory.ForcemapInventory;
 import de.fel1x.teamcrimx.crimxapi.text.Messages;
+import de.fel1x.teamcrimx.crimxpaper.game.GamePlayers;
 import de.fel1x.teamcrimx.crimxpaper.util.Tasks;
 import de.fel1x.teamcrimx.crimxpaper.utils.ItemBuilder;
-import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
@@ -70,8 +70,7 @@ public class ConnectionListener implements Listener {
             if (spawn != null) {
                 player.teleport(spawn);
             }
-            event.joinMessage(Component.text().append(Component.text("» ", NamedTextColor.DARK_GRAY))
-                    .append(player.displayName()).append(Component.text(" hat das Spiel betreten", NamedTextColor.GRAY)).build());
+            event.joinMessage(GamePlayers.joinMessage(player));
             this.bedWars.getScoreboardHandler().updatePlayers();
             this.bedWars.checkLobbyState();
             this.bedWars.getPartyTeams().handleJoin(player);
@@ -90,10 +89,7 @@ public class ConnectionListener implements Listener {
         BedWarsTeam team = bedWarsPlayer != null ? bedWarsPlayer.getTeam() : null;
         boolean alive = game.isAlive(player);
 
-        event.quitMessage(this.bedWars.getGamestate().isLobbyPhase() || alive
-                ? Component.text().append(Component.text("« ", NamedTextColor.DARK_GRAY))
-                .append(player.displayName()).append(Component.text(" hat das Spiel verlassen", NamedTextColor.GRAY)).build()
-                : null);
+        event.quitMessage(this.bedWars.getGamestate().isLobbyPhase() || alive ? GamePlayers.quitMessage(player) : null);
         this.bedWars.getScoreboardHandler().handleQuit(player);
         this.bedWars.getShopGui().remove(player);
 

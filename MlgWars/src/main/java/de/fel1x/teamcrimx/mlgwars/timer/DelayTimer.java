@@ -1,5 +1,6 @@
 package de.fel1x.teamcrimx.mlgwars.timer;
 
+import de.fel1x.teamcrimx.crimxpaper.game.timer.GameTimer;
 import de.fel1x.teamcrimx.crimxapi.text.Messages;
 import de.fel1x.teamcrimx.crimxapi.text.Prefix;
 import de.fel1x.teamcrimx.crimxpaper.CrimxPaper;
@@ -30,7 +31,7 @@ import java.util.List;
  * Starts the round: builds the final teams, teleports everybody to their island, hands out the
  * kits and counts down while nobody can move.
  */
-public class DelayTimer extends GameTimer {
+public class DelayTimer extends GameTimer<MlgWars, Gamestate> {
 
     private int countdown;
 
@@ -40,12 +41,12 @@ public class DelayTimer extends GameTimer {
 
     @Override
     protected void onStart() {
-        Data data = this.mlgWars.getData();
-        boolean specialMode = this.mlgWars.getGameType().getClass() != SoloGameType.class
-                && this.mlgWars.getGameType().getClass() != TeamGameType.class;
+        Data data = this.plugin.getData();
+        boolean specialMode = this.plugin.getGameType().getClass() != SoloGameType.class
+                && this.plugin.getGameType().getClass() != TeamGameType.class;
         this.countdown = specialMode ? 8 : 5;
 
-        this.mlgWars.publishServiceState();
+        this.plugin.publishServiceState();
         this.assignTeams(data);
         this.teleportTeams(data);
 
@@ -60,20 +61,20 @@ public class DelayTimer extends GameTimer {
             CrimxPaper.getInstance().getCosmeticManager().stopActive(player);
 
             try {
-                gamePlayer.getSelectedKit().create(player, this.mlgWars).initializeKit();
+                gamePlayer.getSelectedKit().create(player, this.plugin).initializeKit();
             } catch (RuntimeException exception) {
-                this.mlgWars.getSLF4JLogger().error("Could not initialize kit of {}", player.getName(), exception);
+                this.plugin.getSLF4JLogger().error("Could not initialize kit of {}", player.getName(), exception);
                 player.sendMessage(Messages.error(Prefix.MLGWARS, "Dein Kit konnte nicht geladen werden"));
             }
 
             gamePlayer.incrementStat(StatsService.GAMES_PLAYED);
-            this.mlgWars.getScoreboardHandler().setIngameScoreboard(player);
+            this.plugin.getScoreboardHandler().setIngameScoreboard(player);
         }
 
         // team prefixes replace the rank name tags for the duration of the round
         CrimxPaper.getInstance().getRankService().setNameTagsEnabled(false);
-        this.mlgWars.getScoreboardHandler().startTeams();
-        this.mlgWars.getGameType().gameInit();
+        this.plugin.getScoreboardHandler().startTeams();
+        this.plugin.getGameType().gameInit();
     }
 
     // everybody without a team joins one; in team rounds started teams are filled up first
@@ -113,7 +114,7 @@ public class DelayTimer extends GameTimer {
     protected void tick() {
         switch (this.countdown) {
             case 8 -> Titles.send(Bukkit.getServer(),
-                    Component.text(this.mlgWars.getGameType().getGameTypeName(), NamedTextColor.DARK_PURPLE),
+                    Component.text(this.plugin.getGameType().getGameTypeName(), NamedTextColor.DARK_PURPLE),
                     Component.text("Ausgewählter Modus", NamedTextColor.GRAY), 10, 30, 10);
             case 5, 4 -> Bukkit.broadcast(Messages.info(Prefix.MLGWARS, "Das Spiel startet in ", seconds(this.countdown)));
             case 3, 2, 1 -> {
@@ -128,7 +129,7 @@ public class DelayTimer extends GameTimer {
                 Titles.sendTitle(Bukkit.getServer(),
                         Component.text("GO!", NamedTextColor.GREEN, TextDecoration.BOLD), 0, 20, 10);
                 playSound(Sound.BLOCK_NOTE_BLOCK_BASS, 1f, 1f);
-                this.mlgWars.startTimer(new PreGameTimer(this.mlgWars));
+                this.plugin.startTimer(new PreGameTimer(this.plugin));
                 return;
             }
             default -> {

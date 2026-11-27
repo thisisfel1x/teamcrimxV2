@@ -1,5 +1,6 @@
 package de.fel1x.teamcrimx.mlgwars.timer;
 
+import de.fel1x.teamcrimx.crimxpaper.game.timer.GameTimer;
 import de.fel1x.teamcrimx.crimxapi.text.Messages;
 import de.fel1x.teamcrimx.crimxapi.text.Prefix;
 import de.fel1x.teamcrimx.crimxpaper.utils.Titles;
@@ -15,7 +16,7 @@ import org.bukkit.Sound;
  * Countdown until the round starts. In the last ten seconds map, mode and item multiplier are
  * locked; five seconds before the start the chests are filled.
  */
-public class LobbyTimer extends GameTimer {
+public class LobbyTimer extends GameTimer<MlgWars, Gamestate> {
 
     public static final int DEFAULT_COUNTDOWN = 60;
     /** From this second on nothing about the round can be changed anymore */
@@ -53,7 +54,7 @@ public class LobbyTimer extends GameTimer {
             case 0 -> {
                 Bukkit.broadcast(Messages.success(Prefix.MLGWARS, "Die Runde beginnt!"));
                 playSound(Sound.ENTITY_PLAYER_LEVELUP, 1f, 1.5f);
-                this.mlgWars.startTimer(new DelayTimer(this.mlgWars));
+                this.plugin.startTimer(new DelayTimer(this.plugin));
                 return;
             }
             default -> {
@@ -61,11 +62,11 @@ public class LobbyTimer extends GameTimer {
         }
 
         if (this.countdown == LOCK_SECONDS) {
-            this.mlgWars.resolveGameType();
+            this.plugin.resolveGameType();
         }
         if (this.countdown == 5) {
-            this.mlgWars.getGameType().fillChests();
-            GameMap map = this.mlgWars.getMapManager().getSelectedMap();
+            this.plugin.getGameType().fillChests();
+            GameMap map = this.plugin.getMapManager().getSelectedMap();
             if (map != null) {
                 Titles.send(Bukkit.getServer(), Component.text(map.name(), NamedTextColor.YELLOW),
                         Messages.join(NamedTextColor.GRAY, "Gebaut von ", Messages.hl(map.builder())), 10, 60, 10);

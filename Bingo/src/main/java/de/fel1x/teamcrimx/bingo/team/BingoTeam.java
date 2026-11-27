@@ -1,5 +1,9 @@
 package de.fel1x.teamcrimx.bingo.team;
 
+import de.fel1x.teamcrimx.crimxpaper.game.team.SelectableTeam;
+import de.fel1x.teamcrimx.crimxpaper.utils.ItemBuilder;
+import org.bukkit.Material;
+import org.bukkit.inventory.ItemStack;
 import de.fel1x.teamcrimx.bingo.item.BingoCard;
 import de.fel1x.teamcrimx.crimxapi.text.Messages;
 import net.kyori.adventure.text.Component;
@@ -14,7 +18,7 @@ import java.util.List;
 /**
  * A team of a round with its members, its progress on the bingo card and its shared backpack.
  */
-public final class BingoTeam {
+public final class BingoTeam implements SelectableTeam {
 
     private static final int BACKPACK_SIZE = 27;
 
@@ -50,8 +54,9 @@ public final class BingoTeam {
         return this.members;
     }
 
-    public boolean isFull() {
-        return this.members.size() >= this.maxPlayers;
+    @Override
+    public ItemStack getIcon() {
+        return new ItemBuilder(Material.LEATHER_BOOTS).setLeatherArmorColor(this.color.getBukkitColor()).toItemStack();
     }
 
     public boolean isEmpty() {

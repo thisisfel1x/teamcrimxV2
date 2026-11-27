@@ -11,7 +11,8 @@ import de.fel1x.teamcrimx.mlgwars.maphandler.gametype.types.Tournament;
 import de.fel1x.teamcrimx.mlgwars.objects.GamePlayer;
 import de.fel1x.teamcrimx.mlgwars.objects.MlgWarsTeam;
 import de.fel1x.teamcrimx.mlgwars.stats.StatsService;
-import de.fel1x.teamcrimx.mlgwars.timer.EndingTimer;
+import de.fel1x.teamcrimx.crimxpaper.game.timer.EndingTimer;
+import de.fel1x.teamcrimx.mlgwars.gamestate.Gamestate;
 import me.libraryaddict.disguise.DisguiseAPI;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.JoinConfiguration;
@@ -142,7 +143,7 @@ public final class WinDetection {
         CrimxPaper.getInstance().getRankService().setNameTagsEnabled(true);
         Titles.send(Bukkit.getServer(), title, Component.text("hat das Spiel gewonnen!", NamedTextColor.GRAY), 10, 50, 10);
 
-        mlgWars.startTimer(new EndingTimer(mlgWars));
+        mlgWars.startTimer(new EndingTimer<>(mlgWars, Gamestate.ENDING, Prefix.MLGWARS, mlgWars.getConfig().getString("lobby-task", "Lobby")));
 
         // the animation needs the winners at their final position
         if (winner != null) {

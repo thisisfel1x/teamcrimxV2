@@ -4,9 +4,7 @@ import de.fel1x.teamcrimx.bedwars.BedWars;
 import de.fel1x.teamcrimx.bedwars.game.BedWarsPlayer;
 import de.fel1x.teamcrimx.bedwars.game.Gamestate;
 import de.fel1x.teamcrimx.bedwars.inventory.ForcemapInventory;
-import de.fel1x.teamcrimx.crimxapi.CrimxAPI;
-import de.fel1x.teamcrimx.crimxapi.network.NetworkBridge;
-import de.fel1x.teamcrimx.crimxapi.network.ServerInfo;
+import de.fel1x.teamcrimx.crimxpaper.game.LobbyTransfer;
 import org.bukkit.Material;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Player;
@@ -21,9 +19,6 @@ import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 
-import java.util.List;
-import java.util.UUID;
-import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * Lobby items, the shop villagers and the team chest.
@@ -52,7 +47,7 @@ public class InteractListener implements Listener {
             } else if (ConnectionListener.FORCEMAP.isSimilar(item) && player.hasPermission(ForcemapInventory.PERMISSION)) {
                 this.bedWars.getForcemapInventory().open(player);
             } else if (ConnectionListener.LEAVE.isSimilar(item)) {
-                this.sendToLobby(player.getUniqueId());
+                LobbyTransfer.send(player.getUniqueId(), this.bedWars.getConfig().getString("lobby-task", "Lobby"));
             }
             return;
         }
@@ -98,20 +93,5 @@ public class InteractListener implements Listener {
     @EventHandler
     public void on(PlayerArmorStandManipulateEvent event) {
         event.setCancelled(true);
-    }
-
-    private void sendToLobby(UUID uniqueId) {
-        String lobbyTask = this.bedWars.getConfig().getString("lobby-task", "Lobby");
-        CrimxAPI.get().async(() -> {
-            NetworkBridge network = CrimxAPI.get().network();
-            List<ServerInfo> lobbies = network.getServers().stream()
-                    .filter(server -> server.task().equalsIgnoreCase(lobbyTask) && server.online() && server.freeSlots() > 0)
-                    .toList();
-            if (lobbies.isEmpty()) {
-                network.connectToFallback(uniqueId);
-            } else {
-                network.connect(uniqueId, lobbies.get(ThreadLocalRandom.current().nextInt(lobbies.size())).name());
-            }
-        });
     }
 }

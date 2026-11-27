@@ -1,5 +1,6 @@
 package de.fel1x.teamcrimx.mlgwars.timer;
 
+import de.fel1x.teamcrimx.crimxpaper.game.timer.GameTimer;
 import de.fel1x.teamcrimx.mlgwars.Data;
 import de.fel1x.teamcrimx.mlgwars.MlgWars;
 import de.fel1x.teamcrimx.mlgwars.gamestate.Gamestate;
@@ -10,7 +11,7 @@ import org.bukkit.entity.Player;
 /**
  * The fight. Runs the game type logic once per second.
  */
-public class InGameTimer extends GameTimer {
+public class InGameTimer extends GameTimer<MlgWars, Gamestate> {
 
     public InGameTimer(MlgWars mlgWars) {
         super(mlgWars, Gamestate.INGAME, 20L);
@@ -18,8 +19,8 @@ public class InGameTimer extends GameTimer {
 
     @Override
     protected void tick() {
-        this.mlgWars.getGameType().gameTick();
-        updatePlayers(this.mlgWars);
+        this.plugin.getGameType().gameTick();
+        updatePlayers(this.plugin);
     }
 
     /**

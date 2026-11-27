@@ -1,5 +1,6 @@
 package de.fel1x.teamcrimx.bingo.timer;
 
+import de.fel1x.teamcrimx.crimxpaper.game.timer.GameTimer;
 import de.fel1x.teamcrimx.bingo.Bingo;
 import de.fel1x.teamcrimx.bingo.game.Gamestate;
 import de.fel1x.teamcrimx.bingo.scenario.Scenario;
@@ -19,7 +20,7 @@ import java.util.concurrent.ThreadLocalRandom;
 /**
  * The round. Shows the elapsed time, checks inventories and triggers random events.
  */
-public class InGameTimer extends GameTimer {
+public class InGameTimer extends GameTimer<Bingo, Gamestate> {
 
     private final List<Scenario> scenarios;
     private final BossBar bossBar = BossBar.bossBar(Component.empty(), 1f, BossBar.Color.GREEN, BossBar.Overlay.NOTCHED_20);
@@ -39,7 +40,7 @@ public class InGameTimer extends GameTimer {
 
     @Override
     protected void onStart() {
-        this.bingo.getGame().setStartTime(System.currentTimeMillis());
+        this.plugin.getGame().setStartTime(System.currentTimeMillis());
         if (!this.scenarios.isEmpty()) {
             this.scheduleNextEvent();
             Bukkit.getOnlinePlayers().forEach(this.bossBar::addViewer);
@@ -65,8 +66,8 @@ public class InGameTimer extends GameTimer {
                 Messages.hl(format(this.seconds)));
         Bukkit.getOnlinePlayers().forEach(player -> player.sendActionBar(time));
 
-        this.bingo.getItemTracker().checkAll();
-        this.bingo.getScoreboardHandler().updateTime(this.seconds);
+        this.plugin.getItemTracker().checkAll();
+        this.plugin.getScoreboardHandler().updateTime(this.seconds);
 
         if (!this.scenarios.isEmpty()) {
             this.tickEvents();
@@ -77,7 +78,7 @@ public class InGameTimer extends GameTimer {
         this.nextEvent--;
         if (this.nextEvent <= 0) {
             Scenario scenario = this.scenarios.get(ThreadLocalRandom.current().nextInt(this.scenarios.size()));
-            scenario.execute(this.bingo);
+            scenario.execute(this.plugin);
             Bukkit.broadcast(Messages.info(Prefix.BINGO, "Event", Component.text(" ● ", NamedTextColor.DARK_GRAY),
                     Messages.hl(scenario.getDisplayName())));
             this.scheduleNextEvent();

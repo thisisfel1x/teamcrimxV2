@@ -5,6 +5,7 @@ import de.fel1x.teamcrimx.bingo.game.BingoPlayer;
 import de.fel1x.teamcrimx.bingo.team.BingoTeam;
 import de.fel1x.teamcrimx.bingo.timer.InGameTimer;
 import de.fel1x.teamcrimx.crimxapi.text.Messages;
+import de.fel1x.teamcrimx.crimxpaper.game.GamePlayers;
 import de.fel1x.teamcrimx.crimxapi.text.Prefix;
 import de.fel1x.teamcrimx.crimxpaper.util.Tasks;
 import de.fel1x.teamcrimx.crimxpaper.utils.ItemBuilder;
@@ -79,8 +80,7 @@ public class ConnectionListener implements Listener {
                 if (spawn != null) {
                     player.teleport(spawn);
                 }
-                event.joinMessage(Component.text().append(Component.text("» ", NamedTextColor.DARK_GRAY))
-                        .append(player.displayName()).append(Component.text(" hat das Spiel betreten", NamedTextColor.GRAY)).build());
+                event.joinMessage(GamePlayers.joinMessage(player));
                 this.bingo.getScoreboardHandler().updatePlayers();
                 this.bingo.checkLobbyState();
             }
@@ -106,8 +106,7 @@ public class ConnectionListener implements Listener {
         boolean playing = this.bingo.getGame().isPlaying(player);
         BingoTeam team = bingoPlayer != null ? bingoPlayer.getTeam() : null;
 
-        event.quitMessage(playing ? Component.text().append(Component.text("« ", NamedTextColor.DARK_GRAY))
-                .append(player.displayName()).append(Component.text(" hat das Spiel verlassen", NamedTextColor.GRAY)).build() : null);
+        event.quitMessage(playing ? GamePlayers.quitMessage(player) : null);
 
         this.bingo.getInventories().removeVote(player);
         this.bingo.getScoreboardHandler().handleQuit(player);

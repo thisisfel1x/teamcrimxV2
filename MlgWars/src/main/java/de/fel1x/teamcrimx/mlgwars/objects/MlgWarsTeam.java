@@ -1,5 +1,6 @@
 package de.fel1x.teamcrimx.mlgwars.objects;
 
+import de.fel1x.teamcrimx.crimxpaper.game.team.SelectableTeam;
 import de.fel1x.teamcrimx.crimxapi.text.Messages;
 import de.fel1x.teamcrimx.crimxpaper.utils.ItemBuilder;
 import net.kyori.adventure.text.Component;
@@ -17,7 +18,7 @@ import java.util.List;
  * A team of a round. Solo rounds use teams of size one, so the game logic is the same for
  * every mode: a team is out when none of its members is alive.
  */
-public final class MlgWarsTeam {
+public final class MlgWarsTeam implements SelectableTeam {
 
     private final int id;
     private final int maxPlayers;
@@ -62,33 +63,17 @@ public final class MlgWarsTeam {
         return this.alivePlayers;
     }
 
-    public boolean isFull() {
-        return this.teamPlayers.size() >= this.maxPlayers;
-    }
-
     public Component getDisplayName() {
         return Component.text("Team #" + this.getTeamId(), this.color);
     }
 
-    /**
-     * @return the icon of the team for the team selection, including the current members
-     */
-    public ItemStack getGUIItemStack() {
-        List<Component> lore = new ArrayList<>();
-        lore.add(Component.empty());
-        for (int i = 0; i < this.maxPlayers; i++) {
-            Component member = i < this.teamPlayers.size()
-                    ? this.teamPlayers.get(i).displayName() : Component.text("-", NamedTextColor.DARK_GRAY);
-            lore.add(Messages.join(NamedTextColor.GRAY, "» ", member));
-        }
-        lore.add(Component.empty());
-        lore.add(Messages.join(NamedTextColor.GRAY, "Klicke, um ", this.getDisplayName(), " beizutreten!"));
+    @Override
+    public List<Player> getMembers() {
+        return this.teamPlayers;
+    }
 
-        return new ItemBuilder(Material.LEATHER_BOOTS)
-                .setLeatherArmorColor(Color.fromRGB(this.color.value()))
-                .setName(Messages.join(NamedTextColor.GRAY, this.getDisplayName(),
-                        " (" + this.teamPlayers.size() + "/" + this.maxPlayers + " Spieler)"))
-                .setLore(lore)
-                .toItemStack();
+    @Override
+    public ItemStack getIcon() {
+        return new ItemBuilder(Material.LEATHER_BOOTS).setLeatherArmorColor(Color.fromRGB(this.color.value())).toItemStack();
     }
 }

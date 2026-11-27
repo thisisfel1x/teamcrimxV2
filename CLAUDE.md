@@ -64,7 +64,12 @@ Package-Basis: `de.fel1x.teamcrimx.<modul>`.
 | `event` | Bukkit-Events: `PlayerCoinsChangeEvent`, `FriendStatusEvent`, `ClanUpdateEvent` |
 | `listener` | Join/Quit, Netzwerk-Events |
 | `network` | `PaperNetworkBridge` (lokale Abkürzungen über der CloudNetBridge) |
-| `game` | `WaitingLobby` (Wartelobby mit Top-3-NPCs, von allen Spielen genutzt) |
+| `game` | Gemeinsames Spiel-Gerüst: `WaitingLobby` (Wartelobby mit Top-3-NPCs), `GamePlayers` (Join-/Quit-Meldung, Reset), `LobbyTransfer` |
+| `game.timer` | `GameTimer<Plugin, State>` (eine Phase), `GameTimers` (aktive Phase), `EndingTimer` (Countdown, Lobby-Transfer, Shutdown) |
+| `game.chat` | `GameChatListener` + `GameChatRules`: Spectator-Chat, Team-Chat mit `@a`, gg/bg-Coins |
+| `game.stats` | `StatsRepository` (Zähler per `$inc`, Ranking mit Index, Top-Spieler), `PlayerStats`, generischer `StatsCommand` |
+| `game.scoreboard` | `GameSidebars` (Sidebar-Layout Titel/Wert, Tab-Header), `TeamTabList` (Team-Präfixe in Tab und Nametag) |
+| `game.team` | `TeamSelectorGui` + `SelectableTeam` (Teamauswahl, nur geänderte Slots neu) |
 | `npc` | `NpcFactory` (npc-lib v3) |
 | `rank` | `RankService` (LuckPerms: Prefix, Tab, Nametags) |
 | `util` | `Tasks` (async/sync-Brücke) |
@@ -96,6 +101,8 @@ Läuft auf **AdvancedSlimePaper** (Paper-Fork, Branch `dev/26.3`, API `com.infer
 - Maps einrichten nur auf einem Server mit `setup-server: true`: `/bw setup import <ordner> <map>`, `/bw setup create <map> <modus>`, Werkzeuge der Hotbar, `/bw setup save`. Nur vollständige Maps werden für Spielserver freigegeben.
 
 ## Architektur-Regeln
+
+0. **Neue Spiele bauen auf `crimxpaper.game` auf** (Timer, Ende, Chat, Stats, Scoreboard, Teamauswahl, Wartelobby) statt eigene Kopien anzulegen.
 
 1. **`CrimxAPI` bleibt frei von Paper/Bukkit.** Nur Adventure, MongoDB und CloudNet (ausschließlich in `CloudNetBridge`) sind erlaubt.
 2. **Cloud nur über `NetworkBridge`.** Kein Plugin importiert CloudNet direkt. Fehlt etwas, wird das Interface erweitert.

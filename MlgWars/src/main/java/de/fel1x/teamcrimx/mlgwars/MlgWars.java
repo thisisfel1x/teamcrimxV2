@@ -11,7 +11,6 @@ import de.fel1x.teamcrimx.mlgwars.commands.ForceModeCommand;
 import de.fel1x.teamcrimx.mlgwars.commands.ItemMultiplierCommand;
 import de.fel1x.teamcrimx.mlgwars.commands.SetupCommand;
 import de.fel1x.teamcrimx.mlgwars.commands.StartCommand;
-import de.fel1x.teamcrimx.mlgwars.commands.StatsCommand;
 import de.fel1x.teamcrimx.mlgwars.enums.Spawns;
 import de.fel1x.teamcrimx.mlgwars.gamestate.Gamestate;
 import de.fel1x.teamcrimx.mlgwars.gamestate.GamestateHandler;
@@ -22,7 +21,10 @@ import de.fel1x.teamcrimx.mlgwars.inventories.KitInventory;
 import de.fel1x.teamcrimx.mlgwars.inventories.SpectatorInventory;
 import de.fel1x.teamcrimx.mlgwars.inventories.TeamInventory;
 import de.fel1x.teamcrimx.mlgwars.kit.rework.InventoryKitManager;
-import de.fel1x.teamcrimx.mlgwars.listener.ChatListener;
+import de.fel1x.teamcrimx.mlgwars.listener.MlgWarsChatRules;
+import de.fel1x.teamcrimx.crimxpaper.game.chat.GameChatListener;
+import de.fel1x.teamcrimx.crimxpaper.game.timer.GameTimer;
+import de.fel1x.teamcrimx.crimxpaper.game.timer.GameTimers;
 import de.fel1x.teamcrimx.mlgwars.listener.CombatListener;
 import de.fel1x.teamcrimx.mlgwars.listener.ConnectionListener;
 import de.fel1x.teamcrimx.mlgwars.listener.InteractListener;
@@ -36,7 +38,6 @@ import de.fel1x.teamcrimx.mlgwars.maphandler.gametype.types.TeamGameType;
 import de.fel1x.teamcrimx.mlgwars.objects.GameMap;
 import de.fel1x.teamcrimx.mlgwars.scoreboard.ScoreboardHandler;
 import de.fel1x.teamcrimx.mlgwars.stats.StatsService;
-import de.fel1x.teamcrimx.mlgwars.timer.GameTimer;
 import de.fel1x.teamcrimx.mlgwars.timer.IdleTimer;
 import de.fel1x.teamcrimx.mlgwars.timer.LobbyTimer;
 import net.kyori.adventure.text.Component;
@@ -76,7 +77,8 @@ public final class MlgWars extends JavaPlugin {
     private GameTypeVoteInventory gameTypeVoteInventory;
 
     private GameType gameType;
-    private GameTimer timer;
+    private final GameTimers<Gamestate> timers = new GameTimers<>(Gamestate.IDLE, this.gamestateHandler::setGamestate, () -> {
+    });
     private @Nullable ImplementedMode forcedMode;
     private int itemMultiplier = 1;
     private int teamSize = 1;
@@ -100,8 +102,7 @@ public final class MlgWars extends JavaPlugin {
         this.scoreboardHandler = new ScoreboardHandler(this);
         this.gameType = new SoloGameType(this);
 
-        this.lobbyWorld = new WaitingLobby(this, () -> this.statsService.getTop(3).stream()
-                .map(document -> UUID.fromString(document.getString("_id"))).toList());
+        this.lobbyWorld = new WaitingLobby(this, () -> this.statsService.getRepository().getTop(3));
         this.lobbyLoaded = this.lobbyWorld.load();
         Spawns.LOBBY.setLocation(this.lobbyWorld.getSpawn());
         this.mapManager = new MapManager(this);
@@ -123,11 +124,11 @@ public final class MlgWars extends JavaPlugin {
         Bukkit.getPluginManager().registerEvents(new CombatListener(this), this);
         Bukkit.getPluginManager().registerEvents(new InteractListener(this), this);
         Bukkit.getPluginManager().registerEvents(new MoveListener(this), this);
-        Bukkit.getPluginManager().registerEvents(new ChatListener(this), this);
+        Bukkit.getPluginManager().registerEvents(new GameChatListener(new MlgWarsChatRules(this)), this);
 
         this.register("start", new StartCommand(this));
         this.register("setup", new SetupCommand(this));
-        this.register("stats", new StatsCommand(this));
+        this.register("stats", this.statsService.createCommand(this));
         this.register("forcemode", new ForceModeCommand(this));
         this.register("multiplier", new ItemMultiplierCommand(this));
 
@@ -137,9 +138,7 @@ public final class MlgWars extends JavaPlugin {
 
     @Override
     public void onDisable() {
-        if (this.timer != null) {
-            this.timer.stop();
-        }
+        this.timers.stop();
         if (this.scoreboardHandler != null) {
             this.scoreboardHandler.closeAll();
         }
@@ -147,6 +146,9 @@ public final class MlgWars extends JavaPlugin {
 
     private void register(String name, CommandExecutor executor) {
         Objects.requireNonNull(this.getCommand(name), name).setExecutor(executor);
+        if (executor instanceof org.bukkit.command.TabCompleter completer) {
+            Objects.requireNonNull(this.getCommand(name), name).setTabCompleter(completer);
+        }
     }
 
     private void loadTrapperCages() {
@@ -194,16 +196,12 @@ public final class MlgWars extends JavaPlugin {
     /**
      * Stops the active timer and starts the next phase.
      */
-    public void startTimer(GameTimer next) {
-        if (this.timer != null) {
-            this.timer.stop();
-        }
-        this.timer = next;
-        next.start();
+    public void startTimer(GameTimer<?, Gamestate> next) {
+        this.timers.start(next);
     }
 
-    public GameTimer getTimer() {
-        return this.timer;
+    public @Nullable GameTimer<?, Gamestate> getTimer() {
+        return this.timers.current();
     }
 
     /**
@@ -231,7 +229,7 @@ public final class MlgWars extends JavaPlugin {
      */
     public void forceStart() {
         this.forcedStart = true;
-        if (this.timer instanceof LobbyTimer lobbyTimer) {
+        if (this.timers.current() instanceof LobbyTimer lobbyTimer) {
             lobbyTimer.shorten(LobbyTimer.LOCK_SECONDS);
         } else {
             this.startTimer(new LobbyTimer(this, LobbyTimer.LOCK_SECONDS));
@@ -289,7 +287,7 @@ public final class MlgWars extends JavaPlugin {
 
     /** @return remaining seconds of the lobby countdown, the full countdown while waiting */
     public int getLobbyCountdown() {
-        return this.timer instanceof LobbyTimer lobbyTimer ? lobbyTimer.getCountdown() : LobbyTimer.DEFAULT_COUNTDOWN;
+        return this.timers.current() instanceof LobbyTimer lobbyTimer ? lobbyTimer.getCountdown() : LobbyTimer.DEFAULT_COUNTDOWN;
     }
 
     public int getTeamSize() {

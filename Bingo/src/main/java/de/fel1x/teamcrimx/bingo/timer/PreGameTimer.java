@@ -1,5 +1,6 @@
 package de.fel1x.teamcrimx.bingo.timer;
 
+import de.fel1x.teamcrimx.crimxpaper.game.timer.GameTimer;
 import de.fel1x.teamcrimx.bingo.Bingo;
 import de.fel1x.teamcrimx.bingo.game.Gamestate;
 import de.fel1x.teamcrimx.crimxapi.text.Messages;
@@ -13,7 +14,7 @@ import org.bukkit.Sound;
 /**
  * Players are on the map but cannot move yet. Time to look at the card.
  */
-public class PreGameTimer extends GameTimer {
+public class PreGameTimer extends GameTimer<Bingo, Gamestate> {
 
     private int countdown = 15;
 
@@ -40,7 +41,7 @@ public class PreGameTimer extends GameTimer {
                 Titles.send(Bukkit.getServer(), Component.text("Viel Glück", NamedTextColor.GREEN),
                         Component.text("Das Spiel beginnt", NamedTextColor.GRAY), 0, 40, 10);
                 playSound(Sound.ENTITY_PLAYER_LEVELUP, 0.5f);
-                this.bingo.startTimer(new InGameTimer(this.bingo));
+                this.plugin.startTimer(new InGameTimer(this.plugin));
                 return;
             }
             default -> {

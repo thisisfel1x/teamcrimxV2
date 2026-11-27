@@ -1,5 +1,6 @@
 package de.fel1x.teamcrimx.mlgwars.objects;
 
+import de.fel1x.teamcrimx.crimxpaper.game.stats.PlayerStats;
 import de.fel1x.teamcrimx.crimxapi.CrimxAPI;
 import de.fel1x.teamcrimx.crimxapi.text.Messages;
 import de.fel1x.teamcrimx.crimxapi.text.Prefix;
@@ -61,7 +62,7 @@ public class GamePlayer {
     private final MlgActionbar mlgActionbar;
 
     private boolean loaded;
-    private Stats stats = Stats.EMPTY;
+    private PlayerStats stats = PlayerStats.EMPTY;
     private final Set<KitRegistry> boughtKits = EnumSet.of(KitRegistry.STARTER);
     private KitRegistry selectedKit = KitRegistry.STARTER;
     private Component chatName;
@@ -111,7 +112,7 @@ public class GamePlayer {
         return this.loaded;
     }
 
-    public Stats getStats() {
+    public PlayerStats getStats() {
         return this.stats;
     }
 
@@ -121,17 +122,7 @@ public class GamePlayer {
      * @param field one of the field constants of {@link StatsService}
      */
     public void incrementStat(String field) {
-        this.stats = switch (field) {
-            case StatsService.KILLS -> new Stats(this.stats.kills() + 1, this.stats.deaths(), this.stats.gamesPlayed(),
-                    this.stats.gamesWon(), this.stats.placement());
-            case StatsService.DEATHS -> new Stats(this.stats.kills(), this.stats.deaths() + 1, this.stats.gamesPlayed(),
-                    this.stats.gamesWon(), this.stats.placement());
-            case StatsService.GAMES_PLAYED -> new Stats(this.stats.kills(), this.stats.deaths(),
-                    this.stats.gamesPlayed() + 1, this.stats.gamesWon(), this.stats.placement());
-            case StatsService.GAMES_WON -> new Stats(this.stats.kills(), this.stats.deaths(), this.stats.gamesPlayed(),
-                    this.stats.gamesWon() + 1, this.stats.placement());
-            default -> throw new IllegalArgumentException(field);
-        };
+        this.stats = this.stats.increment(field);
 
         UUID uniqueId = this.player.getUniqueId();
         Tasks.async(() -> this.mlgWars.getStatsService().increment(uniqueId, field));

@@ -5,7 +5,6 @@ import de.fel1x.teamcrimx.bingo.command.ItemsCommand;
 import de.fel1x.teamcrimx.bingo.command.SetupCommand;
 import de.fel1x.teamcrimx.bingo.command.SkipItemCommand;
 import de.fel1x.teamcrimx.bingo.command.StartCommand;
-import de.fel1x.teamcrimx.bingo.command.StatsCommand;
 import de.fel1x.teamcrimx.bingo.game.BingoGame;
 import de.fel1x.teamcrimx.bingo.game.BingoPlayer;
 import de.fel1x.teamcrimx.bingo.game.BingoSize;
@@ -13,7 +12,7 @@ import de.fel1x.teamcrimx.bingo.game.Gamestate;
 import de.fel1x.teamcrimx.bingo.game.ItemTracker;
 import de.fel1x.teamcrimx.bingo.inventory.Inventories;
 import de.fel1x.teamcrimx.bingo.item.BingoCard;
-import de.fel1x.teamcrimx.bingo.listener.ChatListener;
+import de.fel1x.teamcrimx.bingo.listener.BingoChatRules;
 import de.fel1x.teamcrimx.bingo.listener.ConnectionListener;
 import de.fel1x.teamcrimx.bingo.listener.GameListener;
 import de.fel1x.teamcrimx.bingo.listener.InteractListener;
@@ -24,10 +23,14 @@ import de.fel1x.teamcrimx.bingo.scoreboard.ScoreboardHandler;
 import de.fel1x.teamcrimx.bingo.settings.DifficultyVoting;
 import de.fel1x.teamcrimx.bingo.settings.Setting;
 import de.fel1x.teamcrimx.bingo.settings.Settings;
-import de.fel1x.teamcrimx.bingo.stats.StatsService;
+import de.fel1x.teamcrimx.bingo.stats.BingoStats;
+import de.fel1x.teamcrimx.crimxpaper.game.GamePlayers;
+import de.fel1x.teamcrimx.crimxpaper.game.chat.GameChatListener;
+import de.fel1x.teamcrimx.crimxpaper.game.stats.StatsRepository;
+import de.fel1x.teamcrimx.crimxpaper.game.timer.EndingTimer;
+import de.fel1x.teamcrimx.crimxpaper.game.timer.GameTimer;
+import de.fel1x.teamcrimx.crimxpaper.game.timer.GameTimers;
 import de.fel1x.teamcrimx.bingo.team.BingoTeam;
-import de.fel1x.teamcrimx.bingo.timer.EndingTimer;
-import de.fel1x.teamcrimx.bingo.timer.GameTimer;
 import de.fel1x.teamcrimx.bingo.timer.IdleTimer;
 import de.fel1x.teamcrimx.bingo.timer.LobbyTimer;
 import de.fel1x.teamcrimx.bingo.timer.PreGameTimer;
@@ -70,7 +73,7 @@ public final class Bingo extends JavaPlugin {
     private BingoGame game;
     private Settings settings;
     private DifficultyVoting voting;
-    private StatsService statsService;
+    private StatsRepository statsService;
     private ItemTracker itemTracker;
     private ItemTextures textures;
     private CardMaps cardMaps;
@@ -79,7 +82,7 @@ public final class Bingo extends JavaPlugin {
     private WaitingLobby waitingLobby;
     private GameWorld gameWorld;
 
-    private GameTimer timer;
+    private final GameTimers<Gamestate> timers = new GameTimers<>(Gamestate.PREPARING, this::publishServerState);
     private boolean lobbyLoaded;
     private boolean worldReady;
     private boolean inSetup;
@@ -96,7 +99,7 @@ public final class Bingo extends JavaPlugin {
         this.game = new BingoGame(this.size);
         this.settings = new Settings();
         this.voting = new DifficultyVoting();
-        this.statsService = new StatsService();
+        this.statsService = BingoStats.createRepository();
         this.itemTracker = new ItemTracker(this);
         this.textures = new ItemTextures(this, this.getConfig().getBoolean("map.download-textures", true));
         this.textures.loadAsync();
@@ -114,12 +117,12 @@ public final class Bingo extends JavaPlugin {
         Bukkit.getPluginManager().registerEvents(new ProtectionListener(this), this);
         Bukkit.getPluginManager().registerEvents(new GameListener(this), this);
         Bukkit.getPluginManager().registerEvents(new InteractListener(this), this);
-        Bukkit.getPluginManager().registerEvents(new ChatListener(this), this);
+        Bukkit.getPluginManager().registerEvents(new GameChatListener(new BingoChatRules(this)), this);
 
         this.register("items", new ItemsCommand(this));
         this.register("backpack", new BackpackCommand(this));
         this.register("skipitem", new SkipItemCommand(this));
-        this.register("stats", new StatsCommand(this));
+        this.register("stats", BingoStats.createCommand(this));
         this.register("start", new StartCommand(this));
         this.register("setup", new SetupCommand(this));
 
@@ -130,9 +133,7 @@ public final class Bingo extends JavaPlugin {
 
     @Override
     public void onDisable() {
-        if (this.timer != null) {
-            this.timer.stop();
-        }
+        this.timers.stop();
         if (this.scoreboardHandler != null) {
             this.scoreboardHandler.closeAll();
         }
@@ -140,6 +141,9 @@ public final class Bingo extends JavaPlugin {
 
     private void register(String name, CommandExecutor executor) {
         Objects.requireNonNull(this.getCommand(name), name).setExecutor(executor);
+        if (executor instanceof org.bukkit.command.TabCompleter completer) {
+            Objects.requireNonNull(this.getCommand(name), name).setTabCompleter(completer);
+        }
     }
 
     /**
@@ -188,21 +192,16 @@ public final class Bingo extends JavaPlugin {
 
     // ---------------------------------------------------------------- game flow
 
-    public void startTimer(GameTimer next) {
-        if (this.timer != null) {
-            this.timer.stop();
-        }
-        this.timer = next;
-        next.start();
-        this.publishServerState();
+    public void startTimer(GameTimer<?, Gamestate> next) {
+        this.timers.start(next);
     }
 
-    public GameTimer getTimer() {
-        return this.timer;
+    public @Nullable GameTimer<?, Gamestate> getTimer() {
+        return this.timers.current();
     }
 
     public Gamestate getGamestate() {
-        return this.timer != null ? this.timer.getGamestate() : Gamestate.PREPARING;
+        return this.timers.state();
     }
 
     public void checkLobbyState() {
@@ -221,7 +220,7 @@ public final class Bingo extends JavaPlugin {
 
     public void forceStart() {
         this.forcedStart = true;
-        if (this.timer instanceof LobbyTimer lobbyTimer) {
+        if (this.timers.current() instanceof LobbyTimer lobbyTimer) {
             lobbyTimer.shorten(LobbyTimer.LOCK_SECONDS);
         } else {
             this.startTimer(new LobbyTimer(this, LobbyTimer.LOCK_SECONDS));
@@ -281,7 +280,7 @@ public final class Bingo extends JavaPlugin {
         }
         player.sendMessage(Messages.info(Prefix.BINGO, "Du spielst in ", team.getDisplayName()));
         CrimxPaper.getInstance().getCosmeticManager().stopActive(player);
-        Tasks.async(() -> this.statsService.increment(player.getUniqueId(), StatsService.GAMES_PLAYED));
+        Tasks.async(() -> this.statsService.increment(player.getUniqueId(), BingoStats.GAMES_PLAYED));
     }
 
     /**
@@ -325,7 +324,7 @@ public final class Bingo extends JavaPlugin {
             for (Player player : winner.getMembers()) {
                 UUID uniqueId = player.getUniqueId();
                 Tasks.async(() -> {
-                    this.statsService.increment(uniqueId, StatsService.GAMES_WON);
+                    this.statsService.increment(uniqueId, BingoStats.GAMES_WON);
                     CrimxAPI.get().coins().add(uniqueId, winCoins);
                 });
                 player.sendMessage(Messages.info(Prefix.BINGO, "Du hast gewonnen ",
@@ -346,7 +345,7 @@ public final class Bingo extends JavaPlugin {
         Titles.send(Bukkit.getServer(), title, Component.text("hat das Spiel gewonnen", NamedTextColor.GRAY), 10, 50, 10);
 
         this.scoreboardHandler.endGame();
-        this.startTimer(new EndingTimer(this));
+        this.startTimer(new EndingTimer<>(this, Gamestate.ENDING, Prefix.BINGO, this.getConfig().getString("lobby-task", "Lobby")));
 
         if (winner != null) {
             // the animation needs the winners at their final position
@@ -372,16 +371,7 @@ public final class Bingo extends JavaPlugin {
     }
 
     public void resetPlayer(Player player) {
-        player.getInventory().clear();
-        player.getInventory().setArmorContents(null);
-        player.setHealth(player.getAttribute(Attribute.MAX_HEALTH).getValue());
-        player.setFoodLevel(20);
-        player.setSaturation(5);
-        player.setLevel(0);
-        player.setExp(0);
-        player.setFireTicks(0);
-        player.setFallDistance(0);
-        player.getActivePotionEffects().forEach(effect -> player.removePotionEffect(effect.getType()));
+        GamePlayers.reset(player);
     }
 
     // ---------------------------------------------------------------- state
@@ -409,7 +399,7 @@ public final class Bingo extends JavaPlugin {
 
     /** @return remaining seconds of the lobby countdown, the full countdown while waiting */
     public int getLobbyCountdown() {
-        return this.timer instanceof LobbyTimer lobbyTimer ? lobbyTimer.getCountdown() : LobbyTimer.DEFAULT_COUNTDOWN;
+        return this.timers.current() instanceof LobbyTimer lobbyTimer ? lobbyTimer.getCountdown() : LobbyTimer.DEFAULT_COUNTDOWN;
     }
 
     public boolean isLocked() {
@@ -440,7 +430,7 @@ public final class Bingo extends JavaPlugin {
         return this.voting;
     }
 
-    public StatsService getStatsService() {
+    public StatsRepository getStatsService() {
         return this.statsService;
     }
 

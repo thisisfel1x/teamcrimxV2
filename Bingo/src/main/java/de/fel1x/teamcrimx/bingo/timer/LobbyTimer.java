@@ -1,5 +1,6 @@
 package de.fel1x.teamcrimx.bingo.timer;
 
+import de.fel1x.teamcrimx.crimxpaper.game.timer.GameTimer;
 import de.fel1x.teamcrimx.bingo.Bingo;
 import de.fel1x.teamcrimx.bingo.game.Gamestate;
 import de.fel1x.teamcrimx.crimxapi.text.Messages;
@@ -11,7 +12,7 @@ import org.bukkit.Sound;
  * Countdown until the round starts. In the last ten seconds the difficulty is fixed and the card
  * is created; teams and settings are locked.
  */
-public class LobbyTimer extends GameTimer {
+public class LobbyTimer extends GameTimer<Bingo, Gamestate> {
 
     public static final int DEFAULT_COUNTDOWN = 60;
     public static final int LOCK_SECONDS = 10;
@@ -39,7 +40,7 @@ public class LobbyTimer extends GameTimer {
                 playSound(Sound.BLOCK_NOTE_BLOCK_BASS, 1.5f);
             }
             case 0 -> {
-                this.bingo.startRound();
+                this.plugin.startRound();
                 return;
             }
             default -> {
@@ -47,7 +48,7 @@ public class LobbyTimer extends GameTimer {
         }
 
         if (this.countdown == LOCK_SECONDS) {
-            this.bingo.createCard();
+            this.plugin.createCard();
         }
 
         float progress = Math.min(1f, (float) this.countdown / DEFAULT_COUNTDOWN);

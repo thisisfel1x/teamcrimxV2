@@ -1,5 +1,6 @@
 package de.fel1x.teamcrimx.mlgwars.timer;
 
+import de.fel1x.teamcrimx.crimxpaper.game.timer.GameTimer;
 import de.fel1x.teamcrimx.crimxapi.text.Messages;
 import de.fel1x.teamcrimx.crimxapi.text.Prefix;
 import de.fel1x.teamcrimx.mlgwars.MlgWars;
@@ -9,7 +10,7 @@ import org.bukkit.Bukkit;
 /**
  * Waiting for enough players.
  */
-public class IdleTimer extends GameTimer {
+public class IdleTimer extends GameTimer<MlgWars, Gamestate> {
 
     public IdleTimer(MlgWars mlgWars) {
         super(mlgWars, Gamestate.IDLE, 15 * 20L);
@@ -17,7 +18,7 @@ public class IdleTimer extends GameTimer {
 
     @Override
     protected void tick() {
-        int needed = this.mlgWars.getMinPlayers() - this.mlgWars.getData().getPlayers().size();
+        int needed = this.plugin.getMinPlayers() - this.plugin.getData().getPlayers().size();
         if (needed <= 0 || Bukkit.getOnlinePlayers().isEmpty()) {
             return;
         }

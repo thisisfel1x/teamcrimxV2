@@ -1,87 +1,61 @@
 package de.fel1x.teamcrimx.mlgwars.inventories;
 
-import de.fel1x.teamcrimx.crimxapi.text.Messages;
 import de.fel1x.teamcrimx.crimxapi.text.Prefix;
+import de.fel1x.teamcrimx.crimxpaper.game.team.TeamSelectorGui;
 import de.fel1x.teamcrimx.mlgwars.MlgWars;
 import de.fel1x.teamcrimx.mlgwars.objects.GamePlayer;
 import de.fel1x.teamcrimx.mlgwars.objects.MlgWarsTeam;
-import dev.triumphteam.gui.guis.Gui;
-import dev.triumphteam.gui.guis.GuiItem;
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.format.NamedTextColor;
-import org.bukkit.Sound;
 import org.bukkit.entity.Player;
+import org.jetbrains.annotations.Nullable;
 
-import java.util.List;
+import java.util.ArrayList;
 
 /**
- * Team selection. One inventory for all players: it is rebuilt when a map is loaded and only
- * the affected team icons are replaced when somebody joins or leaves a team.
+ * Team selection ({@link TeamSelectorGui}). Rebuilt when a map is loaded, otherwise only the
+ * icons of changed teams are redrawn.
  */
 public class TeamInventory {
 
     private final MlgWars mlgWars;
-    private Gui gui;
+    private final TeamSelectorGui<MlgWarsTeam> gui;
 
     public TeamInventory(MlgWars mlgWars) {
         this.mlgWars = mlgWars;
-        this.rebuild();
+        this.gui = new TeamSelectorGui<>(Prefix.MLGWARS, new TeamSelectorGui.Handler<>() {
+            @Override
+            public @Nullable MlgWarsTeam getTeam(Player player) {
+                GamePlayer gamePlayer = mlgWars.getData().getGamePlayers().get(player.getUniqueId());
+                return gamePlayer != null ? mlgWars.getData().getGameTeams().get(gamePlayer.getPlayerMlgWarsTeamId()) : null;
+            }
+
+            @Override
+            public boolean isKnown(Player player) {
+                return mlgWars.getData().getGamePlayers().containsKey(player.getUniqueId());
+            }
+
+            @Override
+            public boolean isLocked() {
+                return !mlgWars.getGamestateHandler().isLobbyPhase();
+            }
+
+            @Override
+            public void setTeam(Player player, MlgWarsTeam team) {
+                mlgWars.getData().getGamePlayers().get(player.getUniqueId()).setTeam(team);
+            }
+        }, new ArrayList<>(mlgWars.getData().getGameTeams().values()));
     }
 
-    /**
-     * Creates the inventory for the teams of the current map.
-     */
+    /** Creates the inventory for the teams of the current map */
     public void rebuild() {
-        if (this.gui != null) {
-            List.copyOf(this.gui.getInventory().getViewers()).forEach(viewer -> viewer.closeInventory());
-        }
-
-        int teams = this.mlgWars.getData().getGameTeams().size();
-        this.gui = Gui.gui().title(Component.text("● Wähle dein Team")).rows(Math.max(1, (teams + 8) / 9))
-                .disableAllInteractions().create();
-
-        for (MlgWarsTeam team : this.mlgWars.getData().getGameTeams().values()) {
-            this.gui.setItem(team.getId(), new GuiItem(team.getGUIItemStack(), event -> {
-                if (event.getWhoClicked() instanceof Player player) {
-                    this.join(player, team);
-                }
-            }));
-        }
+        this.gui.rebuild(new ArrayList<>(this.mlgWars.getData().getGameTeams().values()));
     }
 
     public void open(Player player) {
         this.gui.open(player);
     }
 
-    /**
-     * Redraws the icon of a team after its members changed.
-     */
+    /** Redraws the icon of a team after its members changed */
     public void update(int teamId) {
-        MlgWarsTeam team = this.mlgWars.getData().getGameTeams().get(teamId);
-        if (team != null) {
-            this.gui.updateItem(teamId, team.getGUIItemStack());
-        }
-    }
-
-    private void join(Player player, MlgWarsTeam team) {
-        player.closeInventory();
-        GamePlayer gamePlayer = this.mlgWars.getData().getGamePlayers().get(player.getUniqueId());
-        if (gamePlayer == null || !this.mlgWars.getGamestateHandler().isLobbyPhase()
-                || gamePlayer.getPlayerMlgWarsTeamId() == team.getId()) {
-            return;
-        }
-        if (team.isFull()) {
-            player.sendMessage(Messages.info(Prefix.MLGWARS, team.getDisplayName(), " ist bereits voll"));
-            return;
-        }
-
-        int previous = gamePlayer.getPlayerMlgWarsTeamId();
-        gamePlayer.setTeam(team);
-        this.update(previous);
-        this.update(team.getId());
-
-        player.playSound(player.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1f, 1f);
-        player.sendMessage(Messages.info(Prefix.MLGWARS, "Du bist nun in ",
-                Messages.text("Team #" + team.getTeamId(), NamedTextColor.GREEN)));
+        this.gui.update(this.mlgWars.getData().getGameTeams().get(teamId));
     }
 }

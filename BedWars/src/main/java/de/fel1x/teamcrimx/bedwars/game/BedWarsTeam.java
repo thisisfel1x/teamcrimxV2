@@ -1,6 +1,8 @@
 package de.fel1x.teamcrimx.bedwars.game;
 
 import de.fel1x.teamcrimx.bedwars.arena.TeamConfig;
+import de.fel1x.teamcrimx.crimxpaper.game.team.SelectableTeam;
+import org.bukkit.inventory.ItemStack;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
@@ -13,7 +15,7 @@ import java.util.List;
 /**
  * A team of the round.
  */
-public final class BedWarsTeam {
+public final class BedWarsTeam implements SelectableTeam {
 
     private final TeamColor color;
     private TeamConfig config;
@@ -57,8 +59,9 @@ public final class BedWarsTeam {
         return this.members;
     }
 
-    public boolean isFull() {
-        return this.members.size() >= this.maxPlayers;
+    @Override
+    public ItemStack getIcon() {
+        return new ItemStack(this.color.getWool(), Math.max(1, this.members.size()));
     }
 
     public boolean isBedAlive() {

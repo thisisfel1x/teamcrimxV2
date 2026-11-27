@@ -2,6 +2,9 @@ package de.fel1x.teamcrimx.mlgwars.scoreboard;
 
 import de.fel1x.teamcrimx.crimxapi.text.Prefix;
 import de.fel1x.teamcrimx.crimxpaper.CrimxPaper;
+import de.fel1x.teamcrimx.crimxpaper.game.scoreboard.GameSidebars;
+
+import static de.fel1x.teamcrimx.crimxpaper.game.scoreboard.GameSidebars.value;
 import de.fel1x.teamcrimx.mlgwars.MlgWars;
 import de.fel1x.teamcrimx.mlgwars.objects.GameMap;
 import de.fel1x.teamcrimx.mlgwars.objects.GamePlayer;
@@ -19,6 +22,8 @@ import org.bukkit.entity.Player;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.Map;
 import java.util.UUID;
 
@@ -28,11 +33,6 @@ import java.util.UUID;
  */
 public class ScoreboardHandler {
 
-    private static final Component TITLE = Component.text()
-            .append(Component.text("» ", NamedTextColor.DARK_GRAY))
-            .append(Component.text("teamcrimx", NamedTextColor.AQUA))
-            .append(Component.text("DE", NamedTextColor.AQUA, TextDecoration.BOLD))
-            .append(Component.text(" «", NamedTextColor.DARK_GRAY)).build();
     private static final TextColor MODE_COLOR = TextColor.color(0x5035F4);
 
     private static final int LINE_MAP = 2;
@@ -43,16 +43,15 @@ public class ScoreboardHandler {
     private static final int INGAME_LINE_KIT = 11;
 
     private final MlgWars mlgWars;
-    private final Map<UUID, Board> boards = new HashMap<>();
+    private final GameSidebars sidebars = new GameSidebars();
+    /** players whose sidebar shows the round (otherwise the lobby) */
+    private final Set<UUID> ingame = new HashSet<>();
     private @Nullable TeamManager teamManager;
     /** team id -> display for the members of that team */
     private Map<Integer, TeamDisplay> ownDisplays = Map.of();
 
     public ScoreboardHandler(MlgWars mlgWars) {
         this.mlgWars = mlgWars;
-    }
-
-    private record Board(Sidebar sidebar, boolean ingame) {
     }
 
     // ---------------------------------------------------------------- sidebars
@@ -74,61 +73,59 @@ public class ScoreboardHandler {
         sidebar.addPlayer(player);
     }
 
-    // layout: empty, title, value, empty, title, value, ...
     private Sidebar create(Player player, boolean ingame, String... titles) {
-        this.remove(player);
-        Sidebar sidebar = CrimxPaper.getInstance().getScoreboardLibrary().createSidebar();
-        sidebar.title(TITLE);
-        for (int i = 0; i < titles.length; i++) {
-            sidebar.line(i * 3, Component.empty());
-            sidebar.line(i * 3 + 1, Component.text(titles[i], NamedTextColor.WHITE));
+        if (ingame) {
+            this.ingame.add(player.getUniqueId());
+        } else {
+            this.ingame.remove(player.getUniqueId());
         }
-        sidebar.line(titles.length * 3, Component.empty());
-        this.boards.put(player.getUniqueId(), new Board(sidebar, ingame));
-        return sidebar;
+        return this.sidebars.create(player, titles);
     }
 
     public void remove(Player player) {
-        Board board = this.boards.remove(player.getUniqueId());
-        if (board != null) {
-            board.sidebar().close();
-        }
+        this.ingame.remove(player.getUniqueId());
+        this.sidebars.remove(player);
     }
 
     public void closeAll() {
-        this.boards.values().forEach(board -> board.sidebar().close());
-        this.boards.clear();
+        this.sidebars.closeAll();
+        this.ingame.clear();
         this.stopTeams();
     }
 
+    private void forEach(boolean ingame, java.util.function.Consumer<Sidebar> action) {
+        this.sidebars.all().forEach((uniqueId, sidebar) -> {
+            if (this.ingame.contains(uniqueId) == ingame) {
+                action.accept(sidebar);
+            }
+        });
+    }
+
     public void updateMap() {
-        Component line = this.mapLine();
-        this.boards.values().forEach(board -> board.sidebar().line(LINE_MAP, line));
+        this.sidebars.setLine(LINE_MAP, this.mapLine());
     }
 
     public void updateMode() {
         Component line = this.modeLine();
-        this.boards.values().stream().filter(board -> !board.ingame())
-                .forEach(board -> board.sidebar().line(LOBBY_LINE_MODE, line));
+        this.forEach(false, sidebar -> sidebar.line(LOBBY_LINE_MODE, line));
     }
 
     public void updatePlayers() {
         Component line = this.playersLine();
-        this.boards.values().stream().filter(Board::ingame)
-                .forEach(board -> board.sidebar().line(INGAME_LINE_PLAYERS, line));
+        this.forEach(true, sidebar -> sidebar.line(INGAME_LINE_PLAYERS, line));
     }
 
     public void updateKit(Player player) {
-        Board board = this.boards.get(player.getUniqueId());
-        if (board != null) {
-            board.sidebar().line(board.ingame() ? INGAME_LINE_KIT : LOBBY_LINE_KIT, this.kitLine(player));
+        Sidebar sidebar = this.sidebars.get(player);
+        if (sidebar != null) {
+            sidebar.line(this.ingame.contains(player.getUniqueId()) ? INGAME_LINE_KIT : LOBBY_LINE_KIT, this.kitLine(player));
         }
     }
 
     public void updateKills(Player player) {
-        Board board = this.boards.get(player.getUniqueId());
-        if (board != null && board.ingame()) {
-            board.sidebar().line(INGAME_LINE_KILLS, this.killsLine(player));
+        Sidebar sidebar = this.sidebars.get(player);
+        if (sidebar != null && this.ingame.contains(player.getUniqueId())) {
+            sidebar.line(INGAME_LINE_KILLS, this.killsLine(player));
         }
     }
 
@@ -156,9 +153,6 @@ public class ScoreboardHandler {
                 : value(Component.text("-", NamedTextColor.GRAY));
     }
 
-    private static Component value(Component value) {
-        return Component.text().append(Prefix.BULLET).append(value).build();
-    }
 
     // ---------------------------------------------------------------- tab list teams
 

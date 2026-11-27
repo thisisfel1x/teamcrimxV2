@@ -3,7 +3,7 @@ package de.fel1x.teamcrimx.bingo.game;
 import de.fel1x.teamcrimx.bingo.Bingo;
 import de.fel1x.teamcrimx.bingo.item.BingoCard;
 import de.fel1x.teamcrimx.bingo.item.BingoItem;
-import de.fel1x.teamcrimx.bingo.stats.StatsService;
+import de.fel1x.teamcrimx.bingo.stats.BingoStats;
 import de.fel1x.teamcrimx.bingo.team.BingoTeam;
 import de.fel1x.teamcrimx.crimxapi.text.Messages;
 import de.fel1x.teamcrimx.crimxapi.text.Prefix;
@@ -80,7 +80,7 @@ public final class ItemTracker {
 
         boolean crafted = bingoPlayer.getRecentlyCrafted().contains(item.material());
         Tasks.async(() -> this.bingo.getStatsService().increment(player.getUniqueId(),
-                crafted ? StatsService.ITEMS_CRAFTED : StatsService.ITEMS_PICKED_UP));
+                crafted ? BingoStats.ITEMS_CRAFTED : BingoStats.ITEMS_PICKED_UP));
 
         Bukkit.broadcast(Messages.info(Prefix.BINGO, player.displayName(), Component.text(" (", NamedTextColor.DARK_GRAY),
                 team.getShortName(), Component.text(")", NamedTextColor.DARK_GRAY), " hat ",

@@ -1,5 +1,6 @@
 package de.fel1x.teamcrimx.bedwars.timer;
 
+import de.fel1x.teamcrimx.crimxpaper.game.timer.GameTimer;
 import de.fel1x.teamcrimx.bedwars.BedWars;
 import de.fel1x.teamcrimx.bedwars.game.Gamestate;
 import de.fel1x.teamcrimx.crimxapi.text.Messages;
@@ -10,7 +11,7 @@ import org.bukkit.Sound;
  * Countdown until the round starts. Shortened to {@link #FULL_COUNTDOWN} once the server is full;
  * teams are locked in the last seconds.
  */
-public class LobbyTimer extends GameTimer {
+public class LobbyTimer extends GameTimer<BedWars, Gamestate> {
 
     public static final int FULL_COUNTDOWN = 10;
     public static final int LOCK_SECONDS = 5;
@@ -36,10 +37,10 @@ public class LobbyTimer extends GameTimer {
     protected void tick() {
         if (this.countdown <= 0) {
             // a forced map is still loading - the round starts as soon as it is there
-            if (this.bedWars.isMapLoading()) {
+            if (this.plugin.isMapLoading()) {
                 return;
             }
-            this.bedWars.startRound();
+            this.plugin.startRound();
             return;
         }
         if (this.countdown % 10 == 0 || this.countdown <= 5) {

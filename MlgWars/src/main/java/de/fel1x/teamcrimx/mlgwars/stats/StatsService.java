@@ -9,7 +9,12 @@ import de.fel1x.teamcrimx.crimxapi.CrimxAPI;
 import de.fel1x.teamcrimx.crimxapi.database.MongoDB;
 import de.fel1x.teamcrimx.crimxapi.database.MongoDBCollection;
 import de.fel1x.teamcrimx.mlgwars.kit.rework.KitRegistry;
-import de.fel1x.teamcrimx.mlgwars.objects.Stats;
+import de.fel1x.teamcrimx.crimxapi.text.Prefix;
+import de.fel1x.teamcrimx.crimxpaper.game.stats.PlayerStats;
+import de.fel1x.teamcrimx.crimxpaper.game.stats.StatsCommand;
+import de.fel1x.teamcrimx.crimxpaper.game.stats.StatsRepository;
+import de.fel1x.teamcrimx.mlgwars.MlgWars;
+import de.fel1x.teamcrimx.mlgwars.objects.GamePlayer;
 import org.bson.Document;
 import org.bson.conversions.Bson;
 import org.jetbrains.annotations.Nullable;
@@ -37,11 +42,13 @@ public final class StatsService {
     public static final String POINTS = "points";
 
     private final MongoDB mongoDB = CrimxAPI.get().getMongoDB();
+    private final StatsRepository repository = new StatsRepository(MongoDBCollection.MLGWARS,
+            List.of(KILLS, DEATHS, GAMES_PLAYED, GAMES_WON), GAMES_WON);
 
     /**
      * Everything MlgWars knows about a player.
      */
-    public record PlayerData(Stats stats, Set<KitRegistry> boughtKits, KitRegistry selectedKit) {
+    public record PlayerData(PlayerStats stats, Set<KitRegistry> boughtKits, KitRegistry selectedKit) {
     }
 
     /**
@@ -50,18 +57,8 @@ public final class StatsService {
      * @param allKits whether the player owns every kit by permission
      */
     public PlayerData load(UUID uniqueId, String name, boolean allKits) {
-        this.mongoDB.collection(MongoDBCollection.MLGWARS).updateOne(MongoDB.byId(uniqueId), Updates.combine(
-                Updates.set("name", name),
-                Updates.setOnInsert(KILLS, 0),
-                Updates.setOnInsert(DEATHS, 0),
-                Updates.setOnInsert(GAMES_PLAYED, 0),
-                Updates.setOnInsert(GAMES_WON, 0),
-                Updates.setOnInsert("selectedKit", KitRegistry.STARTER.name())), new UpdateOptions().upsert(true));
-
-        Document document = this.mongoDB.getDocument(uniqueId, MongoDBCollection.MLGWARS);
-        if (document == null) {
-            return new PlayerData(Stats.EMPTY, EnumSet.of(KitRegistry.STARTER), KitRegistry.STARTER);
-        }
+        Document document = this.repository.loadDocument(uniqueId, name,
+                Updates.setOnInsert("selectedKit", KitRegistry.STARTER.name()));
 
         Set<KitRegistry> bought = EnumSet.of(KitRegistry.STARTER);
         for (KitRegistry kit : KitRegistry.values()) {
@@ -74,19 +71,15 @@ public final class StatsService {
         if (selected == null || !bought.contains(selected)) {
             selected = KitRegistry.STARTER;
         }
-        return new PlayerData(this.toStats(document), bought, selected);
+        return new PlayerData(this.repository.toStats(document), bought, selected);
     }
 
-    /**
-     * @return the statistics of any player or {@code null} if they never played MlgWars
-     */
-    public @Nullable Stats getStats(UUID uniqueId) {
-        Document document = this.mongoDB.getDocument(uniqueId, MongoDBCollection.MLGWARS);
-        return document != null ? this.toStats(document) : null;
+    public StatsRepository getRepository() {
+        return this.repository;
     }
 
     public void increment(UUID uniqueId, String field) {
-        this.mongoDB.increment(uniqueId, MongoDBCollection.MLGWARS, field, 1);
+        this.repository.increment(uniqueId, field);
     }
 
     public void addTournamentPoints(UUID uniqueId, String name, int points) {
@@ -103,14 +96,6 @@ public final class StatsService {
     }
 
     /**
-     * @return the best players, most wins first
-     */
-    public List<Document> getTop(int limit) {
-        return this.mongoDB.collection(MongoDBCollection.MLGWARS).find()
-                .sort(Sorts.descending(GAMES_WON)).limit(limit).into(new ArrayList<>());
-    }
-
-    /**
      * @return the tournament ranking, most points first
      */
     public List<Document> getTournamentTop(int limit) {
@@ -118,18 +103,17 @@ public final class StatsService {
                 .sort(Sorts.descending(POINTS)).limit(limit).into(new ArrayList<>());
     }
 
-    private Stats toStats(Document document) {
-        int gamesWon = number(document, GAMES_WON);
-        // position = number of players with more wins + 1 (no need to load the whole collection)
-        MongoCollection<Document> collection = this.mongoDB.collection(MongoDBCollection.MLGWARS);
-        Bson better = Filters.gt(GAMES_WON, gamesWon);
-        int placement = (int) collection.countDocuments(better) + 1;
-
-        return new Stats(number(document, KILLS), number(document, DEATHS), number(document, GAMES_PLAYED),
-                gamesWon, placement);
-    }
-
-    private static int number(Document document, String key) {
-        return document.get(key) instanceof Number number ? number.intValue() : 0;
+    /** {@code /stats} */
+    public StatsCommand createCommand(MlgWars mlgWars) {
+        return new StatsCommand(Prefix.MLGWARS, "MlgWars", this.repository, player -> {
+            GamePlayer gamePlayer = mlgWars.getData().getGamePlayers().get(player.getUniqueId());
+            return gamePlayer != null && gamePlayer.isLoaded() ? gamePlayer.getStats() : null;
+        }, List.of(
+                new StatsCommand.Line("Kills", stats -> stats.get(KILLS)),
+                new StatsCommand.Line("Deaths", stats -> stats.get(DEATHS)),
+                new StatsCommand.Line("K/D", stats -> stats.ratio(KILLS, DEATHS)),
+                new StatsCommand.Line("Gespielte Spiele", stats -> stats.get(GAMES_PLAYED)),
+                new StatsCommand.Line("Gewonnene Spiele", stats -> stats.get(GAMES_WON)),
+                new StatsCommand.Line("Siegeswahrscheinlichkeit", stats -> stats.percent(GAMES_WON, GAMES_PLAYED) + "%")));
     }
 }

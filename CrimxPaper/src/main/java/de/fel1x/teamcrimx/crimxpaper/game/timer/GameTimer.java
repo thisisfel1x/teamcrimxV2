@@ -1,43 +1,52 @@
-package de.fel1x.teamcrimx.mlgwars.timer;
+package de.fel1x.teamcrimx.crimxpaper.game.timer;
 
 import de.fel1x.teamcrimx.crimxapi.text.Messages;
-import de.fel1x.teamcrimx.mlgwars.MlgWars;
-import de.fel1x.teamcrimx.mlgwars.gamestate.Gamestate;
 import net.kyori.adventure.sound.Sound;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
+import org.bukkit.plugin.Plugin;
 import org.bukkit.scheduler.BukkitTask;
 
 /**
- * One phase of the game. Exactly one timer is active at a time ({@link MlgWars#startTimer});
- * starting a timer switches the game state and runs {@link #tick()} once per period.
+ * One phase of a game (waiting, countdown, round, ending, ...). Exactly one timer is active at a
+ * time, managed by {@link GameTimers}; the active timer runs {@link #tick()} once per period.
+ *
+ * @param <P> the game plugin, available as {@link #plugin}
+ * @param <S> the game state enum of the game
  */
-public abstract class GameTimer {
+public abstract class GameTimer<P extends Plugin, S> {
 
-    protected final MlgWars mlgWars;
-    private final Gamestate gamestate;
+    protected final P plugin;
+    private final S gamestate;
     private final long periodTicks;
     private BukkitTask task;
 
-    protected GameTimer(MlgWars mlgWars, Gamestate gamestate, long periodTicks) {
-        this.mlgWars = mlgWars;
+    protected GameTimer(P plugin, S gamestate) {
+        this(plugin, gamestate, 20L);
+    }
+
+    protected GameTimer(P plugin, S gamestate, long periodTicks) {
+        this.plugin = plugin;
         this.gamestate = gamestate;
         this.periodTicks = periodTicks;
     }
 
-    public final void start() {
+    public S getGamestate() {
+        return this.gamestate;
+    }
+
+    final void start(GameTimers<S> owner) {
         if (this.task != null) {
             return;
         }
-        this.mlgWars.getGamestateHandler().setGamestate(this.gamestate);
         this.onStart();
         // onStart may already have switched to another timer
-        if (this.mlgWars.getTimer() == this) {
-            this.task = Bukkit.getScheduler().runTaskTimer(this.mlgWars, this::tick, 0L, this.periodTicks);
+        if (owner.current() == this) {
+            this.task = Bukkit.getScheduler().runTaskTimer(this.plugin, this::tick, 0L, this.periodTicks);
         }
     }
 
-    public final void stop() {
+    final void stop() {
         if (this.task != null) {
             this.task.cancel();
             this.task = null;
@@ -51,7 +60,12 @@ public abstract class GameTimer {
     protected void onStop() {
     }
 
-    protected abstract void tick();
+    protected void tick() {
+    }
+
+    protected static void playSound(org.bukkit.Sound sound, float pitch) {
+        playSound(sound, 1f, pitch);
+    }
 
     protected static void playSound(org.bukkit.Sound sound, float volume, float pitch) {
         Bukkit.getServer().playSound(Sound.sound(sound, Sound.Source.MASTER, volume, pitch));

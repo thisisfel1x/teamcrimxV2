@@ -10,7 +10,10 @@ import de.fel1x.teamcrimx.bingo.settings.Setting;
 import de.fel1x.teamcrimx.bingo.team.BingoTeam;
 import de.fel1x.teamcrimx.crimxapi.text.Messages;
 import de.fel1x.teamcrimx.crimxapi.text.Prefix;
+import de.fel1x.teamcrimx.crimxpaper.game.team.TeamSelectorGui;
 import de.fel1x.teamcrimx.crimxpaper.utils.ItemBuilder;
+import org.jetbrains.annotations.Nullable;
+import java.util.Objects;
 import dev.triumphteam.gui.components.GuiType;
 import dev.triumphteam.gui.guis.Gui;
 import dev.triumphteam.gui.guis.GuiItem;
@@ -35,7 +38,7 @@ public final class Inventories {
     private static final int[] DIFFICULTY_COLUMNS = {3, 5, 7};
 
     private final Bingo bingo;
-    private final Gui teamSelector;
+    private final TeamSelectorGui<BingoTeam> teamSelector;
     private final Gui voting;
     private final Gui settings;
     private final Gui scenarios;
@@ -43,11 +46,29 @@ public final class Inventories {
     public Inventories(Bingo bingo) {
         this.bingo = bingo;
 
-        int teamRows = Math.max(1, (bingo.getGame().getTeams().size() + 8) / 9);
-        this.teamSelector = Gui.gui().title(Component.text("● Wähle dein Team")).rows(teamRows).disableAllInteractions().create();
-        for (BingoTeam team : bingo.getGame().getTeams()) {
-            this.updateTeam(team);
-        }
+        this.teamSelector = new TeamSelectorGui<>(Prefix.BINGO, new TeamSelectorGui.Handler<>() {
+            @Override
+            public @Nullable BingoTeam getTeam(Player player) {
+                BingoPlayer bingoPlayer = bingo.getPlayer(player);
+                return bingoPlayer != null ? bingoPlayer.getTeam() : null;
+            }
+
+            @Override
+            public boolean isKnown(Player player) {
+                return bingo.getPlayer(player) != null;
+            }
+
+            @Override
+            public boolean isLocked() {
+                return bingo.isLocked();
+            }
+
+            @Override
+            public void setTeam(Player player, BingoTeam team) {
+                Objects.requireNonNull(bingo.getPlayer(player)).setTeam(team);
+                bingo.getScoreboardHandler().setTeam(player, team);
+            }
+        }, bingo.getGame().getTeams());
 
         this.voting = Gui.gui().title(Component.text("● Schwierigkeit")).rows(3).disableAllInteractions().create();
         this.voting.getFiller().fill(new GuiItem(FILLER));
@@ -76,54 +97,7 @@ public final class Inventories {
     }
 
     public void updateTeam(BingoTeam team) {
-        List<Component> lore = new ArrayList<>();
-        lore.add(Component.empty());
-        for (int i = 0; i < team.getMaxPlayers(); i++) {
-            Component member = i < team.getMembers().size() ? team.getMembers().get(i).displayName()
-                    : Component.text("-", NamedTextColor.DARK_GRAY);
-            lore.add(Messages.join(NamedTextColor.GRAY, "» ", member));
-        }
-        lore.add(Component.empty());
-        lore.add(Messages.join(NamedTextColor.GRAY, "Klicke, um ", team.getDisplayName(), " beizutreten"));
-
-        ItemStack item = new ItemBuilder(Material.LEATHER_BOOTS)
-                .setLeatherArmorColor(team.getColor().getBukkitColor())
-                .setName(Messages.join(NamedTextColor.GRAY, team.getDisplayName(),
-                        " (" + team.getMembers().size() + "/" + team.getMaxPlayers() + ")"))
-                .setLore(lore).addFlags(org.bukkit.inventory.ItemFlag.HIDE_DYE).toItemStack();
-
-        this.teamSelector.updateItem(team.getId(), new GuiItem(item, event -> {
-            if (event.getWhoClicked() instanceof Player player) {
-                this.joinTeam(player, team);
-            }
-        }));
-    }
-
-    private void joinTeam(Player player, BingoTeam team) {
-        player.closeInventory();
-        BingoPlayer bingoPlayer = this.bingo.getPlayer(player);
-        if (bingoPlayer == null || this.bingo.isLocked()) {
-            player.sendMessage(Messages.error(Prefix.BINGO, "Du kannst dein Team nicht mehr wechseln"));
-            return;
-        }
-        if (bingoPlayer.getTeam() == team) {
-            player.sendMessage(Messages.error(Prefix.BINGO, "Du bist bereits in diesem Team"));
-            return;
-        }
-        if (team.isFull()) {
-            player.sendMessage(Messages.error(Prefix.BINGO, "Dieses Team ist bereits voll"));
-            return;
-        }
-
-        BingoTeam previous = bingoPlayer.getTeam();
-        bingoPlayer.setTeam(team);
-        if (previous != null) {
-            this.updateTeam(previous);
-        }
-        this.updateTeam(team);
-        this.bingo.getScoreboardHandler().setTeam(player, team);
-        player.playSound(player.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1f, 1f);
-        player.sendMessage(Messages.info(Prefix.BINGO, "Du bist nun in ", team.getDisplayName()));
+        this.teamSelector.update(team);
     }
 
     // ---------------------------------------------------------------- voting
@@ -224,7 +198,7 @@ public final class Inventories {
         ItemStack item = new ItemBuilder(scenario.getIcon())
                 .setName(toggleName(scenario.getDisplayName(), enabled))
                 .setLore(Component.empty(), Messages.item(scenario.getDescription(), NamedTextColor.GRAY))
-                .addGlow(enabled).addFlags(org.bukkit.inventory.ItemFlag.HIDE_ADDITIONAL_TOOLTIP).toItemStack();
+                .addGlow(enabled).toItemStack();
         this.scenarios.updateItem(2, 3 + scenario.ordinal(), new GuiItem(item, event -> {
             if (event.getWhoClicked() instanceof Player player && player.hasPermission("bingo.settings") && !this.bingo.isLocked()) {
                 this.bingo.getSettings().toggle(scenario);

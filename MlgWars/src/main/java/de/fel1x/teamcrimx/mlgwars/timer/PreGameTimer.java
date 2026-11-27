@@ -1,5 +1,6 @@
 package de.fel1x.teamcrimx.mlgwars.timer;
 
+import de.fel1x.teamcrimx.crimxpaper.game.timer.GameTimer;
 import de.fel1x.teamcrimx.crimxapi.text.Messages;
 import de.fel1x.teamcrimx.crimxapi.text.Prefix;
 import de.fel1x.teamcrimx.mlgwars.MlgWars;
@@ -11,7 +12,7 @@ import org.bukkit.Sound;
 /**
  * Protection time: players can loot and build, but not hurt each other.
  */
-public class PreGameTimer extends GameTimer {
+public class PreGameTimer extends GameTimer<MlgWars, Gamestate> {
 
     private int countdown;
 
@@ -30,14 +31,14 @@ public class PreGameTimer extends GameTimer {
             case 0 -> {
                 Bukkit.broadcast(Messages.error(Prefix.MLGWARS, "Die Schutzzeit ist vorbei! Kämpft!"));
                 playSound(Sound.ENTITY_FIREWORK_ROCKET_TWINKLE, 1f, 1.5f);
-                this.mlgWars.startTimer(new InGameTimer(this.mlgWars));
+                this.plugin.startTimer(new InGameTimer(this.plugin));
                 return;
             }
             default -> {
             }
         }
 
-        InGameTimer.updatePlayers(this.mlgWars);
+        InGameTimer.updatePlayers(this.plugin);
         this.countdown--;
     }
 }

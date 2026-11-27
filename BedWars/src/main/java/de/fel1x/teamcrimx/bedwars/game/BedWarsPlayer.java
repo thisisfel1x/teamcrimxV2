@@ -1,6 +1,6 @@
 package de.fel1x.teamcrimx.bedwars.game;
 
-import de.fel1x.teamcrimx.bedwars.stats.Stats;
+import de.fel1x.teamcrimx.crimxpaper.game.stats.PlayerStats;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.Nullable;
 
@@ -14,7 +14,7 @@ public final class BedWarsPlayer {
     private final Player player;
     private @Nullable BedWarsTeam team;
     private boolean alive = true;
-    private Stats stats = Stats.EMPTY;
+    private PlayerStats stats = PlayerStats.EMPTY;
     private boolean loaded;
     private boolean writtenGG;
     private int roundKills;
@@ -55,11 +55,11 @@ public final class BedWarsPlayer {
         this.alive = alive;
     }
 
-    public Stats getStats() {
+    public PlayerStats getStats() {
         return this.stats;
     }
 
-    public void setStats(Stats stats) {
+    public void setStats(PlayerStats stats) {
         this.stats = stats;
         this.loaded = true;
     }

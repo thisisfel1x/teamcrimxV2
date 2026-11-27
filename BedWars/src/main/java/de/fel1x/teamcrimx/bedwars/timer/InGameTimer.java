@@ -1,5 +1,6 @@
 package de.fel1x.teamcrimx.bedwars.timer;
 
+import de.fel1x.teamcrimx.crimxpaper.game.timer.GameTimer;
 import de.fel1x.teamcrimx.bedwars.BedWars;
 import de.fel1x.teamcrimx.bedwars.game.Gamestate;
 
@@ -7,7 +8,7 @@ import de.fel1x.teamcrimx.bedwars.game.Gamestate;
  * The round is running. Counts the time for the scoreboard; a round ends after
  * {@code max-game-minutes} as a draw.
  */
-public class InGameTimer extends GameTimer {
+public class InGameTimer extends GameTimer<BedWars, Gamestate> {
 
     private int seconds;
 
@@ -21,10 +22,10 @@ public class InGameTimer extends GameTimer {
 
     @Override
     protected void tick() {
-        this.bedWars.getScoreboardHandler().updateTime(this.seconds);
-        int maxMinutes = this.bedWars.getConfig().getInt("max-game-minutes", 60);
+        this.plugin.getScoreboardHandler().updateTime(this.seconds);
+        int maxMinutes = this.plugin.getConfig().getInt("max-game-minutes", 60);
         if (maxMinutes > 0 && this.seconds >= maxMinutes * 60) {
-            this.bedWars.finish(null);
+            this.plugin.finish(null);
             return;
         }
         this.seconds++;

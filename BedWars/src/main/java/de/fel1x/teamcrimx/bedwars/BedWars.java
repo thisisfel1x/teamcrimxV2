@@ -8,18 +8,16 @@ import de.fel1x.teamcrimx.bedwars.arena.MapWorlds;
 import de.fel1x.teamcrimx.bedwars.arena.Position;
 import de.fel1x.teamcrimx.bedwars.command.BedWarsCommand;
 import de.fel1x.teamcrimx.bedwars.command.StartCommand;
-import de.fel1x.teamcrimx.bedwars.command.StatsCommand;
 import de.fel1x.teamcrimx.bedwars.game.BedWarsGame;
 import de.fel1x.teamcrimx.bedwars.game.BedWarsPlayer;
 import de.fel1x.teamcrimx.bedwars.game.BedWarsTeam;
 import de.fel1x.teamcrimx.bedwars.game.GameMode;
 import de.fel1x.teamcrimx.bedwars.game.Gamestate;
 import de.fel1x.teamcrimx.bedwars.inventory.ForcemapInventory;
-import de.fel1x.teamcrimx.bedwars.inventory.TeamSelector;
 import de.fel1x.teamcrimx.bedwars.game.ForceResult;
 import de.fel1x.teamcrimx.bedwars.game.PartyTeams;
 import de.fel1x.teamcrimx.bedwars.listener.BlockListener;
-import de.fel1x.teamcrimx.bedwars.listener.ChatListener;
+import de.fel1x.teamcrimx.bedwars.listener.BedWarsChatRules;
 import de.fel1x.teamcrimx.bedwars.listener.CombatListener;
 import de.fel1x.teamcrimx.bedwars.listener.ConnectionListener;
 import de.fel1x.teamcrimx.bedwars.listener.InteractListener;
@@ -33,9 +31,14 @@ import de.fel1x.teamcrimx.bedwars.spawner.SpawnerTask;
 import de.fel1x.teamcrimx.bedwars.special.InvisibilityListener;
 import de.fel1x.teamcrimx.bedwars.special.SpecialItem;
 import de.fel1x.teamcrimx.bedwars.special.SpecialItemListener;
-import de.fel1x.teamcrimx.bedwars.stats.StatsService;
-import de.fel1x.teamcrimx.bedwars.timer.EndingTimer;
-import de.fel1x.teamcrimx.bedwars.timer.GameTimer;
+import de.fel1x.teamcrimx.bedwars.stats.BedWarsStats;
+import de.fel1x.teamcrimx.crimxpaper.game.GamePlayers;
+import de.fel1x.teamcrimx.crimxpaper.game.chat.GameChatListener;
+import de.fel1x.teamcrimx.crimxpaper.game.stats.StatsRepository;
+import de.fel1x.teamcrimx.crimxpaper.game.team.TeamSelectorGui;
+import de.fel1x.teamcrimx.crimxpaper.game.timer.EndingTimer;
+import de.fel1x.teamcrimx.crimxpaper.game.timer.GameTimer;
+import de.fel1x.teamcrimx.crimxpaper.game.timer.GameTimers;
 import de.fel1x.teamcrimx.bedwars.timer.IdleTimer;
 import de.fel1x.teamcrimx.bedwars.timer.InGameTimer;
 import de.fel1x.teamcrimx.bedwars.timer.LobbyTimer;
@@ -98,14 +101,14 @@ public final class BedWars extends JavaPlugin implements Listener {
 
     private ArenaRepository arenas;
     private MapWorlds mapWorlds;
-    private StatsService statsService;
+    private StatsRepository statsService;
     private WaitingLobby waitingLobby;
     private @Nullable SetupManager setupManager;
 
     private GameMode mode;
     private @Nullable BedWarsGame game;
     private ScoreboardHandler scoreboardHandler;
-    private TeamSelector teamSelector;
+    private TeamSelectorGui<BedWarsTeam> teamSelector;
     private ShopGui shopGui;
     private ForcemapInventory forcemapInventory;
     private PartyTeams partyTeams;
@@ -115,7 +118,7 @@ public final class BedWars extends JavaPlugin implements Listener {
     private NamespacedKey shopKey;
     private final List<Villager> shops = new ArrayList<>();
 
-    private GameTimer timer;
+    private final GameTimers<Gamestate> timers = new GameTimers<>(Gamestate.PREPARING, this::publishServerState);
     private boolean lobbyLoaded;
     private boolean forcedStart;
 
@@ -133,12 +136,12 @@ public final class BedWars extends JavaPlugin implements Listener {
 
         this.arenas = new ArenaRepository();
         this.mapWorlds = new MapWorlds();
-        this.statsService = new StatsService();
+        this.statsService = BedWarsStats.createRepository();
         this.waitingLobby = new WaitingLobby(this, () -> this.statsService.getTop(3));
 
         this.register("bedwars", new BedWarsCommand(this));
         this.register("start", new StartCommand(this));
-        this.register("stats", new StatsCommand(this));
+        this.register("stats", BedWarsStats.createCommand(this));
 
         if (this.getConfig().getBoolean("setup-server", false)) {
             this.setupManager = new SetupManager(this);
@@ -169,9 +172,7 @@ public final class BedWars extends JavaPlugin implements Listener {
 
     @Override
     public void onDisable() {
-        if (this.timer != null) {
-            this.timer.stop();
-        }
+        this.timers.stop();
         if (this.spawnerTask != null) {
             this.spawnerTask.stop();
         }
@@ -231,7 +232,7 @@ public final class BedWars extends JavaPlugin implements Listener {
             this.prepareWorld(world);
             this.game = new BedWarsGame(loaded.arena(), world);
             this.scoreboardHandler = new ScoreboardHandler(this, this.game);
-            this.teamSelector = new TeamSelector(this);
+            this.teamSelector = this.createTeamSelector();
             this.shopGui = new ShopGui();
             this.maps = loaded.maps();
             this.forcemapInventory = new ForcemapInventory(this, this.maps);
@@ -248,7 +249,7 @@ public final class BedWars extends JavaPlugin implements Listener {
      */
     public ForceResult forceMap(ArenaConfig map) {
         BedWarsGame game = Objects.requireNonNull(this.game);
-        if (this.isLocked() || (this.timer instanceof LobbyTimer lobbyTimer && lobbyTimer.getCountdown() <= LobbyTimer.FULL_COUNTDOWN)) {
+        if (this.isLocked() || (this.timers.current() instanceof LobbyTimer lobbyTimer && lobbyTimer.getCountdown() <= LobbyTimer.FULL_COUNTDOWN)) {
             return ForceResult.TOO_LATE;
         }
         if (this.mapLoading) {
@@ -309,7 +310,7 @@ public final class BedWars extends JavaPlugin implements Listener {
         Bukkit.getPluginManager().registerEvents(new InteractListener(this), this);
         Bukkit.getPluginManager().registerEvents(new SpecialItemListener(this), this);
         Bukkit.getPluginManager().registerEvents(new InvisibilityListener(this), this);
-        Bukkit.getPluginManager().registerEvents(new ChatListener(this), this);
+        Bukkit.getPluginManager().registerEvents(new GameChatListener(new BedWarsChatRules(this)), this);
     }
 
     // ---------------------------------------------------------------- cloud
@@ -333,21 +334,42 @@ public final class BedWars extends JavaPlugin implements Listener {
 
     // ---------------------------------------------------------------- game flow
 
-    public void startTimer(GameTimer next) {
-        if (this.timer != null) {
-            this.timer.stop();
-        }
-        this.timer = next;
-        next.start();
-        this.publishServerState();
+    public void startTimer(GameTimer<?, Gamestate> next) {
+        this.timers.start(next);
     }
 
-    public GameTimer getTimer() {
-        return this.timer;
+    public @Nullable GameTimer<?, Gamestate> getTimer() {
+        return this.timers.current();
+    }
+
+    private TeamSelectorGui<BedWarsTeam> createTeamSelector() {
+        return new TeamSelectorGui<>(PREFIX, new TeamSelectorGui.Handler<>() {
+            @Override
+            public @Nullable BedWarsTeam getTeam(Player player) {
+                BedWarsPlayer bedWarsPlayer = getGame().get(player);
+                return bedWarsPlayer != null ? bedWarsPlayer.getTeam() : null;
+            }
+
+            @Override
+            public boolean isKnown(Player player) {
+                return getGame().get(player) != null;
+            }
+
+            @Override
+            public boolean isLocked() {
+                return BedWars.this.isLocked();
+            }
+
+            @Override
+            public void setTeam(Player player, BedWarsTeam team) {
+                Objects.requireNonNull(getGame().get(player)).setTeam(team);
+                scoreboardHandler.setTeam(player, team);
+            }
+        }, this.getGame().getTeams());
     }
 
     public Gamestate getGamestate() {
-        return this.timer != null ? this.timer.getGamestate() : Gamestate.PREPARING;
+        return this.timers.state();
     }
 
     public void checkLobbyState() {
@@ -363,14 +385,14 @@ public final class BedWars extends JavaPlugin implements Listener {
             this.startTimer(new IdleTimer(this));
         }
         // full server: no need to wait
-        if (this.timer instanceof LobbyTimer lobbyTimer && players >= this.mode.getSlots()) {
+        if (this.timers.current() instanceof LobbyTimer lobbyTimer && players >= this.mode.getSlots()) {
             lobbyTimer.shorten(LobbyTimer.FULL_COUNTDOWN);
         }
     }
 
     public void forceStart() {
         this.forcedStart = true;
-        if (this.timer instanceof LobbyTimer lobbyTimer) {
+        if (this.timers.current() instanceof LobbyTimer lobbyTimer) {
             lobbyTimer.shorten(LobbyTimer.FULL_COUNTDOWN);
         } else {
             this.startTimer(new LobbyTimer(this, LobbyTimer.FULL_COUNTDOWN));
@@ -412,7 +434,7 @@ public final class BedWars extends JavaPlugin implements Listener {
             player.sendMessage(Messages.info(PREFIX, "Du spielst in ", team.getDisplayName()));
             CrimxPaper.getInstance().getCosmeticManager().stopActive(player);
             UUID uniqueId = player.getUniqueId();
-            Tasks.async(() -> this.statsService.increment(uniqueId, StatsService.GAMES_PLAYED));
+            Tasks.async(() -> this.statsService.increment(uniqueId, BedWarsStats.GAMES_PLAYED));
         }
         game.getLobbyPlayers().clear();
 
@@ -467,7 +489,7 @@ public final class BedWars extends JavaPlugin implements Listener {
                     Component.text("Du kannst nicht mehr respawnen", NamedTextColor.GRAY), 5, 50, 10);
         }
         UUID uniqueId = destroyer.getUniqueId();
-        Tasks.async(() -> this.statsService.increment(uniqueId, StatsService.BEDS_DESTROYED));
+        Tasks.async(() -> this.statsService.increment(uniqueId, BedWarsStats.BEDS_DESTROYED));
         this.scoreboardHandler.updateTeams();
 
         // a team whose last players already died is gone now
@@ -508,12 +530,12 @@ public final class BedWars extends JavaPlugin implements Listener {
             }
             killer.playSound(killer.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1f, 1f);
             UUID killerId = killer.getUniqueId();
-            Tasks.async(() -> this.statsService.increment(killerId, StatsService.KILLS));
+            Tasks.async(() -> this.statsService.increment(killerId, BedWarsStats.KILLS));
         } else {
             Bukkit.broadcast(Messages.info(PREFIX, player.displayName(), " ist gestorben"));
         }
         UUID uniqueId = player.getUniqueId();
-        Tasks.async(() -> this.statsService.increment(uniqueId, StatsService.DEATHS));
+        Tasks.async(() -> this.statsService.increment(uniqueId, BedWarsStats.DEATHS));
 
         if (!team.isBedAlive()) {
             bedWarsPlayer.setAlive(false);
@@ -572,7 +594,7 @@ public final class BedWars extends JavaPlugin implements Listener {
                 }
                 UUID uniqueId = player.getUniqueId();
                 Tasks.async(() -> {
-                    this.statsService.increment(uniqueId, StatsService.GAMES_WON);
+                    this.statsService.increment(uniqueId, BedWarsStats.GAMES_WON);
                     CrimxAPI.get().coins().add(uniqueId, winCoins);
                 });
                 player.sendMessage(Messages.info(PREFIX, "Du hast gewonnen ", Messages.text("(+" + winCoins + " Coins)", NamedTextColor.GREEN)));
@@ -595,7 +617,7 @@ public final class BedWars extends JavaPlugin implements Listener {
         }
 
         this.scoreboardHandler.endGame();
-        this.startTimer(new EndingTimer(this));
+        this.startTimer(new EndingTimer<>(this, Gamestate.ENDING, PREFIX, this.getConfig().getString("lobby-task", "Lobby")));
         if (winner != null) {
             this.celebrate(winner);
         }
@@ -652,17 +674,7 @@ public final class BedWars extends JavaPlugin implements Listener {
     }
 
     public void resetPlayer(Player player) {
-        player.getInventory().clear();
-        player.getInventory().setArmorContents(null);
-        player.setHealth(player.getAttribute(Attribute.MAX_HEALTH).getValue());
-        player.setFoodLevel(20);
-        player.setSaturation(5);
-        player.setLevel(0);
-        player.setExp(0);
-        player.setFireTicks(0);
-        player.setFallDistance(0);
-        player.setAllowFlight(false);
-        player.getActivePotionEffects().forEach(effect -> player.removePotionEffect(effect.getType()));
+        GamePlayers.reset(player);
     }
 
     // ---------------------------------------------------------------- state
@@ -687,7 +699,7 @@ public final class BedWars extends JavaPlugin implements Listener {
     /** @return {@code true} once teams can no longer be changed */
     public boolean isLocked() {
         return !this.getGamestate().isLobbyPhase()
-                || (this.timer instanceof LobbyTimer lobbyTimer && lobbyTimer.getCountdown() <= LobbyTimer.LOCK_SECONDS);
+                || (this.timers.current() instanceof LobbyTimer lobbyTimer && lobbyTimer.getCountdown() <= LobbyTimer.LOCK_SECONDS);
     }
 
     public long getSpawnProtectionMillis() {
@@ -695,7 +707,7 @@ public final class BedWars extends JavaPlugin implements Listener {
     }
 
     public int getRoundSeconds() {
-        return this.timer instanceof InGameTimer inGameTimer ? inGameTimer.getSeconds() : 0;
+        return this.timers.current() instanceof InGameTimer inGameTimer ? inGameTimer.getSeconds() : 0;
     }
 
     public GameMode getMode() {
@@ -720,7 +732,7 @@ public final class BedWars extends JavaPlugin implements Listener {
         return this.mapWorlds;
     }
 
-    public StatsService getStatsService() {
+    public StatsRepository getStatsService() {
         return this.statsService;
     }
 
@@ -736,7 +748,7 @@ public final class BedWars extends JavaPlugin implements Listener {
         return this.scoreboardHandler;
     }
 
-    public TeamSelector getTeamSelector() {
+    public TeamSelectorGui<BedWarsTeam> getTeamSelector() {
         return this.teamSelector;
     }
 

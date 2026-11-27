@@ -1,6 +1,6 @@
 package de.fel1x.teamcrimx.bingo.game;
 
-import de.fel1x.teamcrimx.bingo.stats.Stats;
+import de.fel1x.teamcrimx.crimxpaper.game.stats.PlayerStats;
 import de.fel1x.teamcrimx.bingo.team.BingoTeam;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
@@ -16,7 +16,7 @@ public final class BingoPlayer {
 
     private final Player player;
     private @Nullable BingoTeam team;
-    private Stats stats = Stats.EMPTY;
+    private PlayerStats stats = PlayerStats.EMPTY;
     private boolean loaded;
     private boolean writtenGG;
     /** Materials the player crafted since the last inventory check - counts as "crafted" */
@@ -44,11 +44,11 @@ public final class BingoPlayer {
         }
     }
 
-    public Stats getStats() {
+    public PlayerStats getStats() {
         return this.stats;
     }
 
-    public void setStats(Stats stats) {
+    public void setStats(PlayerStats stats) {
         this.stats = stats;
         this.loaded = true;
     }
