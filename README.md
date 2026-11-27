@@ -1,5 +1,7 @@
 # teamcrimxV2
 
+Aufbau, Code-Stil und Nachrichtenformat stehen in [CLAUDE.md](CLAUDE.md).
+
 Minecraft-Minigames-Netzwerk für Paper 26.3 (Java 25) auf CloudNet v4 (4.0.0-RC17).
 
 | Modul | Inhalt |

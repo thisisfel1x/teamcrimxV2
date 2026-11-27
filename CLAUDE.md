@@ -1,0 +1,183 @@
+# teamcrimxV2 – Leitfaden
+
+Minecraft-Minigames-Netzwerk für **Paper 26.3** (Java 25) auf **CloudNet 4.0.0-RC17**, Daten in **MongoDB**, Ränge über **LuckPerms**.
+Diese Datei beschreibt, wie das Projekt aufgebaut ist und wie hier Code geschrieben wird. Sie ist der Einstieg für jeden neuen Chat.
+
+## Zusammenarbeit
+
+- Claude schreibt Code und stellt sicher, dass `./gradlew build` sauber durchläuft. Mehr nicht.
+- **Nicht** ausführen: Server, Datenbanken, Tests gegen echte Dienste, Container. Das Testen übernimmt Felix selbst.
+- Committen nur auf Anfrage, pushen nur auf Anfrage.
+- Commit-Nachrichten: `teamcrimxDE: <kurze Beschreibung>`, darunter Stichpunkte, am Ende die Co-Author-Zeile.
+- Bei Unklarheiten im Verhalten (Spielregeln, Texte, Balancing) nachfragen statt raten.
+
+## Branches
+
+| Branch | Inhalt |
+|---|---|
+| `dev/26.3` | Aktiver Stand: Paper 26.3, Gradle, CloudNet v4 |
+| `dev/1.19` | Alter Stand (Maven, Paper 1.19, CloudNet v3), nur noch Referenz |
+| `master` | Letzter Release des alten Stands |
+
+## Repo-Struktur
+
+```
+teamcrimxV2/
+├── CrimxAPI/          Plattformunabhängig: Daten, MongoDB, Services. Kennt kein Paper.
+├── CrimxPaper/        Das Plugin "CrimxAPI" für jeden Paper-Server (bündelt CrimxAPI + Libraries)
+├── CrimxLobby/        Lobby-Plugin
+├── MlgWars/           MlgWars-Minispiel
+├── ForceItemBattle/   Git-Submodul (eigenes Repo, Branch version/1.1), Composite Build
+├── Bingo/, CaptureTheFlag/, FloorIsLava2/   Alter 1.19-Code, NICHT im Build, noch nicht migriert
+├── gradle/libs.versions.toml   Alle Versionen
+├── build.gradle.kts / settings.gradle.kts
+└── CLAUDE.md, README.md
+```
+
+Package-Basis: `de.fel1x.teamcrimx.<modul>`.
+
+### CrimxAPI (`crimxapi`)
+
+| Package | Inhalt |
+|---|---|
+| `CrimxAPI`, `CrimxConfig` | Einstiegspunkt, genau eine Instanz pro JVM (`CrimxAPI.get()`), besitzt den einzigen MongoClient |
+| `database` | `MongoDB` (Helfer, immer per `_id` + atomaren Operatoren), `MongoDBCollection` |
+| `network` | `NetworkBridge` (Interface zur Cloud), `CloudNetBridge` (einzige Klasse mit CloudNet-Imports), `ServerInfo`, `NetworkListener` |
+| `user` | `UserService`, `NetworkUser` (Collection `users`) |
+| `coins` | `CoinService` (atomar, nie negativ) |
+| `friends` | `FriendService`, `FriendSetting`, `FriendResult` |
+| `party` | `PartyService`, `Party`, `PartyResult` |
+| `clan` | `ClanService`, `Clan`, `ClanResult` |
+| `cosmetic` | `CosmeticService`, `CosmeticCategory`, `CosmeticData` (nur Daten, keine Effekte) |
+| `text` | `Prefix`, `Messages` – das Nachrichtenformat, siehe unten |
+| `server` | `ServerType` |
+
+### CrimxPaper (`crimxpaper`)
+
+| Package | Inhalt |
+|---|---|
+| `CrimxPaper` | Plugin-Hauptklasse, startet `CrimxAPI`, hält Cosmetics, Scoreboard-Library, NPCs, Ränge |
+| `command` | `/coins`, `/friend`, `/party`, `/clan`, `/joinme`, `/cosmeticdebug` |
+| `cosmetic` | Cosmetic-Framework (`BaseCosmetic`, `Gadget`, `CosmeticRegistry`, `CosmeticManager`) und Implementierungen |
+| `event` | Bukkit-Events: `PlayerCoinsChangeEvent`, `FriendStatusEvent`, `ClanUpdateEvent` |
+| `listener` | Join/Quit, Netzwerk-Events |
+| `network` | `PaperNetworkBridge` (lokale Abkürzungen über der CloudNetBridge) |
+| `npc` | `NpcFactory` (npc-lib v3) |
+| `rank` | `RankService` (LuckPerms: Prefix, Tab, Nametags) |
+| `util` | `Tasks` (async/sync-Brücke) |
+| `utils` | `ItemBuilder`, `Heads`, `Cuboid`, `ProgressBar`, `Titles`, `ParticleUtils`, … |
+
+### CrimxLobby (`crimxlobby`)
+
+`player` (Spielerzustand, Hotbar, Player-Hider, Baumodus), `inventory` (Navigator, Lobby-Switcher, Profil, Cosmetics/Coinshop), `npc` (NPCs, `MlgWarsQuickJoin`), `scoreboard`, `spawn` (`spawns.yml`), `connectfour`, `listener`, `command`, `util` (`ServiceCache`, Texturen).
+
+### MlgWars (`mlgwars`)
+
+`MlgWars` (Hauptklasse, Spielablauf), `Data` (Rundenzustand), `timer` (Idle → Lobby → Delay → PreGame → InGame → Ending), `maphandler` (`MapManager`, `LobbyWorld`, `ChestFiller`, Spielmodi unter `gametype`), `objects` (`GamePlayer`, `MlgWarsTeam`, `GameMap`, `Stats`), `stats` (`StatsService`), `kit/rework` (Kit-Framework + 20 Kits), `inventories`, `listener`, `scoreboard`, `commands`, `utils` (`WinDetection`, …).
+
+## Architektur-Regeln
+
+1. **`CrimxAPI` bleibt frei von Paper/Bukkit.** Nur Adventure, MongoDB und CloudNet (ausschließlich in `CloudNetBridge`) sind erlaubt.
+2. **Cloud nur über `NetworkBridge`.** Kein Plugin importiert CloudNet direkt. Fehlt etwas, wird das Interface erweitert.
+3. **Nie blockierend auf dem Main-Thread.** Alle Services, `NetworkBridge`-Abfragen und MongoDB-Aufrufe blockieren. Muster:
+   ```java
+   Tasks.async(() -> api.coins().get(uuid), coins -> player.sendMessage(...)); // Supplier async, Callback auf Main-Thread
+   ```
+4. **Datenbank:** Dokumente immer per `_id` ansprechen, Änderungen mit `$inc`, `$set`, `$addToSet`, `$pull` oder bedingten Updates. Nie erst lesen, dann das ganze Dokument zurückschreiben.
+5. **Ein MongoClient pro Server.** `CrimxAPI.init(...)` nur in `CrimxPaper`, sonst überall `CrimxAPI.get()`.
+6. **Netzwerkweite Events** kommen auf jedem Server an. Was nur einmal passieren darf, über `MongoDB#tryClaim` absichern.
+7. **Caching:** Daten einmal beim Join laden und im Speicher halten (z. B. `LobbyPlayer`, `GamePlayer`, `CosmeticManager`). Inventare einmal bauen und nur geänderte Slots aktualisieren. Cloud-Daten in der Lobby über `ServiceCache`.
+8. **Scoreboards** über scoreboard-library (Sidebar, Teams), **Inventare** über triumph-gui, **NPCs** über npc-lib v3. Keine eigenen Packet-Hacks, kein Reflection auf NMS.
+9. **Ergebnisse statt Exceptions:** Services liefern Enums wie `FriendResult` oder `OptionalInt`; Commands übersetzen sie in Meldungen.
+10. **Kein Polling der Datenbank in Tick-Schleifen.**
+
+## Nachrichtenformat
+
+**Immer: Prefix, dunkelgrauer Punkt, Nachricht.**
+
+```
+Coins ● Du besitzt momentan 500 Coins
+```
+
+Regeln:
+
+- Jede Chat-Nachricht beginnt mit einem Prefix aus `Prefix` (`NETWORK`, `COINS`, `FRIENDS`, `PARTY`, `CLAN`, `GADGETS`, `LOBBY`, `MLGWARS`, `JOIN_ME`). Neue Prefixe über `Prefix.of("Name", Farbe)`.
+- Der Trenner ist immer `Prefix.SEPARATOR` (` ● ` in Dunkelgrau). Nie selbst zusammenbauen.
+- **Kein Punkt am Ende** einer Nachricht.
+- **Kein Fett, kein Kursiv.** Simpel und schlicht.
+- Nur Adventure-Components. **Keine `§`- oder `&`-Codes**, kein `LegacyComponentSerializer` (einzige Ausnahme: das Einlesen von LuckPerms-Prefixen in `RankService`).
+- Farben: Grundtext Grau, hervorgehobene Werte Gelb (`Messages.hl`), Fehler Rot, Erfolg Grün.
+- Texte für Spieler auf Deutsch, Code und Kommentare auf Englisch.
+
+Immer über `Messages` bauen:
+
+```java
+player.sendMessage(Messages.info(Prefix.COINS, "Du besitzt momentan ", Messages.hl(coins + " Coins")));
+player.sendMessage(Messages.error(Prefix.PARTY, "Du bist in keiner Party"));
+player.sendMessage(Messages.success(Prefix.MLGWARS, "Die Runde beginnt"));
+```
+
+Strings werden in der Grundfarbe gesetzt, Components behalten ihre eigene Farbe.
+
+### Items und Inventare
+
+- Item-Namen: `● Name`, Punkt dunkelgrau → `Messages.itemName("Teleporter", NamedTextColor.GREEN)`.
+- Lore-Zeilen ohne Kursiv → `Messages.item("Text", NamedTextColor.GRAY)`. Der `ItemBuilder` entfernt Kursiv automatisch.
+- Werte in Lore: `Bezeichnung ● Wert` mit `Prefix.SEPARATOR`.
+- Inventar-Titel: `● Titel`.
+- Listeneinträge im Chat: `Prefix.BULLET` vor dem Eintrag.
+
+## Code-Stil
+
+- Java 25: `record` für Daten/Snapshots, Pattern Matching (`instanceof X x`), Switch-Ausdrücke.
+- Feldzugriffe mit `this.`.
+- `@Nullable` (JetBrains) dort, wo `null` zurückkommen kann.
+- Javadoc auf Englisch für öffentliche Klassen und nicht offensichtliche Methoden. Kommentare erklären das Warum, nicht das Was.
+- Keine Instanziierung per Reflection: Registries mit Konstruktor-Referenzen (`KitRegistry`, `CosmeticRegistry`, `ImplementedMode`).
+- Keine `catch (Exception ignored)` ohne Grund; Fehler loggen.
+- Commands implementieren `TabExecutor` und liefern Tab-Vervollständigung.
+- Konfigurierbare Werte in die `config.yml` des Plugins, nicht hart im Code (Tasks, Lobby-Task, Map-Regeln, …).
+- Keine Metadaten über `FixedMetadataValue` in neuem Code (veraltet); Zustand in eigenen Objekten oder per PersistentDataContainer.
+
+## Tooling
+
+| Zweck | Befehl / Ort |
+|---|---|
+| Alles bauen | `./gradlew build` |
+| Ein Modul kompilieren | `./gradlew :MlgWars:compileJava` |
+| Submodul nach dem Klonen | `git submodule update --init` |
+| Versionen | `gradle/libs.versions.toml` (neue Abhängigkeiten immer dort eintragen) |
+| Jars | `CrimxPaper/build/libs/CrimxAPI-*.jar`, `CrimxLobby/build/libs`, `MlgWars/build/libs`, `ForceItemBattle/build/libs` |
+| Integrationstests | `CRIMX_TEST_MONGO_URI=mongodb://… ./gradlew :CrimxAPI:test` (ohne Variable übersprungen) |
+
+- Gradle 9.7.1 mit Kotlin-DSL, Toolchain Java 25.
+- `CrimxPaper` wird mit Shadow gebaut und bündelt `CrimxAPI`, MongoDB-Treiber, triumph-gui, npc-lib (inkl. relocated PacketEvents) und scoreboard-library. Adventure, Gson und Annotations liefert Paper.
+- `CrimxLobby` und `MlgWars` nutzen `CrimxPaper` nur `compileOnly` – zur Laufzeit kommt alles aus dem CrimxAPI-Plugin.
+- `ForceItemBattle` ist ein eigenständiges Repo mit eigenem Build; Änderungen dort gehören in dessen Repo.
+
+## Server-Setup (Kurzfassung)
+
+- Jeder Paper-Server: `CrimxAPI-*.jar`, CloudNet-Bridge, LuckPerms.
+- MlgWars zusätzlich: LibsDisguises, FastAsyncWorldEdit.
+- Datenbank: `plugins/CrimxAPI/config.yml` (`mongodb.uri`, `mongodb.database`, `lobby-tasks`).
+- Lobby-Positionen: `/setup <POSITION>` in der Lobby. MlgWars-Maps: `/setup` (Setup-Modus) und Unterbefehle.
+
+## MongoDB-Collections
+
+| Collection | Inhalt |
+|---|---|
+| `users` | Name, Coins, Spielzeit, Skin, `currentClan`, `clanRequests` |
+| `friends` | `friends`, `friendRequests`, `settings` |
+| `parties` | `leader`, `members`, `invites` (UUID → Ablaufzeit) |
+| `clan` | Name, Tag, Besitzer, Mitglieder |
+| `cosmetics` | `registry.<KATEGORIE>.<ID>`, `selected<Kategorie>` |
+| `lobby` | Letzte Position, Player-Hider, Spawn-Einstellung |
+| `mlgwars` / `mlgwars_tournament` | Stats, gekaufte Kits, gewähltes Kit / Turnierpunkte |
+| `claims` | Kurzlebige Sperren für „nur einmal im Netzwerk“ |
+
+## Offene Punkte
+
+- Bingo, CaptureTheFlag und FloorIsLava2 sind noch auf dem 1.19-Stand und nicht im Build.
+- Überlegung: MlgWars auf AdvancedSlimePaper (Maps im Slime-Format, dynamisch laden).
+- Redis nur, falls Live-Updates zwischen Servern nötig werden – dann als weitere `NetworkBridge`-Implementierung bzw. Pub/Sub.
+- Kein eigenes Cloud-System; CloudNet bleibt.
