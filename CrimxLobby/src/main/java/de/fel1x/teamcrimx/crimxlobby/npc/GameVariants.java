@@ -1,0 +1,57 @@
+package de.fel1x.teamcrimx.crimxlobby.npc;
+
+import de.fel1x.teamcrimx.crimxapi.network.ServerInfo;
+import org.bukkit.configuration.file.FileConfiguration;
+
+import java.util.List;
+import java.util.Map;
+
+/**
+ * The quick join variants of all games, built from the lobby configuration.
+ */
+public final class GameVariants {
+
+    private final QuickJoinVariant mlgWarsSolo;
+    private final QuickJoinVariant mlgWarsTeam;
+    private final List<QuickJoinVariant> bingo;
+
+    public GameVariants(FileConfiguration config) {
+        String mlgWarsTask = config.getString("mlgwars.task", "MlgWars");
+        this.mlgWarsSolo = mlgWars(mlgWarsTask, false);
+        this.mlgWarsTeam = mlgWars(mlgWarsTask, true);
+
+        String bingoTask = config.getString("bingo.task", "Bingo");
+        // Bingo publishes its size as "size" and reads the requested size from the same key
+        this.bingo = config.getStringList("bingo.sizes").stream()
+                .map(size -> QuickJoinVariant.byProperty("bingo-" + size, bingoTask, "Bingo " + size, "size", size))
+                .toList();
+    }
+
+    /**
+     * A running MlgWars server publishes its team size ("teamSize"); a server which is still booting
+     * is only known by the mode it was requested with ("team").
+     */
+    private static QuickJoinVariant mlgWars(String task, boolean team) {
+        return new QuickJoinVariant(team ? "mlgwars-team" : "mlgwars-solo", task, team ? "Team" : "Solo",
+                Map.of("team", team), server -> server.task().equalsIgnoreCase(task) && isTeam(server) == team);
+    }
+
+    private static boolean isTeam(ServerInfo server) {
+        if (server.hasProperty("teamSize")) {
+            return server.intProperty("teamSize", 1) > 1;
+        }
+        return server.booleanProperty("team", false);
+    }
+
+    public QuickJoinVariant mlgWarsSolo() {
+        return this.mlgWarsSolo;
+    }
+
+    public QuickJoinVariant mlgWarsTeam() {
+        return this.mlgWarsTeam;
+    }
+
+    public List<QuickJoinVariant> bingo() {
+        return this.bingo;
+    }
+}

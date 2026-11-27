@@ -12,6 +12,7 @@ import de.fel1x.teamcrimx.mlgwars.commands.ItemMultiplierCommand;
 import de.fel1x.teamcrimx.mlgwars.commands.SetupCommand;
 import de.fel1x.teamcrimx.mlgwars.commands.StartCommand;
 import de.fel1x.teamcrimx.mlgwars.commands.StatsCommand;
+import de.fel1x.teamcrimx.mlgwars.enums.Spawns;
 import de.fel1x.teamcrimx.mlgwars.gamestate.Gamestate;
 import de.fel1x.teamcrimx.mlgwars.gamestate.GamestateHandler;
 import de.fel1x.teamcrimx.mlgwars.inventories.ForcemapInventory;
@@ -27,7 +28,7 @@ import de.fel1x.teamcrimx.mlgwars.listener.ConnectionListener;
 import de.fel1x.teamcrimx.mlgwars.listener.InteractListener;
 import de.fel1x.teamcrimx.mlgwars.listener.MoveListener;
 import de.fel1x.teamcrimx.mlgwars.listener.ProtectionListener;
-import de.fel1x.teamcrimx.mlgwars.maphandler.LobbyWorld;
+import de.fel1x.teamcrimx.crimxpaper.game.WaitingLobby;
 import de.fel1x.teamcrimx.mlgwars.maphandler.MapManager;
 import de.fel1x.teamcrimx.mlgwars.maphandler.gametype.GameType;
 import de.fel1x.teamcrimx.mlgwars.maphandler.gametype.types.SoloGameType;
@@ -50,6 +51,7 @@ import java.io.FileInputStream;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.Objects;
 import java.util.logging.Level;
 
@@ -64,7 +66,7 @@ public final class MlgWars extends JavaPlugin {
     private StatsService statsService;
     private InventoryKitManager inventoryKitManager;
     private ScoreboardHandler scoreboardHandler;
-    private LobbyWorld lobbyWorld;
+    private WaitingLobby lobbyWorld;
     private MapManager mapManager;
 
     private KitInventory kitInventory;
@@ -98,8 +100,10 @@ public final class MlgWars extends JavaPlugin {
         this.scoreboardHandler = new ScoreboardHandler(this);
         this.gameType = new SoloGameType(this);
 
-        this.lobbyWorld = new LobbyWorld(this);
+        this.lobbyWorld = new WaitingLobby(this, () -> this.statsService.getTop(3).stream()
+                .map(document -> UUID.fromString(document.getString("_id"))).toList());
         this.lobbyLoaded = this.lobbyWorld.load();
+        Spawns.LOBBY.setLocation(this.lobbyWorld.getSpawn());
         this.mapManager = new MapManager(this);
         this.noMap = !this.mapManager.selectInitialMap();
         if (this.noMap) {
@@ -335,7 +339,7 @@ public final class MlgWars extends JavaPlugin {
         return this.scoreboardHandler;
     }
 
-    public LobbyWorld getLobbyWorld() {
+    public WaitingLobby getLobbyWorld() {
         return this.lobbyWorld;
     }
 

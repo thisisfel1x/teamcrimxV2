@@ -2,13 +2,25 @@
 actionbar:
   - "<gray>Willkommen auf <aqua>teamcrimx<bold>DE</bold>"
   - "<gray>Lade deine Freunde mit <yellow>/party invite <Name></yellow> ein"
-  - "<gray>Keine Zeit? Nutze den <light_purple>QuickJoin</light_purple> beim MlgWars-NPC"
+  - "<gray>Keine Zeit? Nutze den <light_purple>QuickJoin</light_purple> bei den Spiel-NPCs"
 
 # CloudNet task whose services are listed in the lobby switcher
 lobby-task: Lobby
 
+quickjoin:
+  # Seconds a player waits for a requested server before the request is dropped
+  start-timeout: 120
+
 mlgwars:
   # CloudNet task which runs MlgWars
   task: MlgWars
-  # Seconds a player waits for a requested server before the request is dropped
-  start-timeout: 120
+
+bingo:
+  # CloudNet task which runs Bingo
+  task: Bingo
+  # Sizes offered by the Bingo NPC (<teams>x<players per team>)
+  sizes: [ "2x1", "4x1", "8x1", "16x1", "2x2", "4x2" ]
+  # Optional skin of the Bingo NPC (texture value + signature). Empty: the MlgWars skin is used
+  npc-skin:
+    texture: ""
+    signature: ""

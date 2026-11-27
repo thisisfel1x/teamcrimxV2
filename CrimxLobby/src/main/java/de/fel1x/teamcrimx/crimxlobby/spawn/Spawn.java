@@ -10,6 +10,7 @@ public enum Spawn {
     SHOP_NPC,
     PROFILE_NPC,
     MLGWARS_NPC,
+    BINGO_NPC,
 
     // MINIGAMES
     MLGWARS,

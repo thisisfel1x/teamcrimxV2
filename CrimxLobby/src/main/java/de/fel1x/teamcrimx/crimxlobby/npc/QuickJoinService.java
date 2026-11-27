@@ -14,7 +14,6 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.EnumMap;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -23,63 +22,43 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Quick join for MlgWars: sends a player to a joinable server of the wanted mode or starts one.
+ * Quick join: sends a player to a joinable server of the wanted {@link QuickJoinVariant} or starts one.
  * <p>
  * Rules which keep the cloud from being flooded with servers:
  * <ul>
  *     <li>a joinable server is always preferred over a new one</li>
- *     <li>while a server of a mode is starting, nobody can start another one - players are
+ *     <li>while a server of a variant is starting, nobody can start another one - players are
  *     put into a waiting list instead and get connected as soon as the server is in its lobby phase</li>
  *     <li>requests of one player are rate limited</li>
  * </ul>
- * All CloudNet requests run off the main thread.
+ * All cloud requests run off the main thread.
  */
-public final class MlgWarsQuickJoin {
-
-    public enum Mode {
-        SOLO("Solo"), TEAM("Team");
-
-        private final String displayName;
-
-        Mode(String displayName) {
-            this.displayName = displayName;
-        }
-
-        public String getDisplayName() {
-            return this.displayName;
-        }
-    }
+public final class QuickJoinService {
 
     private static final Component PREFIX = Prefix.of("Cloud", NamedTextColor.AQUA);
     private static final long REQUEST_COOLDOWN_MILLIS = 3_000L;
 
     private final CrimxLobby plugin;
     private final ServiceCache serviceCache;
-    private final String taskName;
     private final long startTimeoutMillis;
 
-    /** waiting players per mode: player -> time of the request */
-    private final Map<Mode, Map<UUID, Long>> waiting = new EnumMap<>(Mode.class);
-    /** time when this lobby last started a server of a mode */
-    private final Map<Mode, Long> lastStart = new ConcurrentHashMap<>();
+    /** waiting players per variant: player -> time of the request */
+    private final Map<QuickJoinVariant, Map<UUID, Long>> waiting = new LinkedHashMap<>();
+    /** time when this lobby last started a server of a variant */
+    private final Map<QuickJoinVariant, Long> lastStart = new ConcurrentHashMap<>();
     private final Map<UUID, Long> lastRequest = new ConcurrentHashMap<>();
 
-    public MlgWarsQuickJoin(CrimxLobby plugin) {
+    public QuickJoinService(CrimxLobby plugin) {
         this.plugin = plugin;
         this.serviceCache = plugin.getServiceCache();
-        this.taskName = plugin.getConfig().getString("mlgwars.task", "MlgWars");
-        this.startTimeoutMillis = plugin.getConfig().getLong("mlgwars.start-timeout", 120) * 1000L;
-
-        for (Mode mode : Mode.values()) {
-            this.waiting.put(mode, new LinkedHashMap<>());
-        }
+        this.startTimeoutMillis = plugin.getConfig().getLong("quickjoin.start-timeout", 120) * 1000L;
         Bukkit.getScheduler().runTaskTimerAsynchronously(plugin, this::processWaiting, 40L, 40L);
     }
 
     /**
      * Handles a quick join request of a player (call from the main thread).
      */
-    public void request(Player player, Mode mode) {
+    public void request(Player player, QuickJoinVariant variant) {
         UUID uniqueId = player.getUniqueId();
         long now = System.currentTimeMillis();
 
@@ -93,7 +72,7 @@ public final class MlgWarsQuickJoin {
             return;
         }
 
-        Bukkit.getScheduler().runTaskAsynchronously(this.plugin, () -> this.handleRequest(player, mode));
+        Bukkit.getScheduler().runTaskAsynchronously(this.plugin, () -> this.handleRequest(player, variant));
     }
 
     public void handleQuit(Player player) {
@@ -105,10 +84,10 @@ public final class MlgWarsQuickJoin {
 
     // ---------------------------------------------------------------- async part
 
-    private void handleRequest(Player player, Mode mode) {
-        List<ServerInfo> services = this.fetchServices();
+    private void handleRequest(Player player, QuickJoinVariant variant) {
+        List<ServerInfo> services = this.fetchServices(variant);
 
-        ServerInfo joinable = this.findJoinable(services, mode, 1);
+        ServerInfo joinable = this.findJoinable(services, variant);
         if (joinable != null) {
             player.sendMessage(Messages.info(PREFIX, "Du wirst mit ", Messages.hl(joinable.name()), " verbunden"));
             CrimxAPI.get().network().connect(player.getUniqueId(), joinable.name());
@@ -116,52 +95,49 @@ public final class MlgWarsQuickJoin {
         }
 
         synchronized (this.waiting) {
-            this.waiting.get(mode).put(player.getUniqueId(), System.currentTimeMillis());
+            this.waiting.computeIfAbsent(variant, key -> new LinkedHashMap<>()).put(player.getUniqueId(), System.currentTimeMillis());
         }
 
-        if (this.isStarting(services, mode)) {
-            player.sendMessage(Messages.info(PREFIX, "Ein ", Messages.hl(mode.getDisplayName() + "-Server"),
+        if (this.isStarting(services, variant)) {
+            player.sendMessage(Messages.info(PREFIX, "Ein ", Messages.hl(variant.displayName() + "-Server"),
                     " startet bereits. Du wirst automatisch verbunden"));
             return;
         }
 
-        if (this.startService(services, mode)) {
-            player.sendMessage(Messages.info(PREFIX, "Ein ", Messages.hl(mode.getDisplayName() + "-Server"),
+        if (this.startService(services, variant)) {
+            player.sendMessage(Messages.info(PREFIX, "Ein ", Messages.hl(variant.displayName() + "-Server"),
                     " wird gestartet. Du wirst automatisch verbunden"));
         } else {
             synchronized (this.waiting) {
-                this.waiting.get(mode).remove(player.getUniqueId());
+                this.waiting.get(variant).remove(player.getUniqueId());
             }
             player.sendMessage(Messages.error(PREFIX, "Es konnte kein Server gestartet werden. Versuche es später erneut"));
         }
     }
 
-    // runs every two seconds: connects waiting players as soon as a server of their mode is joinable
+    // runs every two seconds: connects waiting players as soon as a server of their variant is joinable
     private void processWaiting() {
-        boolean anybodyWaiting;
+        List<QuickJoinVariant> variants;
         synchronized (this.waiting) {
-            anybodyWaiting = this.waiting.values().stream().anyMatch(queue -> !queue.isEmpty());
+            variants = this.waiting.entrySet().stream().filter(entry -> !entry.getValue().isEmpty())
+                    .map(Map.Entry::getKey).toList();
         }
-        if (!anybodyWaiting) {
+        if (variants.isEmpty()) {
             return;
         }
 
-        List<ServerInfo> services = this.fetchServices();
+        List<ServerInfo> all = this.serviceCache.refresh();
         long now = System.currentTimeMillis();
 
-        for (Mode mode : Mode.values()) {
+        for (QuickJoinVariant variant : variants) {
             List<UUID> toConnect = new ArrayList<>();
             List<UUID> timedOut = new ArrayList<>();
             ServerInfo target;
 
             synchronized (this.waiting) {
-                Map<UUID, Long> queue = this.waiting.get(mode);
-                if (queue.isEmpty()) {
-                    continue;
-                }
-
-                target = this.findJoinable(services, mode, 1);
-                int freeSlots = target != null ? freeSlots(target) : 0;
+                Map<UUID, Long> queue = this.waiting.get(variant);
+                target = this.findJoinable(all.stream().filter(variant.matches()).toList(), variant);
+                int freeSlots = target != null ? target.freeSlots() : 0;
 
                 Iterator<Map.Entry<UUID, Long>> iterator = queue.entrySet().iterator();
                 while (iterator.hasNext()) {
@@ -188,52 +164,45 @@ public final class MlgWarsQuickJoin {
         }
     }
 
-    private List<ServerInfo> fetchServices() {
-        return this.serviceCache.refresh().stream()
-                .filter(service -> service.task().equalsIgnoreCase(this.taskName))
-                .toList();
+    private List<ServerInfo> fetchServices(QuickJoinVariant variant) {
+        return this.serviceCache.refresh().stream().filter(variant.matches()).toList();
     }
 
     /**
-     * @return the fullest server of the mode which is in its lobby phase and has room, or {@code null}
+     * @return the fullest server of the variant which is in its lobby phase and has room, or {@code null}
      */
-    private @Nullable ServerInfo findJoinable(List<ServerInfo> services, Mode mode, int neededSlots) {
+    private @Nullable ServerInfo findJoinable(List<ServerInfo> services, QuickJoinVariant variant) {
         return services.stream()
-                .filter(service -> service.online() && !service.inGame())
-                .filter(service -> modeOf(service) == mode)
-                .filter(service -> service.freeSlots() >= neededSlots)
+                .filter(service -> service.online() && !service.inGame() && service.freeSlots() > 0)
                 .max(Comparator.comparingInt(ServerInfo::onlineCount))
                 .orElse(null);
     }
 
     /**
-     * @return {@code true} if a server of the mode was requested recently or is booting right now
+     * @return {@code true} if a server of the variant was requested recently or is booting right now
      */
-    private boolean isStarting(List<ServerInfo> services, Mode mode) {
-        Long started = this.lastStart.get(mode);
+    private boolean isStarting(List<ServerInfo> services, QuickJoinVariant variant) {
+        Long started = this.lastStart.get(variant);
         if (started != null && System.currentTimeMillis() - started < this.startTimeoutMillis) {
             return true;
         }
-        return services.stream().anyMatch(service -> modeOf(service) == mode && service.starting());
+        return services.stream().anyMatch(ServerInfo::starting);
     }
 
-    private boolean startService(List<ServerInfo> services, Mode mode) {
-        // a prepared service of the mode which was never started is used before a new one is created
-        ServerInfo prepared = services.stream()
-                .filter(service -> modeOf(service) == mode && service.prepared())
-                .findFirst().orElse(null);
+    private boolean startService(List<ServerInfo> services, QuickJoinVariant variant) {
+        // a prepared service of the variant which was never started is used before a new one is created
+        ServerInfo prepared = services.stream().filter(ServerInfo::prepared).findFirst().orElse(null);
         if (prepared != null) {
-            this.lastStart.put(mode, System.currentTimeMillis());
+            this.lastStart.put(variant, System.currentTimeMillis());
             CrimxAPI.get().network().startPreparedServer(prepared.name());
             return true;
         }
 
-        // MlgWars reads this property on startup and only picks maps of the requested mode
-        if (!CrimxAPI.get().network().startServer(this.taskName, Map.of("team", mode == Mode.TEAM))) {
-            this.plugin.getLogger().warning("Could not start a server of task '" + this.taskName + "'");
+        if (!CrimxAPI.get().network().startServer(variant.task(), variant.startProperties())) {
+            this.plugin.getLogger().warning("Could not start a server of task '" + variant.task() + "'");
             return false;
         }
-        this.lastStart.put(mode, System.currentTimeMillis());
+        this.lastStart.put(variant, System.currentTimeMillis());
         return true;
     }
 
@@ -241,23 +210,5 @@ public final class MlgWarsQuickJoin {
         synchronized (this.waiting) {
             return this.waiting.values().stream().anyMatch(queue -> queue.containsKey(uniqueId));
         }
-    }
-
-    private static int freeSlots(ServerInfo service) {
-        return service.freeSlots();
-    }
-
-    /**
-     * A running server publishes its real team size ("teamSize"); a server which is still
-     * booting is only known by the mode it was requested with ("team").
-     */
-    private static @Nullable Mode modeOf(ServerInfo service) {
-        if (service.hasProperty("teamSize")) {
-            return service.intProperty("teamSize", 1) > 1 ? Mode.TEAM : Mode.SOLO;
-        }
-        if (service.hasProperty("team")) {
-            return service.booleanProperty("team", false) ? Mode.TEAM : Mode.SOLO;
-        }
-        return null;
     }
 }

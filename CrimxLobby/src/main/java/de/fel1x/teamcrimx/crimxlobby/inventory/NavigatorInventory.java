@@ -109,8 +109,7 @@ public final class NavigatorInventory {
         BINGO("Bingo", NamedTextColor.GREEN, 3, 3, Spawn.BINGO, Material.BAMBOO, new Component[]{
                 line("Sei mit deinem Team die Ersten,"),
                 line("welche alle ", Messages.hl("9 Items"), " gesammelt,"),
-                line("gecraftet oder verzaubert haben"),
-                Component.empty(), LEGACY_NOTE
+                line("gecraftet oder verzaubert haben")
         }, "Bingo"),
         CAPTURE_THE_FLAG("CaptureTheFlag", NamedTextColor.BLUE, 3, 7, Spawn.CAPTURE_THE_FLAG, Material.BLUE_BANNER, new Component[]{
                 line("Arbeite mit deinem Team zusammen,"),

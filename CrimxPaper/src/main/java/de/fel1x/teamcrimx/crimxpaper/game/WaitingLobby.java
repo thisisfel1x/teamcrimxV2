@@ -1,4 +1,4 @@
-package de.fel1x.teamcrimx.mlgwars.maphandler;
+package de.fel1x.teamcrimx.crimxpaper.game;
 
 import de.fel1x.teamcrimx.crimxapi.CrimxAPI;
 import de.fel1x.teamcrimx.crimxapi.text.Prefix;
@@ -6,12 +6,9 @@ import de.fel1x.teamcrimx.crimxapi.user.NetworkUser;
 import de.fel1x.teamcrimx.crimxpaper.CrimxPaper;
 import de.fel1x.teamcrimx.crimxpaper.npc.NpcFactory;
 import de.fel1x.teamcrimx.crimxpaper.util.Tasks;
-import de.fel1x.teamcrimx.mlgwars.MlgWars;
-import de.fel1x.teamcrimx.mlgwars.enums.Spawns;
-import de.fel1x.teamcrimx.mlgwars.utils.MlgTextures;
+import de.fel1x.teamcrimx.crimxpaper.utils.Heads;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
-import org.bson.Document;
 import org.bukkit.Bukkit;
 import org.bukkit.Difficulty;
 import org.bukkit.GameRules;
@@ -21,6 +18,7 @@ import org.bukkit.WorldCreator;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
+import org.bukkit.plugin.Plugin;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.File;
@@ -28,22 +26,36 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.Supplier;
 import java.util.logging.Level;
 
 /**
- * The waiting lobby: its spawn and the NPCs of the three best players
- * ({@code plugins/MlgWars/spawns.yml}, keys {@code lobby}, {@code TOP1} - {@code TOP3}).
+ * The waiting lobby of a game server: its spawn and the NPCs of the three best players
+ * ({@code plugins/<Game>/spawns.yml}, keys {@code lobby}, {@code TOP1} - {@code TOP3}).
  */
-public final class LobbyWorld {
+public class WaitingLobby {
 
-    private final MlgWars mlgWars;
+    private final Plugin plugin;
     private final File file;
     private final FileConfiguration config;
+    private final Supplier<List<UUID>> topPlayers;
+    private @Nullable Location spawn;
 
-    public LobbyWorld(MlgWars mlgWars) {
-        this.mlgWars = mlgWars;
-        this.file = new File(mlgWars.getDataFolder(), "spawns.yml");
+    /**
+     * @param topPlayers the best players, best first. Called off the main thread and may block
+     */
+    public WaitingLobby(Plugin plugin, Supplier<List<UUID>> topPlayers) {
+        this.plugin = plugin;
+        this.file = new File(plugin.getDataFolder(), "spawns.yml");
         this.config = YamlConfiguration.loadConfiguration(this.file);
+        this.topPlayers = topPlayers;
+    }
+
+    /**
+     * @return the spawn of the waiting lobby or {@code null} if it has not been set up
+     */
+    public @Nullable Location getSpawn() {
+        return this.spawn != null ? this.spawn.clone() : null;
     }
 
     /**
@@ -52,7 +64,7 @@ public final class LobbyWorld {
     public boolean load() {
         String worldName = this.config.getString("lobby.World");
         if (worldName == null) {
-            this.mlgWars.getLogger().warning("Der Lobby-Spawn wurde nicht gesetzt (/setup setlobby)");
+            this.plugin.getLogger().warning("Der Lobby-Spawn wurde nicht gesetzt (/setup setlobby)");
             return false;
         }
         if (Bukkit.getWorld(worldName) == null) {
@@ -63,7 +75,7 @@ public final class LobbyWorld {
         if (lobby == null) {
             return false;
         }
-        Spawns.LOBBY.setLocation(lobby);
+        this.spawn = lobby;
 
         World world = lobby.getWorld();
         world.setSpawnLocation(lobby);
@@ -84,12 +96,11 @@ public final class LobbyWorld {
     private void spawnTopPlayers() {
         Tasks.async(() -> {
             List<TopPlayer> top = new ArrayList<>();
-            for (Document document : this.mlgWars.getStatsService().getTop(3)) {
-                UUID uniqueId = UUID.fromString(document.getString("_id"));
+            for (UUID uniqueId : this.topPlayers.get()) {
                 NetworkUser user = CrimxAPI.get().users().find(uniqueId);
                 top.add(new TopPlayer(CrimxAPI.get().network().getDisplayName(uniqueId),
-                        user != null && !user.skinTexture().isEmpty() ? user.skinTexture() : MlgTextures.EMPTY_TOP_TEXTURE,
-                        user != null && !user.skinSignature().isEmpty() ? user.skinSignature() : MlgTextures.EMPTY_TOP_SIGNATURE));
+                        user != null && !user.skinTexture().isEmpty() ? user.skinTexture() : Heads.EMPTY_NPC_TEXTURE,
+                        user != null && !user.skinSignature().isEmpty() ? user.skinSignature() : Heads.EMPTY_NPC_SIGNATURE));
             }
             return top;
         }, top -> {
@@ -101,7 +112,7 @@ public final class LobbyWorld {
                 }
                 TopPlayer player = i < top.size() ? top.get(i) : new TopPlayer(
                         Component.text("Nicht besetzt", NamedTextColor.RED),
-                        MlgTextures.EMPTY_TOP_TEXTURE, MlgTextures.EMPTY_TOP_SIGNATURE);
+                        Heads.EMPTY_NPC_TEXTURE, Heads.EMPTY_NPC_SIGNATURE);
 
                 factory.spawn(location, player.texture(), player.signature(), true);
                 factory.spawnHeader(location, Component.text().append(Component.text("#" + (i + 1), NamedTextColor.GRAY))
@@ -121,7 +132,7 @@ public final class LobbyWorld {
             this.config.save(this.file);
             return true;
         } catch (IOException exception) {
-            this.mlgWars.getLogger().log(Level.SEVERE, "Could not save spawns.yml", exception);
+            this.plugin.getLogger().log(Level.SEVERE, "Could not save spawns.yml", exception);
             return false;
         }
     }

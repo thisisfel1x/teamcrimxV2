@@ -13,7 +13,8 @@ import de.fel1x.teamcrimx.crimxlobby.listener.InteractListener;
 import de.fel1x.teamcrimx.crimxlobby.listener.ProtectionListener;
 import de.fel1x.teamcrimx.crimxlobby.listener.UpdateListener;
 import de.fel1x.teamcrimx.crimxlobby.npc.LobbyNpcs;
-import de.fel1x.teamcrimx.crimxlobby.npc.MlgWarsQuickJoin;
+import de.fel1x.teamcrimx.crimxlobby.npc.GameVariants;
+import de.fel1x.teamcrimx.crimxlobby.npc.QuickJoinService;
 import de.fel1x.teamcrimx.crimxlobby.player.LobbyPlayerManager;
 import de.fel1x.teamcrimx.crimxlobby.scoreboard.LobbyScoreboard;
 import de.fel1x.teamcrimx.crimxlobby.spawn.Spawn;
@@ -43,7 +44,8 @@ public final class CrimxLobby extends JavaPlugin {
     private LobbyPlayerManager players;
     private LobbyScoreboard lobbyScoreboard;
     private ConnectFourManager connectFour;
-    private MlgWarsQuickJoin quickJoin;
+    private GameVariants gameVariants;
+    private QuickJoinService quickJoin;
     private LobbyNpcs npcs;
 
     private NavigatorInventory navigator;
@@ -62,7 +64,8 @@ public final class CrimxLobby extends JavaPlugin {
         this.players = new LobbyPlayerManager(this);
         this.lobbyScoreboard = new LobbyScoreboard();
         this.connectFour = new ConnectFourManager();
-        this.quickJoin = new MlgWarsQuickJoin(this);
+        this.gameVariants = new GameVariants(this.getConfig());
+        this.quickJoin = new QuickJoinService(this);
 
         this.navigator = new NavigatorInventory(this);
         this.lobbySwitcher = new LobbySwitcherInventory(this);
@@ -155,8 +158,12 @@ public final class CrimxLobby extends JavaPlugin {
         return this.connectFour;
     }
 
-    public MlgWarsQuickJoin getQuickJoin() {
+    public QuickJoinService getQuickJoin() {
         return this.quickJoin;
+    }
+
+    public GameVariants getGameVariants() {
+        return this.gameVariants;
     }
 
     public LobbyNpcs getNpcs() {

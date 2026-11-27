@@ -40,14 +40,17 @@ public final class LobbyNpcs {
     private final CrimxLobby plugin;
     private final List<Entity> entities = new ArrayList<>();
     private final Gui mlgWarsGui;
+    private final Gui bingoGui;
 
     private @Nullable Npc<World, Player, ItemStack, Plugin> shopNpc;
     private @Nullable Npc<World, Player, ItemStack, Plugin> mlgWarsNpc;
+    private @Nullable Npc<World, Player, ItemStack, Plugin> bingoNpc;
     private @Nullable Entity dealer;
 
     public LobbyNpcs(CrimxLobby plugin) {
         this.plugin = plugin;
         this.mlgWarsGui = this.createMlgWarsGui();
+        this.bingoGui = this.createBingoGui();
     }
 
     public void spawn() {
@@ -71,6 +74,21 @@ public final class LobbyNpcs {
                     Component.text("Quickjoin!", TextColor.color(0x7417E4)),
                     Component.text("Falsche Größe?", NamedTextColor.GRAY),
                     Component.text("Server starten!", TextColor.color(0x03F102))));
+        }
+
+        Location bingo = this.plugin.getSpawnManager().get(Spawn.BINGO_NPC);
+        if (bingo != null) {
+            String texture = this.plugin.getConfig().getString("bingo.npc-skin.texture", "");
+            String signature = this.plugin.getConfig().getString("bingo.npc-skin.signature", "");
+            if (texture.isEmpty() || signature.isEmpty()) {
+                texture = LobbyTextures.MLGWARS_NPC_TEXTURE;
+                signature = LobbyTextures.MLGWARS_NPC_SIGNATURE;
+            }
+            this.bingoNpc = factory.spawn(bingo, texture, signature, true);
+            this.entities.addAll(factory.spawnHeader(bingo,
+                    Component.text("Bingo", NamedTextColor.GREEN),
+                    Component.text("Quickjoin!", TextColor.color(0x7417E4)),
+                    Component.text("Wähle deine Größe", NamedTextColor.GRAY)));
         }
 
         Location profile = this.plugin.getSpawnManager().get(Spawn.PROFILE_NPC);
@@ -104,6 +122,9 @@ public final class LobbyNpcs {
         if (this.mlgWarsNpc != null) {
             this.mlgWarsNpc.unlink();
         }
+        if (this.bingoNpc != null) {
+            this.bingoNpc.unlink();
+        }
         this.entities.forEach(Entity::remove);
         this.entities.clear();
     }
@@ -120,6 +141,8 @@ public final class LobbyNpcs {
             this.plugin.getCosmeticInventory().openShop(player);
         } else if (this.mlgWarsNpc != null && npc.entityId() == this.mlgWarsNpc.entityId()) {
             this.mlgWarsGui.open(player);
+        } else if (this.bingoNpc != null && npc.entityId() == this.bingoNpc.entityId()) {
+            this.bingoGui.open(player);
         }
     }
 
@@ -128,15 +151,15 @@ public final class LobbyNpcs {
         gui.getFiller().fill(new GuiItem(new ItemBuilder(org.bukkit.Material.GRAY_STAINED_GLASS_PANE)
                 .setName(Component.empty()).toItemStack()));
 
-        gui.setItem(2, 4, this.modeItem(LobbyTextures.SOLO, MlgWarsQuickJoin.Mode.SOLO));
-        gui.setItem(2, 6, this.modeItem(LobbyTextures.TEAM, MlgWarsQuickJoin.Mode.TEAM));
+        gui.setItem(2, 4, this.modeItem(LobbyTextures.SOLO, this.plugin.getGameVariants().mlgWarsSolo()));
+        gui.setItem(2, 6, this.modeItem(LobbyTextures.TEAM, this.plugin.getGameVariants().mlgWarsTeam()));
         return gui;
     }
 
-    private GuiItem modeItem(String texture, MlgWarsQuickJoin.Mode mode) {
+    private GuiItem modeItem(String texture, QuickJoinVariant mode) {
         ItemStack item = ItemBuilder.skull(texture)
                 .setName(Messages.join(NamedTextColor.GRAY, "Starte einen ",
-                        Messages.text(mode.getDisplayName() + " Server", SERVER_COLOR)))
+                        Messages.text(mode.displayName() + " Server", SERVER_COLOR)))
                 .setLore(Messages.join(NamedTextColor.GRAY, "Falls verfügbar ", Messages.text("» ", NamedTextColor.DARK_GRAY),
                         Messages.text("Quickjoin!", QUICK_JOIN_COLOR)))
                 .toItemStack();
@@ -146,5 +169,41 @@ public final class LobbyNpcs {
                 this.plugin.getQuickJoin().request(player, mode);
             }
         });
+    }
+
+    private Gui createBingoGui() {
+        List<QuickJoinVariant> variants = this.plugin.getGameVariants().bingo();
+        Gui gui = Gui.gui().title(Component.text("● Bingo - Wähle eine Größe")).rows(3).disableAllInteractions().create();
+        gui.getFiller().fill(new GuiItem(new ItemBuilder(org.bukkit.Material.GRAY_STAINED_GLASS_PANE)
+                .setName(Component.empty()).toItemStack()));
+
+        // centered in the middle row
+        int column = 5 - variants.size() / 2;
+        for (QuickJoinVariant variant : variants) {
+            String size = variant.startProperties().get("size").toString();
+            String[] split = size.split("x");
+            int teams = Integer.parseInt(split[0]);
+            int players = Integer.parseInt(split[1]);
+
+            ItemStack item = new ItemBuilder(players > 1 ? org.bukkit.Material.FILLED_MAP : org.bukkit.Material.MAP,
+                    Math.min(teams, 64))
+                    .setName(Messages.join(NamedTextColor.GRAY, "Starte einen ", Messages.text(variant.displayName() + " Server", SERVER_COLOR)))
+                    .setLore(Component.empty(),
+                            Messages.join(NamedTextColor.GRAY, Messages.hl(teams), " Teams", Prefix.SEPARATOR,
+                                    Messages.hl(players), players == 1 ? " Spieler" : " Spieler pro Team"),
+                            Messages.join(NamedTextColor.GRAY, "Falls verfügbar ", Messages.text("» ", NamedTextColor.DARK_GRAY),
+                                    Messages.text("Quickjoin!", QUICK_JOIN_COLOR)))
+                    .toItemStack();
+            gui.setItem(2, column++, new GuiItem(item, event -> {
+                if (event.getWhoClicked() instanceof Player player) {
+                    player.closeInventory();
+                    this.plugin.getQuickJoin().request(player, variant);
+                }
+            }));
+            if (column == 5 && variants.size() % 2 == 0) {
+                column++; // keep the middle slot free for an even number of sizes
+            }
+        }
+        return gui;
     }
 }
