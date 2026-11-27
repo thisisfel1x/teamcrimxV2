@@ -11,11 +11,13 @@ public enum Spawn {
     PROFILE_NPC,
     MLGWARS_NPC,
     BINGO_NPC,
+    BEDWARS_NPC,
 
     // MINIGAMES
     MLGWARS,
     FLOOR_IS_LAVA,
     BINGO,
+    BEDWARS,
     CAPTURE_THE_FLAG,
     FORCE_ITEM_BATTLE
 }

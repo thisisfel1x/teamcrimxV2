@@ -28,6 +28,7 @@ teamcrimxV2/
 ├── CrimxLobby/        Lobby-Plugin
 ├── MlgWars/           MlgWars-Minispiel
 ├── Bingo/             Bingo-Minispiel
+├── BedWars/           Klassisches BedWars (Bronze/Eisen/Gold) auf AdvancedSlimePaper
 ├── ForceItemBattle/   Git-Submodul (eigenes Repo, Branch version/1.1), Composite Build
 ├── CaptureTheFlag/, FloorIsLava2/   Alter 1.19-Code, NICHT im Build, noch nicht migriert
 ├── gradle/libs.versions.toml   Alle Versionen
@@ -83,6 +84,15 @@ Package-Basis: `de.fel1x.teamcrimx.<modul>`.
 
 Die Größe kommt beim Start aus der Start-Property `size` (QuickJoin der Lobby), sonst aus `default-size` der Config. Der Server meldet sich erst als betretbar, wenn die Welt fertig generiert ist.
 
+### BedWars (`bedwars`)
+
+Läuft auf **AdvancedSlimePaper** (Paper-Fork, Branch `dev/26.3`, API `com.infernalsuite.asp:api`). Maps sind Slime-Welten im GridFS-Bucket `bedwars_maps` derselben MongoDB; Spielserver laden sie schreibgeschützt, eine neue Runde beginnt also immer mit der Originalmap.
+
+`BedWars` (Hauptklasse, Spielablauf), `arena` (`ArenaConfig`/`TeamConfig` als Dokumente in `bedwars_arenas`, `MapWorlds` für Slime-Welten, `ArenaRepository`), `game` (`GameMode` 4x1 bis 16x2, 16 `TeamColor`s, `BedWarsGame` mit gesetzten Blöcken, `BedWarsTeam`, `BedWarsPlayer` mit Kampf-Markierung), `spawner` (`SpawnerTask`: Bronze 0,5 s, Eisen 10 s, Gold 30 s, mit Obergrenze), `shop` (`ShopCatalog` klassischer Gomme-Shop, `ShopGui`, `Currency` per PDC), `special` (Rettungsplattform, Warp-Pulver, Fallschirm, TNT-Schaf, Unsichtbarkeit), `setup` (Setup-Server: Import, Hotbar-Werkzeuge, Speichern), `listener`, `scoreboard`, `timer`, `stats`, `inventory`, `command`.
+
+- Modus aus der Start-Property `mode` (QuickJoin der Lobby), sonst `default-mode`; zufällige spielbare Map dieses Modus, Start-Property `map` erzwingt eine.
+- Maps einrichten nur auf einem Server mit `setup-server: true`: `/bw setup import <ordner> <map>`, `/bw setup create <map> <modus>`, Werkzeuge der Hotbar, `/bw setup save`. Nur vollständige Maps werden für Spielserver freigegeben.
+
 ## Architektur-Regeln
 
 1. **`CrimxAPI` bleibt frei von Paper/Bukkit.** Nur Adventure, MongoDB und CloudNet (ausschließlich in `CloudNetBridge`) sind erlaubt.
@@ -109,7 +119,7 @@ Coins ● Du besitzt momentan 500 Coins
 
 Regeln:
 
-- Jede Chat-Nachricht beginnt mit einem Prefix aus `Prefix` (`NETWORK`, `COINS`, `FRIENDS`, `PARTY`, `CLAN`, `GADGETS`, `LOBBY`, `MLGWARS`, `JOIN_ME`). Neue Prefixe über `Prefix.of("Name", Farbe)`.
+- Jede Chat-Nachricht beginnt mit einem Prefix aus `Prefix` (`NETWORK`, `COINS`, `FRIENDS`, `PARTY`, `CLAN`, `GADGETS`, `LOBBY`, `MLGWARS`, `BINGO`, `BEDWARS`, `JOIN_ME`). Neue Prefixe über `Prefix.of("Name", Farbe)`.
 - Der Trenner ist immer `Prefix.SEPARATOR` (` ● ` in Dunkelgrau). Nie selbst zusammenbauen.
 - **Kein Punkt am Ende** einer Nachricht.
 - **Kein Fett, kein Kursiv.** Simpel und schlicht.
@@ -155,18 +165,19 @@ Strings werden in der Grundfarbe gesetzt, Components behalten ihre eigene Farbe.
 | Ein Modul kompilieren | `./gradlew :MlgWars:compileJava` |
 | Submodul nach dem Klonen | `git submodule update --init` |
 | Versionen | `gradle/libs.versions.toml` (neue Abhängigkeiten immer dort eintragen) |
-| Jars | `CrimxPaper/build/libs/CrimxAPI-*.jar`, `CrimxLobby/build/libs`, `MlgWars/build/libs`, `ForceItemBattle/build/libs` |
+| Jars | `CrimxPaper/build/libs/CrimxAPI-*.jar`, `CrimxLobby/build/libs`, `MlgWars/build/libs`, `Bingo/build/libs`, `BedWars/build/libs` (ohne `-plain`), `ForceItemBattle/build/libs` |
 | Integrationstests | `CRIMX_TEST_MONGO_URI=mongodb://… ./gradlew :CrimxAPI:test` (ohne Variable übersprungen) |
 
 - Gradle 9.7.1 mit Kotlin-DSL, Toolchain Java 25.
 - `CrimxPaper` wird mit Shadow gebaut und bündelt `CrimxAPI`, MongoDB-Treiber, triumph-gui, npc-lib (inkl. relocated PacketEvents) und scoreboard-library. Adventure, Gson und Annotations liefert Paper.
-- `CrimxLobby` und `MlgWars` nutzen `CrimxPaper` nur `compileOnly` – zur Laufzeit kommt alles aus dem CrimxAPI-Plugin.
+- `CrimxLobby`, `MlgWars`, `Bingo` und `BedWars` nutzen `CrimxPaper` nur `compileOnly` – zur Laufzeit kommt alles aus dem CrimxAPI-Plugin.
 - `ForceItemBattle` ist ein eigenständiges Repo mit eigenem Build; Änderungen dort gehören in dessen Repo.
 
 ## Server-Setup (Kurzfassung)
 
 - Jeder Paper-Server: `CrimxAPI-*.jar`, CloudNet-Bridge, LuckPerms.
 - MlgWars zusätzlich: LibsDisguises, FastAsyncWorldEdit.
+- BedWars: **AdvancedSlimePaper** statt Paper (CrimxAPI-Plugin läuft dort unverändert), dazu `BedWars-*.jar`. Ein eigener Setup-Server (`setup-server: true` in `plugins/BedWars/config.yml`) zum Einrichten der Maps.
 - Bingo: lädt die Item-Texturen für die Karte einmalig von Mojang nach `plugins/Bingo/textures/<version>/` – den Ordner ins CloudNet-Template legen.
 - Datenbank: `plugins/CrimxAPI/config.yml` (`mongodb.uri`, `mongodb.database`, `lobby-tasks`).
 - Lobby-Positionen: `/setup <POSITION>` in der Lobby. MlgWars-Maps: `/setup` (Setup-Modus) und Unterbefehle.
@@ -183,11 +194,14 @@ Strings werden in der Grundfarbe gesetzt, Components behalten ihre eigene Farbe.
 | `lobby` | Letzte Position, Player-Hider, Spawn-Einstellung |
 | `mlgwars` / `mlgwars_tournament` | Stats, gekaufte Kits, gewähltes Kit / Turnierpunkte |
 | `bingo` | Items aufgesammelt/gecraftet, Spiele, Siege |
+| `bedwars` | Kills, Tode, zerstörte Betten, Spiele, Siege |
+| `bedwars_arenas` | Map-Konfiguration (Modus, Spielbereich, Spawns, Betten, Shops, Spawner, `enabled`) |
+| `bedwars_maps.*` | GridFS-Bucket mit den Slime-Welten der BedWars-Maps |
 | `claims` | Kurzlebige Sperren für „nur einmal im Netzwerk“ |
 
 ## Offene Punkte
 
 - CaptureTheFlag und FloorIsLava2 sind noch auf dem 1.19-Stand und nicht im Build.
-- Überlegung: MlgWars auf AdvancedSlimePaper (Maps im Slime-Format, dynamisch laden).
+- Überlegung: MlgWars wie BedWars auf AdvancedSlimePaper umstellen (Maps im Slime-Format, dynamisch laden).
 - Redis nur, falls Live-Updates zwischen Servern nötig werden – dann als weitere `NetworkBridge`-Implementierung bzw. Pub/Sub.
 - Kein eigenes Cloud-System; CloudNet bleibt.

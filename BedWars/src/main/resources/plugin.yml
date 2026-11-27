@@ -1,0 +1,20 @@
+name: BedWars
+version: ${version}
+main: de.fel1x.teamcrimx.bedwars.BedWars
+api-version: '26.3'
+authors: [ fel1x ]
+description: Classic BedWars with bronze, iron and gold on AdvancedSlimePaper
+website: teamcrimx.de
+depend:
+  - CrimxAPI
+  - CloudNet-Bridge
+
+commands:
+  bedwars:
+    description: Map- und Lobby-Setup
+    aliases: [ bw ]
+  start:
+    description: Verkürzt den Countdown
+    permission: bedwars.start
+  stats:
+    description: Zeigt Statistiken

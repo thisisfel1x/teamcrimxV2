@@ -59,6 +59,14 @@ public final class MongoDB {
         this.mongoClient.close();
     }
 
+    /**
+     * The client itself - only for libraries which need it (e.g. the slime world loader).
+     * Never close it.
+     */
+    public MongoClient getClient() {
+        return this.mongoClient;
+    }
+
     public MongoDatabase getNetworkDatabase() {
         return this.networkDatabase;
     }

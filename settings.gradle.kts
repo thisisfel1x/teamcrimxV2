@@ -9,6 +9,11 @@ dependencyResolutionManagement {
             name = "libsdisguises"
             content { includeGroup("me.libraryaddict.disguises") }
         }
+        // AdvancedSlimePaper (dev/26.3) - slime worlds for game maps
+        maven("https://repo.infernalsuite.com/repository/maven-snapshots/") {
+            name = "infernalsuite"
+            content { includeGroup("com.infernalsuite.asp") }
+        }
         maven("https://repo.codemc.io/repository/maven-releases/") {
             name = "codemc"
             content { includeGroup("com.github.retrooper") }
@@ -23,6 +28,7 @@ include("CrimxPaper")
 include("CrimxLobby")
 include("MlgWars")
 include("Bingo")
+include("BedWars")
 
 // Standalone plugin with its own Gradle build (git submodule, branch version/1.1).
 // As composite build it is built together with the network: ./gradlew build

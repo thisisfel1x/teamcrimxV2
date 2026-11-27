@@ -30,7 +30,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The NPCs of the lobby: coin shop, MlgWars quick join and the "Selbsthilfezentrale" trader.
+ * The NPCs of the lobby: coin shop, quick join of MlgWars, Bingo and BedWars and the "Selbsthilfezentrale" trader.
  */
 public final class LobbyNpcs {
 
@@ -41,16 +41,21 @@ public final class LobbyNpcs {
     private final List<Entity> entities = new ArrayList<>();
     private final Gui mlgWarsGui;
     private final Gui bingoGui;
+    private final Gui bedWarsGui;
 
     private @Nullable Npc<World, Player, ItemStack, Plugin> shopNpc;
     private @Nullable Npc<World, Player, ItemStack, Plugin> mlgWarsNpc;
     private @Nullable Npc<World, Player, ItemStack, Plugin> bingoNpc;
+    private @Nullable Npc<World, Player, ItemStack, Plugin> bedWarsNpc;
     private @Nullable Entity dealer;
 
     public LobbyNpcs(CrimxLobby plugin) {
         this.plugin = plugin;
         this.mlgWarsGui = this.createMlgWarsGui();
-        this.bingoGui = this.createBingoGui();
+        this.bingoGui = this.createSizeGui("Bingo", this.plugin.getGameVariants().bingo(), "size",
+                org.bukkit.Material.MAP, org.bukkit.Material.FILLED_MAP);
+        this.bedWarsGui = this.createSizeGui("BedWars", this.plugin.getGameVariants().bedWars(), "mode",
+                org.bukkit.Material.RED_BED, org.bukkit.Material.SANDSTONE);
     }
 
     public void spawn() {
@@ -78,17 +83,12 @@ public final class LobbyNpcs {
 
         Location bingo = this.plugin.getSpawnManager().get(Spawn.BINGO_NPC);
         if (bingo != null) {
-            String texture = this.plugin.getConfig().getString("bingo.npc-skin.texture", "");
-            String signature = this.plugin.getConfig().getString("bingo.npc-skin.signature", "");
-            if (texture.isEmpty() || signature.isEmpty()) {
-                texture = LobbyTextures.MLGWARS_NPC_TEXTURE;
-                signature = LobbyTextures.MLGWARS_NPC_SIGNATURE;
-            }
-            this.bingoNpc = factory.spawn(bingo, texture, signature, true);
-            this.entities.addAll(factory.spawnHeader(bingo,
-                    Component.text("Bingo", NamedTextColor.GREEN),
-                    Component.text("Quickjoin!", TextColor.color(0x7417E4)),
-                    Component.text("Wähle deine Größe", NamedTextColor.GRAY)));
+            this.bingoNpc = this.spawnGameNpc(factory, bingo, "bingo", Component.text("Bingo", NamedTextColor.GREEN));
+        }
+
+        Location bedWars = this.plugin.getSpawnManager().get(Spawn.BEDWARS_NPC);
+        if (bedWars != null) {
+            this.bedWarsNpc = this.spawnGameNpc(factory, bedWars, "bedwars", Component.text("BedWars", NamedTextColor.RED));
         }
 
         Location profile = this.plugin.getSpawnManager().get(Spawn.PROFILE_NPC);
@@ -125,6 +125,9 @@ public final class LobbyNpcs {
         if (this.bingoNpc != null) {
             this.bingoNpc.unlink();
         }
+        if (this.bedWarsNpc != null) {
+            this.bedWarsNpc.unlink();
+        }
         this.entities.forEach(Entity::remove);
         this.entities.clear();
     }
@@ -143,6 +146,8 @@ public final class LobbyNpcs {
             this.mlgWarsGui.open(player);
         } else if (this.bingoNpc != null && npc.entityId() == this.bingoNpc.entityId()) {
             this.bingoGui.open(player);
+        } else if (this.bedWarsNpc != null && npc.entityId() == this.bedWarsNpc.entityId()) {
+            this.bedWarsGui.open(player);
         }
     }
 
@@ -171,21 +176,41 @@ public final class LobbyNpcs {
         });
     }
 
-    private Gui createBingoGui() {
-        List<QuickJoinVariant> variants = this.plugin.getGameVariants().bingo();
-        Gui gui = Gui.gui().title(Component.text("● Bingo - Wähle eine Größe")).rows(3).disableAllInteractions().create();
+    /**
+     * NPC of a game with sizes. The skin comes from {@code <configKey>.npc-skin}, the MlgWars skin is the fallback.
+     */
+    private Npc<World, Player, ItemStack, Plugin> spawnGameNpc(NpcFactory factory, Location location, String configKey, Component name) {
+        String texture = this.plugin.getConfig().getString(configKey + ".npc-skin.texture", "");
+        String signature = this.plugin.getConfig().getString(configKey + ".npc-skin.signature", "");
+        if (texture.isEmpty() || signature.isEmpty()) {
+            texture = LobbyTextures.MLGWARS_NPC_TEXTURE;
+            signature = LobbyTextures.MLGWARS_NPC_SIGNATURE;
+        }
+        Npc<World, Player, ItemStack, Plugin> npc = factory.spawn(location, texture, signature, true);
+        this.entities.addAll(factory.spawnHeader(location, name,
+                Component.text("Quickjoin!", TextColor.color(0x7417E4)),
+                Component.text("Wähle deine Größe", NamedTextColor.GRAY)));
+        return npc;
+    }
+
+    /**
+     * Size selection of a game; the size ({@code <teams>x<players>}) is the start property {@code propertyKey}.
+     */
+    private Gui createSizeGui(String game, List<QuickJoinVariant> variants, String propertyKey,
+                              org.bukkit.Material soloIcon, org.bukkit.Material teamIcon) {
+        Gui gui = Gui.gui().title(Component.text("● " + game + " - Wähle eine Größe")).rows(3).disableAllInteractions().create();
         gui.getFiller().fill(new GuiItem(new ItemBuilder(org.bukkit.Material.GRAY_STAINED_GLASS_PANE)
                 .setName(Component.empty()).toItemStack()));
 
         // centered in the middle row
         int column = 5 - variants.size() / 2;
         for (QuickJoinVariant variant : variants) {
-            String size = variant.startProperties().get("size").toString();
+            String size = variant.startProperties().get(propertyKey).toString();
             String[] split = size.split("x");
             int teams = Integer.parseInt(split[0]);
             int players = Integer.parseInt(split[1]);
 
-            ItemStack item = new ItemBuilder(players > 1 ? org.bukkit.Material.FILLED_MAP : org.bukkit.Material.MAP,
+            ItemStack item = new ItemBuilder(players > 1 ? teamIcon : soloIcon,
                     Math.min(teams, 64))
                     .setName(Messages.join(NamedTextColor.GRAY, "Starte einen ", Messages.text(variant.displayName() + " Server", SERVER_COLOR)))
                     .setLore(Component.empty(),

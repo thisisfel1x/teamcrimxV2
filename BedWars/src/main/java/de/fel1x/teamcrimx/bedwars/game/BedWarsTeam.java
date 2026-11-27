@@ -1,0 +1,84 @@
+package de.fel1x.teamcrimx.bedwars.game;
+
+import de.fel1x.teamcrimx.bedwars.arena.TeamConfig;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import org.bukkit.Bukkit;
+import org.bukkit.entity.Player;
+import org.bukkit.inventory.Inventory;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * A team of the round.
+ */
+public final class BedWarsTeam {
+
+    private final TeamColor color;
+    private final TeamConfig config;
+    private final int maxPlayers;
+    private final List<Player> members = new ArrayList<>();
+    private final Inventory teamChest;
+    private boolean bedAlive = true;
+    private boolean eliminated;
+
+    public BedWarsTeam(TeamColor color, TeamConfig config, int maxPlayers) {
+        this.color = color;
+        this.config = config;
+        this.maxPlayers = maxPlayers;
+        this.teamChest = Bukkit.createInventory(null, 27, Component.text().append(Component.text("● Teamkiste ", NamedTextColor.DARK_GRAY))
+                .append(this.getDisplayName()).build());
+    }
+
+    public TeamColor getColor() {
+        return this.color;
+    }
+
+    public TeamConfig getConfig() {
+        return this.config;
+    }
+
+    public int getMaxPlayers() {
+        return this.maxPlayers;
+    }
+
+    /** @return everybody who joined the team, also eliminated players */
+    public List<Player> getMembers() {
+        return this.members;
+    }
+
+    public boolean isFull() {
+        return this.members.size() >= this.maxPlayers;
+    }
+
+    public boolean isBedAlive() {
+        return this.bedAlive;
+    }
+
+    public void setBedAlive(boolean bedAlive) {
+        this.bedAlive = bedAlive;
+    }
+
+    public boolean isEliminated() {
+        return this.eliminated;
+    }
+
+    public void setEliminated(boolean eliminated) {
+        this.eliminated = eliminated;
+    }
+
+    public Inventory getTeamChest() {
+        return this.teamChest;
+    }
+
+    /** {@code Team Rot} in the team color */
+    public Component getDisplayName() {
+        return Component.text("Team " + this.color.getDisplayName(), this.color.getTextColor());
+    }
+
+    /** {@code Rot} in the team color */
+    public Component getShortName() {
+        return Component.text(this.color.getDisplayName(), this.color.getTextColor());
+    }
+}

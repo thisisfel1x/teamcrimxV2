@@ -11,6 +11,7 @@ Minecraft-Minigames-Netzwerk für Paper 26.3 (Java 25) auf CloudNet v4 (4.0.0-RC
 | `CrimxLobby` | Lobby: Navigator, Profil, Cosmetics, Coinshop, MlgWars-QuickJoin. |
 | `MlgWars` | Das MlgWars-Minispiel. |
 | `Bingo` | Das Bingo-Minispiel. |
+| `BedWars` | Klassisches BedWars (Bronze, Eisen, Gold) auf AdvancedSlimePaper, Maps als Slime-Welten in MongoDB. |
 
 `ForceItemBattle` ist ein eigenständiges Plugin und als Git-Submodul eingebunden (Branch `version/1.1`). Es behält sein eigenes Gradle-Projekt und wird als Composite Build mitgebaut. Nach dem Klonen: `git submodule update --init`.
 
@@ -22,7 +23,7 @@ Minecraft-Minigames-Netzwerk für Paper 26.3 (Java 25) auf CloudNet v4 (4.0.0-RC
 ./gradlew build
 ```
 
-Die Plugins liegen danach in `CrimxPaper/build/libs/CrimxAPI-*.jar`, `CrimxLobby/build/libs`, `MlgWars/build/libs` und `Bingo/build/libs`.
+Die Plugins liegen danach in `CrimxPaper/build/libs/CrimxAPI-*.jar`, `CrimxLobby/build/libs`, `MlgWars/build/libs`, `Bingo/build/libs` und `BedWars/build/libs`.
 
 ## Server
 

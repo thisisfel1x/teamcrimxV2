@@ -1,0 +1,25 @@
+# true: this server plays no rounds and is only used to import and set up maps (/bw setup)
+setup-server: false
+
+# Mode used when the server was not started with a mode by the lobby (4x1, 4x2, 4x3, 4x4, 8x1, 8x2, 16x1, 16x2)
+# A random map of this mode is loaded from the database
+default-mode: 4x2
+
+# CloudNet task of the lobby servers players are sent to after a round
+lobby-task: Lobby
+
+# Seconds of the countdown once enough players are online (10 seconds when the server is full)
+lobby-countdown: 60
+
+# A round ends as a draw after this many minutes (0 = never)
+max-game-minutes: 60
+
+# Seconds without damage after spawning
+spawn-protection-seconds: 2
+
+# No blocks can be placed this close (in blocks) to a team spawn or shop
+protected-radius: 2
+
+coins:
+  win: 100
+  gg: 10

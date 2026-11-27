@@ -106,6 +106,11 @@ public final class NavigatorInventory {
                 line("und dich gegen Spieler zu behaupten"),
                 Component.empty(), LEGACY_NOTE
         }, "FloorIsLava"),
+        BEDWARS("BedWars", NamedTextColor.RED, 2, 5, Spawn.BEDWARS, Material.RED_BED, new Component[]{
+                line("Klassisches BedWars mit ", Messages.hl("Bronze"), ","),
+                line(Messages.hl("Eisen"), " und ", Messages.hl("Gold"), ". Zerstöre die Betten"),
+                line("der anderen Teams und überlebe")
+        }, "BedWars"),
         BINGO("Bingo", NamedTextColor.GREEN, 3, 3, Spawn.BINGO, Material.BAMBOO, new Component[]{
                 line("Sei mit deinem Team die Ersten,"),
                 line("welche alle ", Messages.hl("9 Items"), " gesammelt,"),

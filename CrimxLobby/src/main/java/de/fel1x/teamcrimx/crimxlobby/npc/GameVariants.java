@@ -14,6 +14,7 @@ public final class GameVariants {
     private final QuickJoinVariant mlgWarsSolo;
     private final QuickJoinVariant mlgWarsTeam;
     private final List<QuickJoinVariant> bingo;
+    private final List<QuickJoinVariant> bedWars;
 
     public GameVariants(FileConfiguration config) {
         String mlgWarsTask = config.getString("mlgwars.task", "MlgWars");
@@ -24,6 +25,12 @@ public final class GameVariants {
         // Bingo publishes its size as "size" and reads the requested size from the same key
         this.bingo = config.getStringList("bingo.sizes").stream()
                 .map(size -> QuickJoinVariant.byProperty("bingo-" + size, bingoTask, "Bingo " + size, "size", size))
+                .toList();
+
+        String bedWarsTask = config.getString("bedwars.task", "BedWars");
+        // BedWars publishes its mode as "mode" and reads the requested mode from the same key
+        this.bedWars = config.getStringList("bedwars.modes").stream()
+                .map(mode -> QuickJoinVariant.byProperty("bedwars-" + mode, bedWarsTask, "BedWars " + mode, "mode", mode))
                 .toList();
     }
 
@@ -53,5 +60,9 @@ public final class GameVariants {
 
     public List<QuickJoinVariant> bingo() {
         return this.bingo;
+    }
+
+    public List<QuickJoinVariant> bedWars() {
+        return this.bedWars;
     }
 }

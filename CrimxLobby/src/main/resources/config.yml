@@ -24,3 +24,13 @@ bingo:
   npc-skin:
     texture: ""
     signature: ""
+
+bedwars:
+  # CloudNet task which runs BedWars (on AdvancedSlimePaper)
+  task: BedWars
+  # Modes offered by the BedWars NPC (<teams>x<players per team>); a mode needs at least one playable map
+  modes: [ "4x1", "4x2", "4x3", "4x4", "8x1", "8x2", "16x1", "16x2" ]
+  # Optional skin of the BedWars NPC (texture value + signature). Empty: the MlgWars skin is used
+  npc-skin:
+    texture: ""
+    signature: ""

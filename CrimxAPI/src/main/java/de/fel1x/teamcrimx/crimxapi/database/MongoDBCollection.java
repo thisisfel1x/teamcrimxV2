@@ -8,6 +8,9 @@ public enum MongoDBCollection {
     MLGWARS_TOURNAMENT("mlgwars_tournament"),
     CAPTURE_THE_FLAG("capturetheflag"),
     BINGO("bingo"),
+    BEDWARS("bedwars"),
+    /** Map configurations of BedWars (spawns, beds, spawners); the worlds themselves live in GridFS */
+    BEDWARS_ARENAS("bedwars_arenas"),
     FLOOR_IS_LAVA("floorislava"),
     SUGGESTIONS("suggestions"),
     BUGS("bugs"),
