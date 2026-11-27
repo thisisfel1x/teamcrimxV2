@@ -80,7 +80,7 @@ public class InteractListener implements Listener {
                 }
                 if (locked) {
                     player.sendMessage(Messages.error(Prefix.MLGWARS, "Du kannst die Map nicht mehr ändern"));
-                } else {
+                } else if (this.mlgWars.getForcemapInventory() != null) {
                     this.mlgWars.getForcemapInventory().open(player);
                 }
             }

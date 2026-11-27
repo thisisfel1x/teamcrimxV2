@@ -44,6 +44,9 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import org.bukkit.Bukkit;
 import org.bukkit.command.CommandExecutor;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.AsyncPlayerPreLoginEvent;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.jetbrains.annotations.Nullable;
 
@@ -56,7 +59,7 @@ import java.util.UUID;
 import java.util.Objects;
 import java.util.logging.Level;
 
-public final class MlgWars extends JavaPlugin {
+public final class MlgWars extends JavaPlugin implements Listener {
 
     private static MlgWars instance;
 
@@ -105,20 +108,16 @@ public final class MlgWars extends JavaPlugin {
         this.lobbyWorld = new WaitingLobby(this, () -> this.statsService.getRepository().getTop(3));
         this.lobbyLoaded = this.lobbyWorld.load();
         Spawns.LOBBY.setLocation(this.lobbyWorld.getSpawn());
+        this.noMap = true;
         this.mapManager = new MapManager(this);
-        this.noMap = !this.mapManager.selectInitialMap();
-        if (this.noMap) {
-            this.getLogger().warning("Keine spielbare Map gefunden - der Server ist nur für das Setup nutzbar");
-        }
-        this.gameType = this.teamSize > 1 ? new TeamGameType(this) : new SoloGameType(this);
 
         this.kitInventory = new KitInventory(this);
         this.teamInventory = new TeamInventory(this);
-        this.forcemapInventory = new ForcemapInventory(this);
         this.spectatorInventory = new SpectatorInventory(this);
         this.gameTypeVoteInventory = new GameTypeVoteInventory(this);
         this.loadTrapperCages();
 
+        Bukkit.getPluginManager().registerEvents(this, this);
         Bukkit.getPluginManager().registerEvents(new ConnectionListener(this), this);
         Bukkit.getPluginManager().registerEvents(new ProtectionListener(this), this);
         Bukkit.getPluginManager().registerEvents(new CombatListener(this), this);
@@ -134,6 +133,26 @@ public final class MlgWars extends JavaPlugin {
 
         this.startTimer(new IdleTimer(this));
         this.publishServiceState();
+
+        // maps and their worlds come from the database; nobody joins until the first map is there
+        this.mapManager.initialize(loaded -> {
+            this.noMap = !loaded;
+            if (this.noMap) {
+                this.getLogger().warning("Keine spielbare Map gefunden - der Server ist nur für das Setup nutzbar");
+            }
+            this.gameType = this.teamSize > 1 ? new TeamGameType(this) : new SoloGameType(this);
+            this.forcemapInventory = new ForcemapInventory(this);
+            this.scoreboardHandler.updateMode();
+            this.publishServiceState();
+            this.checkLobbyState();
+        });
+    }
+
+    @EventHandler
+    public void on(AsyncPlayerPreLoginEvent event) {
+        if (this.mapManager.isInitializing()) {
+            event.disallow(AsyncPlayerPreLoginEvent.Result.KICK_OTHER, Messages.error(Prefix.MLGWARS, "Die Map wird noch geladen"));
+        }
     }
 
     @Override
@@ -353,7 +372,8 @@ public final class MlgWars extends JavaPlugin {
         return this.teamInventory;
     }
 
-    public ForcemapInventory getForcemapInventory() {
+    /** @return the forcemap inventory, {@code null} while the maps are loading */
+    public @Nullable ForcemapInventory getForcemapInventory() {
         return this.forcemapInventory;
     }
 

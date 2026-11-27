@@ -1,5 +1,7 @@
+// Runs on AdvancedSlimePaper: the maps are slime worlds stored in MongoDB (GridFS)
 dependencies {
-    // Everything below is provided at runtime by the CrimxAPI plugin (CrimxPaper module)
+    // Everything below is provided at runtime by the CrimxAPI plugin (CrimxPaper module),
+    // including the slime world loader
     compileOnly(project(":CrimxPaper"))
 }
 

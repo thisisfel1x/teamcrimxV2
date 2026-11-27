@@ -3,8 +3,8 @@ package de.fel1x.teamcrimx.bedwars.setup;
 import com.infernalsuite.asp.api.world.SlimeWorld;
 import de.fel1x.teamcrimx.bedwars.BedWars;
 import de.fel1x.teamcrimx.bedwars.arena.ArenaConfig;
-import de.fel1x.teamcrimx.bedwars.arena.MapWorlds;
-import de.fel1x.teamcrimx.bedwars.arena.Position;
+import de.fel1x.teamcrimx.crimxpaper.world.SlimeMaps;
+import de.fel1x.teamcrimx.crimxpaper.world.Position;
 import de.fel1x.teamcrimx.bedwars.game.GameMode;
 import de.fel1x.teamcrimx.crimxapi.CrimxAPI;
 import de.fel1x.teamcrimx.crimxapi.text.Messages;
@@ -68,14 +68,8 @@ public final class SetupManager {
             return;
         }
         player.sendMessage(Messages.info(PREFIX, "Die Welt wird importiert"));
-        MapWorlds worlds = this.bedWars.getMapWorlds();
-        CrimxAPI.get().async(() -> {
-            if (worlds.exists(mapName)) {
-                return false;
-            }
-            worlds.importWorld(worldFolder, mapName);
-            return true;
-        }).whenComplete((imported, throwable) -> Tasks.sync(() -> {
+        SlimeMaps worlds = this.bedWars.getMapWorlds();
+        CrimxAPI.get().async(() -> worlds.importWorld(worldFolder, mapName)).whenComplete((imported, throwable) -> Tasks.sync(() -> {
             if (throwable != null) {
                 this.bedWars.getLogger().log(Level.SEVERE, "Import of " + folder + " failed", throwable);
                 player.sendMessage(Messages.error(PREFIX, "Der Import ist fehlgeschlagen, siehe Konsole"));

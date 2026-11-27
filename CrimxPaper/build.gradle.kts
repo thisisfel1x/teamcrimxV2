@@ -14,6 +14,11 @@ dependencies {
     compileOnlyApi(libs.paper.api)
     // ranks, prefixes and permissions (provided by the LuckPerms plugin)
     compileOnlyApi(libs.luckperms)
+
+    // slime worlds for game maps (crimxpaper.world) - the API comes with the AdvancedSlimePaper
+    // server, the MongoDB loader is bundled. Only games on AdvancedSlimePaper touch these classes.
+    compileOnlyApi(libs.asp.api) { isTransitive = false }
+    api(libs.asp.mongo.loader) { isTransitive = false }
 }
 
 tasks {

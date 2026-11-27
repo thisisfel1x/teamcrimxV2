@@ -60,8 +60,8 @@ public class ForcemapInventory {
         }
 
         switch (this.mlgWars.getMapManager().force(map)) {
-            case SUCCESS -> Bukkit.broadcast(Messages.info(Prefix.MLGWARS, "Die Map wurde zu ", Messages.hl(map.name()),
-                    Messages.text(" (" + map.size().getName() + ")", NamedTextColor.DARK_GRAY), " geändert"));
+            case SUCCESS -> player.sendMessage(Messages.info(Prefix.MLGWARS, "Die Map ", Messages.hl(map.name()), " wird geladen"));
+            case LOADING -> player.sendMessage(Messages.error(Prefix.MLGWARS, "Es wird gerade schon eine Map geladen"));
             case ALREADY_SELECTED -> player.sendMessage(Messages.error(Prefix.MLGWARS, "Diese Map ist bereits ausgewählt"));
             case WRONG_TEAM_SIZE -> player.sendMessage(Messages.error(Prefix.MLGWARS,
                     "Diese Map hat eine andere Teamgröße"));

@@ -46,6 +46,10 @@ public class LobbyTimer extends GameTimer<MlgWars, Gamestate> {
 
     @Override
     protected void tick() {
+        // a forced map is still loading: the chests are filled and the round starts once it is there
+        if (this.plugin.getMapManager().isLoading() && this.countdown <= 6) {
+            return;
+        }
         switch (this.countdown) {
             case 60, 50, 40, 30, 20, 10, 5, 4, 3, 2, 1 -> {
                 Bukkit.broadcast(Messages.info(Prefix.MLGWARS, "Die Runde startet in ", seconds(this.countdown)));

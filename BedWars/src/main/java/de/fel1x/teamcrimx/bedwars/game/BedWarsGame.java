@@ -2,7 +2,7 @@ package de.fel1x.teamcrimx.bedwars.game;
 
 import de.fel1x.teamcrimx.bedwars.arena.ArenaConfig;
 import de.fel1x.teamcrimx.bedwars.arena.BlockPos;
-import de.fel1x.teamcrimx.bedwars.arena.Position;
+import de.fel1x.teamcrimx.crimxpaper.world.Position;
 import de.fel1x.teamcrimx.bedwars.arena.TeamConfig;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongSet;

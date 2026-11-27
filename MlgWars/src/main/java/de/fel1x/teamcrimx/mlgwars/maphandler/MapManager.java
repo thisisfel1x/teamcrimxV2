@@ -1,7 +1,13 @@
 package de.fel1x.teamcrimx.mlgwars.maphandler;
 
+import com.infernalsuite.asp.api.world.SlimeWorld;
 import de.fel1x.teamcrimx.crimxapi.CrimxAPI;
+import de.fel1x.teamcrimx.crimxapi.text.Messages;
+import de.fel1x.teamcrimx.crimxapi.text.Prefix;
+import de.fel1x.teamcrimx.crimxpaper.util.Tasks;
 import de.fel1x.teamcrimx.crimxpaper.utils.Cuboid;
+import de.fel1x.teamcrimx.crimxpaper.world.Position;
+import de.fel1x.teamcrimx.crimxpaper.world.SlimeMaps;
 import de.fel1x.teamcrimx.mlgwars.Data;
 import de.fel1x.teamcrimx.mlgwars.MlgWars;
 import de.fel1x.teamcrimx.mlgwars.enums.Size;
@@ -9,33 +15,43 @@ import de.fel1x.teamcrimx.mlgwars.enums.Spawns;
 import de.fel1x.teamcrimx.mlgwars.objects.GameMap;
 import de.fel1x.teamcrimx.mlgwars.objects.GamePlayer;
 import de.fel1x.teamcrimx.mlgwars.objects.MlgWarsTeam;
+import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextColor;
 import org.bukkit.Bukkit;
 import org.bukkit.Difficulty;
 import org.bukkit.GameRules;
 import org.bukkit.Location;
 import org.bukkit.World;
-import org.bukkit.WorldCreator;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.File;
-import java.io.IOException;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.Consumer;
 import java.util.logging.Level;
 
 /**
- * Knows all maps ({@code plugins/MlgWars/maps/*.yml}, read once on startup) and loads the
- * selected one: world, spawns, regions and the teams of the round.
+ * Knows all maps and loads the selected one: world, spawns, regions and the teams of the round.
+ * <p>
+ * Maps are stored in the {@code mlgwars_maps} collection, their worlds as slime worlds in the
+ * GridFS bucket {@code mlgwars_worlds} (AdvancedSlimePaper). Game servers load them read only,
+ * so a round always starts with the original map and nothing has to be copied.
  */
 public final class MapManager {
 
+    public static final String WORLD_BUCKET = "mlgwars_worlds";
+    public static final String WORLD_PREFIX = "mlg_";
+
     /** Why a map cannot be forced */
     public enum ForceResult {
+        /** the map is being loaded */
         SUCCESS,
         ALREADY_SELECTED,
         /** The map is for another team size than the server was started with */
@@ -45,35 +61,76 @@ public final class MapManager {
         /** The round is about to start or already running */
         TOO_LATE,
         /** The map is not set up completely */
-        BROKEN
+        BROKEN,
+        /** another map is being loaded right now */
+        LOADING
     }
 
     private final MlgWars mlgWars;
-    private final File mapFolder;
-    private final List<GameMap> maps = new ArrayList<>();
+    private final MapRepository repository = new MapRepository();
+    private final SlimeMaps worlds = new SlimeMaps(WORLD_BUCKET, WORLD_PREFIX);
+    private final List<GameMap> maps = new CopyOnWriteArrayList<>();
     private @Nullable GameMap selectedMap;
+    private @Nullable World selectedWorld;
+    private boolean initializing = true;
+    private boolean loading;
 
     public MapManager(MlgWars mlgWars) {
         this.mlgWars = mlgWars;
-        this.mapFolder = new File(mlgWars.getDataFolder(), "maps");
-        this.readMaps();
     }
 
-    private void readMaps() {
-        File[] files = this.mapFolder.listFiles((dir, name) -> name.endsWith(".yml"));
-        if (files == null) {
+    // ---------------------------------------------------------------- startup
+
+    /**
+     * Reads all maps and loads a random one. If the lobby requested a mode for this service
+     * (start property {@code team}), only maps of that mode are considered.
+     *
+     * @param done called on the main thread with {@code true} if a map was loaded
+     */
+    public void initialize(Consumer<Boolean> done) {
+        CrimxAPI.get().async(this.repository::findAll).whenComplete((maps, throwable) -> Tasks.sync(() -> {
+            if (throwable != null) {
+                this.mlgWars.getLogger().log(Level.SEVERE, "Maps could not be read", throwable);
+                this.initializing = false;
+                done.accept(false);
+                return;
+            }
+            this.maps.addAll(maps);
+            List<GameMap> candidates = new ArrayList<>(maps.stream().filter(map -> map.missing().isEmpty()).toList());
+            if (CrimxAPI.get().network().getStartProperties().get("team") instanceof Boolean team) {
+                candidates.removeIf(map -> (map.size().getTeamSize() > 1) != team);
+            }
+            this.loadFirst(candidates, loaded -> {
+                this.initializing = false;
+                done.accept(loaded);
+            });
+        }));
+    }
+
+    // a broken map must not take the whole server down - try the next one
+    private void loadFirst(List<GameMap> candidates, Consumer<Boolean> done) {
+        if (candidates.isEmpty()) {
+            done.accept(false);
             return;
         }
-        for (File file : files) {
-            FileConfiguration config = YamlConfiguration.loadConfiguration(file);
-            String name = config.getString("name", file.getName().replace(".yml", ""));
-            Size size = Size.byName(config.getString("size"));
-            if (size == null) {
-                this.mlgWars.getLogger().warning("Map " + name + " has no valid size and is ignored");
-                continue;
+        GameMap map = candidates.remove(ThreadLocalRandom.current().nextInt(candidates.size()));
+        this.load(map, loaded -> {
+            if (loaded) {
+                done.accept(true);
+            } else {
+                this.loadFirst(candidates, done);
             }
-            this.maps.add(new GameMap(name, config.getString("builder", "Unbekannt"), size, config));
-        }
+        });
+    }
+
+    /** @return {@code true} until the maps were read and the first map was loaded (or none was found) */
+    public boolean isInitializing() {
+        return this.initializing;
+    }
+
+    /** @return {@code true} while a map is loading */
+    public boolean isLoading() {
+        return this.loading;
     }
 
     public List<GameMap> getMaps() {
@@ -88,30 +145,11 @@ public final class MapManager {
         return this.maps.stream().filter(map -> map.name().equalsIgnoreCase(name)).findFirst().orElse(null);
     }
 
-    // ---------------------------------------------------------------- selection
-
-    /**
-     * Picks and loads a random map. If the lobby requested a mode for this service
-     * (service property {@code team}), only maps of that mode are considered.
-     *
-     * @return {@code false} if no map could be loaded
-     */
-    public boolean selectInitialMap() {
-        List<GameMap> candidates = new ArrayList<>(this.maps);
-
-        if (CrimxAPI.get().network().getStartProperties().get("team") instanceof Boolean team) {
-            candidates.removeIf(map -> (map.size().getTeamSize() > 1) != team);
-        }
-
-        // a broken map must not take the whole server down - try the next one
-        while (!candidates.isEmpty()) {
-            GameMap map = candidates.remove(ThreadLocalRandom.current().nextInt(candidates.size()));
-            if (this.load(map)) {
-                return true;
-            }
-        }
-        return false;
+    public SlimeMaps getWorlds() {
+        return this.worlds;
     }
+
+    // ---------------------------------------------------------------- forcemap
 
     /**
      * Checks whether a map may replace the current one. Nobody is ever kicked for a map change:
@@ -121,6 +159,12 @@ public final class MapManager {
     public ForceResult canForce(GameMap map) {
         if (!this.mlgWars.getGamestateHandler().isLobbyPhase() || this.mlgWars.getLobbyCountdown() <= 10) {
             return ForceResult.TOO_LATE;
+        }
+        if (this.loading) {
+            return ForceResult.LOADING;
+        }
+        if (!map.missing().isEmpty()) {
+            return ForceResult.BROKEN;
         }
         if (this.selectedMap == null) {
             return ForceResult.SUCCESS;
@@ -141,85 +185,91 @@ public final class MapManager {
     }
 
     /**
-     * Replaces the current map. Players keep their team if it still exists on the new map.
+     * Starts loading another map. Players keep their team if it still exists on the new map.
+     *
+     * @return {@link ForceResult#SUCCESS} if the map is being loaded
      */
     public ForceResult force(GameMap map) {
         ForceResult result = this.canForce(map);
         if (result != ForceResult.SUCCESS) {
             return result;
         }
-
-        GameMap previous = this.selectedMap;
-        if (!this.load(map)) {
-            // restore the old map so the server stays playable
-            if (previous != null) {
-                this.load(previous);
+        this.load(map, loaded -> {
+            if (loaded) {
+                Bukkit.broadcast(Messages.info(Prefix.MLGWARS, "Die Map wurde zu ", Messages.hl(map.name()),
+                        Messages.text(" (" + map.size().getName() + ")", NamedTextColor.DARK_GRAY), " geändert"));
+            } else {
+                // the old map stays loaded, the server remains playable
+                Bukkit.broadcast(Messages.error(Prefix.MLGWARS, "Die Map ", Messages.hl(map.name()), " konnte nicht geladen werden"));
             }
-            return ForceResult.BROKEN;
-        }
+        });
         return ForceResult.SUCCESS;
     }
 
     // ---------------------------------------------------------------- loading
 
     /**
-     * Loads a map and rebuilds the teams.
+     * Reads the world of a map (asynchronously) and applies the map on the main thread.
      *
-     * @return {@code false} if a position of the map is missing - the current state is untouched then
+     * @param done called on the main thread with {@code false} if the map could not be loaded -
+     *             the current map stays untouched then
      */
-    public boolean load(GameMap map) {
-        Size size = map.size();
-        FileConfiguration config = map.config();
+    private void load(GameMap map, Consumer<Boolean> done) {
+        this.loading = true;
+        boolean alreadyLoaded = this.worlds.getLoaded(map.name()) != null;
+        CrimxAPI.get().async(() -> alreadyLoaded ? null : this.worlds.read(map.name(), true))
+                .whenComplete((slimeWorld, throwable) -> Tasks.sync(() -> {
+                    this.loading = false;
+                    if (throwable != null) {
+                        this.mlgWars.getLogger().log(Level.WARNING, "World of map " + map.name() + " could not be read", throwable);
+                        done.accept(false);
+                        return;
+                    }
+                    World world = slimeWorld != null ? this.worlds.load(slimeWorld) : this.worlds.getLoaded(map.name());
+                    done.accept(world != null && this.apply(map, world));
+                }));
+    }
 
-        String worldName = config.getString("spectator.World");
-        if (worldName == null) {
-            return this.fail(map, "spectator");
-        }
-        if (Bukkit.getWorld(worldName) == null && Bukkit.createWorld(new WorldCreator(worldName)) == null) {
-            return this.fail(map, "world " + worldName);
-        }
-
+    private boolean apply(GameMap map, World world) {
         // read everything first, apply afterwards - a broken map never leaves a half loaded state
-        Location spectator = this.readLocation(config, "spectator");
-        Location loc1 = this.readLocation(config, "loc1");
-        Location loc2 = this.readLocation(config, "loc2");
-        Location middle1 = this.readLocation(config, "middle1");
-        Location middle2 = this.readLocation(config, "middle2");
-        if (spectator == null || loc1 == null || loc2 == null || middle1 == null || middle2 == null) {
-            return this.fail(map, "spectator / loc1 / loc2 / middle1 / middle2");
+        Map<String, Location> locations = new HashMap<>();
+        for (Map.Entry<String, Position> entry : map.positions().entrySet()) {
+            locations.put(entry.getKey(), entry.getValue().toLocation(world));
         }
-
-        List<Location> spawns = new ArrayList<>();
-        for (int i = 1; i <= size.getMaxTeams(); i++) {
-            Location spawn = this.readLocation(config, String.valueOf(i));
-            if (spawn == null) {
-                return this.fail(map, "spawn " + i);
-            }
-            spawns.add(spawn);
+        if (!map.missing().isEmpty()) {
+            this.mlgWars.getLogger().warning("Map " + map.name() + " cannot be loaded, missing: " + String.join(", ", map.missing()));
+            return false;
         }
 
         Data data = this.mlgWars.getData();
-        Spawns.SPECTATOR.setLocation(spectator);
-        Spawns.LOC_1.setLocation(loc1);
-        Spawns.LOC_2.setLocation(loc2);
-        Spawns.MIDDLE_1.setLocation(middle1);
-        Spawns.MIDDLE_2.setLocation(middle2);
-        data.setMapRegion(new Cuboid(loc1, loc2));
-        data.setMiddleRegion(new Cuboid(middle1, middle2));
+        Spawns.SPECTATOR.setLocation(locations.get("spectator"));
+        Spawns.LOC_1.setLocation(locations.get("loc1"));
+        Spawns.LOC_2.setLocation(locations.get("loc2"));
+        Spawns.MIDDLE_1.setLocation(locations.get("middle1"));
+        Spawns.MIDDLE_2.setLocation(locations.get("middle2"));
+        data.setMapRegion(new Cuboid(locations.get("loc1"), locations.get("loc2")));
+        data.setMiddleRegion(new Cuboid(locations.get("middle1"), locations.get("middle2")));
         data.getPlayerSpawns().clear();
-        data.getPlayerSpawns().addAll(spawns);
+        for (int i = 1; i <= map.size().getMaxTeams(); i++) {
+            data.getPlayerSpawns().add(locations.get(String.valueOf(i)));
+        }
 
-        this.prepareWorld(spectator);
-        this.rebuildTeams(size);
+        this.prepareWorld(world, locations.get("spectator"));
+        this.rebuildTeams(map.size());
 
+        World previous = this.selectedWorld;
         this.selectedMap = map;
+        this.selectedWorld = world;
+        if (previous != null && !previous.equals(world) && previous.getPlayers().isEmpty()) {
+            Bukkit.unloadWorld(previous, false);
+        }
         this.mlgWars.onMapLoaded(map);
-        this.mlgWars.getLogger().info("Map " + map.name() + " (" + size.getName() + ") loaded");
+        this.mlgWars.getLogger().info("Map " + map.name() + " (" + map.size().getName() + ") loaded");
         return true;
     }
 
-    private void prepareWorld(Location spectator) {
-        World world = spectator.getWorld();
+    private void prepareWorld(World world, Location spectator) {
+        world.setAutoSave(false);
         world.setSpawnLocation(spectator);
         world.setDifficulty(Difficulty.NORMAL);
         world.setGameRule(GameRules.MOB_DROPS, false);
@@ -256,53 +306,104 @@ public final class MapManager {
         }
     }
 
-    private boolean fail(GameMap map, String missing) {
-        this.mlgWars.getLogger().warning("Map " + map.name() + " cannot be loaded, missing: " + missing);
-        return false;
-    }
-
-    private @Nullable Location readLocation(FileConfiguration config, String key) {
-        String worldName = config.getString(key + ".World");
-        World world = worldName != null ? Bukkit.getWorld(worldName) : null;
-        if (world == null) {
-            return null;
-        }
-        return new Location(world, config.getDouble(key + ".X"), config.getDouble(key + ".Y"), config.getDouble(key + ".Z"),
-                (float) config.getDouble(key + ".Yaw"), (float) config.getDouble(key + ".Pitch"));
-    }
-
     // ---------------------------------------------------------------- setup
 
-    public boolean createMap(String name, Size size) {
-        if (this.getMap(name) != null) {
+    /**
+     * Converts a world folder of the server into a slime world and creates the map (blocking).
+     *
+     * @return {@code false} if the map exists already
+     */
+    public boolean importMap(File worldFolder, String name, Size size) {
+        if (this.getMap(name) != null || !this.worlds.importWorld(worldFolder, name)) {
             return false;
         }
-        FileConfiguration config = new YamlConfiguration();
-        config.set("name", name);
-        config.set("size", size.getName());
-        GameMap map = new GameMap(name, "Unbekannt", size, config);
+        GameMap map = new GameMap(name, "Unbekannt", size, Map.of());
+        this.repository.save(map);
         this.maps.add(map);
-        return this.save(map);
+        return true;
     }
 
-    public boolean saveLocation(GameMap map, String key, Location location) {
-        FileConfiguration config = map.config();
-        config.set(key + ".World", location.getWorld().getName());
-        config.set(key + ".X", location.getX());
-        config.set(key + ".Y", location.getY());
-        config.set(key + ".Z", location.getZ());
-        config.set(key + ".Yaw", location.getYaw());
-        config.set(key + ".Pitch", location.getPitch());
-        return this.save(map);
+    /**
+     * Imports the maps of the old version ({@code plugins/MlgWars/maps/*.yml} plus their world
+     * folders in the server directory) - positions, size and builder are taken over (blocking).
+     *
+     * @return one line per map describing the result
+     */
+    public List<String> migrateLegacyMaps() {
+        List<String> results = new ArrayList<>();
+        File[] files = new File(this.mlgWars.getDataFolder(), "maps").listFiles((dir, file) -> file.endsWith(".yml"));
+        if (files == null || files.length == 0) {
+            results.add("Keine alten Maps in plugins/MlgWars/maps gefunden");
+            return results;
+        }
+        for (File file : files) {
+            FileConfiguration config = YamlConfiguration.loadConfiguration(file);
+            String name = config.getString("name", file.getName().replace(".yml", ""));
+            Size size = Size.byName(config.getString("size"));
+            String worldName = config.getString("spectator.World");
+            if (size == null || worldName == null) {
+                results.add(name + ": keine gültige Größe oder kein Spectator-Spawn");
+                continue;
+            }
+            if (this.getMap(name) != null) {
+                results.add(name + ": existiert bereits");
+                continue;
+            }
+            File worldFolder = new File(Bukkit.getWorldContainer(), worldName);
+            if (!worldFolder.isDirectory()) {
+                results.add(name + ": Weltordner " + worldName + " fehlt");
+                continue;
+            }
+
+            Map<String, Position> positions = new HashMap<>();
+            List<String> keys = new ArrayList<>(GameMap.REGION_KEYS);
+            for (int i = 1; i <= size.getMaxTeams(); i++) {
+                keys.add(String.valueOf(i));
+            }
+            for (String key : keys) {
+                if (config.isSet(key + ".X")) {
+                    positions.put(key, new Position(config.getDouble(key + ".X"), config.getDouble(key + ".Y"),
+                            config.getDouble(key + ".Z"), (float) config.getDouble(key + ".Yaw"), (float) config.getDouble(key + ".Pitch")));
+                }
+            }
+            try {
+                if (!this.worlds.importWorld(worldFolder, name)) {
+                    results.add(name + ": Welt existiert bereits in der Datenbank");
+                    continue;
+                }
+                GameMap map = new GameMap(name, config.getString("builder", "Unbekannt"), size, positions);
+                this.repository.save(map);
+                this.maps.add(map);
+                results.add(name + ": importiert" + (map.missing().isEmpty() ? "" : ", es fehlt " + String.join(", ", map.missing())));
+            } catch (RuntimeException exception) {
+                this.mlgWars.getLogger().log(Level.SEVERE, "Migration of map " + name + " failed", exception);
+                results.add(name + ": Fehler beim Import, siehe Konsole");
+            }
+        }
+        return results;
     }
 
-    private boolean save(GameMap map) {
-        try {
-            map.config().save(new File(this.mapFolder, map.name() + ".yml"));
-            return true;
-        } catch (IOException exception) {
-            this.mlgWars.getLogger().log(Level.SEVERE, "Could not save map " + map.name(), exception);
+    /**
+     * Stores a position of a map. The location must be in the world of the map.
+     *
+     * @return {@code false} if the player is not in the world of the map
+     */
+    public boolean setPosition(GameMap map, String key, Location location) {
+        if (!location.getWorld().getName().equals(this.worlds.worldName(map.name()))) {
             return false;
         }
+        Position position = Position.of(location);
+        this.replace(map.withPosition(key, position));
+        CrimxAPI.get().async(() -> this.repository.setPosition(map.name(), key, position));
+        return true;
+    }
+
+    public void setBuilder(GameMap map, String builder) {
+        this.replace(map.withBuilder(builder));
+        CrimxAPI.get().async(() -> this.repository.setBuilder(map.name(), builder));
+    }
+
+    private void replace(GameMap map) {
+        this.maps.replaceAll(existing -> existing.name().equals(map.name()) ? map : existing);
     }
 }

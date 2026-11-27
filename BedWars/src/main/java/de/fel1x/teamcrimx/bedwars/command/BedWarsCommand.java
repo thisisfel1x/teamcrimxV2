@@ -1,7 +1,7 @@
 package de.fel1x.teamcrimx.bedwars.command;
 
 import de.fel1x.teamcrimx.bedwars.BedWars;
-import de.fel1x.teamcrimx.bedwars.arena.Position;
+import de.fel1x.teamcrimx.crimxpaper.world.Position;
 import de.fel1x.teamcrimx.bedwars.arena.SpawnerData;
 import de.fel1x.teamcrimx.bedwars.game.GameMode;
 import de.fel1x.teamcrimx.bedwars.game.TeamColor;

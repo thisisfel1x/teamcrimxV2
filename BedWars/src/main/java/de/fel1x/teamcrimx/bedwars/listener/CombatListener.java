@@ -2,7 +2,7 @@ package de.fel1x.teamcrimx.bedwars.listener;
 
 import de.fel1x.teamcrimx.bedwars.BedWars;
 import de.fel1x.teamcrimx.bedwars.arena.BlockPos;
-import de.fel1x.teamcrimx.bedwars.arena.Position;
+import de.fel1x.teamcrimx.crimxpaper.world.Position;
 import de.fel1x.teamcrimx.bedwars.game.BedWarsGame;
 import de.fel1x.teamcrimx.bedwars.game.BedWarsPlayer;
 import de.fel1x.teamcrimx.bedwars.game.BedWarsTeam;

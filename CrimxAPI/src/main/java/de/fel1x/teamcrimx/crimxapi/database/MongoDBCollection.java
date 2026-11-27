@@ -9,6 +9,8 @@ public enum MongoDBCollection {
     CAPTURE_THE_FLAG("capturetheflag"),
     BINGO("bingo"),
     BEDWARS("bedwars"),
+    /** Map configurations of MlgWars (size, positions); the worlds themselves live in GridFS */
+    MLGWARS_MAPS("mlgwars_maps"),
     /** Map configurations of BedWars (spawns, beds, spawners); the worlds themselves live in GridFS */
     BEDWARS_ARENAS("bedwars_arenas"),
     FLOOR_IS_LAVA("floorislava"),

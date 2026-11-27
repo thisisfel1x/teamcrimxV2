@@ -1,4 +1,4 @@
-package de.fel1x.teamcrimx.bedwars.arena;
+package de.fel1x.teamcrimx.crimxpaper.world;
 
 import org.bson.Document;
 import org.bukkit.Location;

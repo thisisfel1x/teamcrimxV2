@@ -1,6 +1,9 @@
 package de.fel1x.teamcrimx.bedwars.arena;
 
+import de.fel1x.teamcrimx.crimxpaper.world.Position;
+import de.fel1x.teamcrimx.bedwars.BedWars;
 import de.fel1x.teamcrimx.bedwars.game.GameMode;
+import de.fel1x.teamcrimx.crimxpaper.world.SlimeMaps;
 import de.fel1x.teamcrimx.bedwars.game.TeamColor;
 import org.bson.Document;
 import org.jetbrains.annotations.Nullable;
@@ -12,7 +15,7 @@ import java.util.Map;
 
 /**
  * Everything the game needs to know about a map. Stored in the {@code bedwars_arenas}
- * collection; the world itself is a slime world in GridFS ({@link MapWorlds}).
+ * collection; the world itself is a slime world in GridFS ({@link SlimeMaps}).
  */
 public final class ArenaConfig {
 
@@ -39,7 +42,7 @@ public final class ArenaConfig {
 
     /** @return name of the slime world */
     public String getWorldName() {
-        return MapWorlds.worldName(this.name);
+        return SlimeMaps.worldName(BedWars.WORLD_PREFIX, this.name);
     }
 
     public GameMode getMode() {

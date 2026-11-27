@@ -4,8 +4,8 @@ import com.infernalsuite.asp.api.world.SlimeWorld;
 import de.fel1x.teamcrimx.bedwars.arena.ArenaConfig;
 import de.fel1x.teamcrimx.bedwars.arena.ArenaRepository;
 import de.fel1x.teamcrimx.bedwars.arena.BlockPos;
-import de.fel1x.teamcrimx.bedwars.arena.MapWorlds;
-import de.fel1x.teamcrimx.bedwars.arena.Position;
+import de.fel1x.teamcrimx.crimxpaper.world.SlimeMaps;
+import de.fel1x.teamcrimx.crimxpaper.world.Position;
 import de.fel1x.teamcrimx.bedwars.command.BedWarsCommand;
 import de.fel1x.teamcrimx.bedwars.command.StartCommand;
 import de.fel1x.teamcrimx.bedwars.game.BedWarsGame;
@@ -94,13 +94,16 @@ import java.util.logging.Level;
 public final class BedWars extends JavaPlugin implements Listener {
 
     public static final Component PREFIX = Prefix.BEDWARS;
+    /** GridFS bucket and world name prefix of the maps */
+    public static final String MAP_BUCKET = "bedwars_maps";
+    public static final String WORLD_PREFIX = "bw_";
     /** a player killed by void or fall damage counts as a kill of the last attacker within this time */
     public static final long COMBAT_TAG_MILLIS = 10_000;
 
     private static BedWars instance;
 
     private ArenaRepository arenas;
-    private MapWorlds mapWorlds;
+    private SlimeMaps mapWorlds;
     private StatsRepository statsService;
     private WaitingLobby waitingLobby;
     private @Nullable SetupManager setupManager;
@@ -135,7 +138,7 @@ public final class BedWars extends JavaPlugin implements Listener {
         this.shopKey = new NamespacedKey(this, "bw_shop");
 
         this.arenas = new ArenaRepository();
-        this.mapWorlds = new MapWorlds();
+        this.mapWorlds = new SlimeMaps(MAP_BUCKET, WORLD_PREFIX);
         this.statsService = BedWarsStats.createRepository();
         this.waitingLobby = new WaitingLobby(this, () -> this.statsService.getTop(3));
 
@@ -728,7 +731,7 @@ public final class BedWars extends JavaPlugin implements Listener {
         return this.arenas;
     }
 
-    public MapWorlds getMapWorlds() {
+    public SlimeMaps getMapWorlds() {
         return this.mapWorlds;
     }
 
