@@ -128,6 +128,15 @@ public final class QuickJoinService {
         }));
     }
 
+    /** Takes a player out of the queue without a message, e.g. when they pick a server themselves */
+    public void leaveSilently(Player player) {
+        UUID uniqueId = player.getUniqueId();
+        if (this.waiting.remove(uniqueId) != null) {
+            player.getInventory().clear(LobbyPlayerManager.SLOT_QUEUE);
+            CrimxAPI.get().async(() -> CrimxAPI.get().queue().remove(uniqueId));
+        }
+    }
+
     /** Takes a player out of the queue (leave item) */
     public void leave(Player player) {
         UUID uniqueId = player.getUniqueId();
@@ -137,6 +146,16 @@ public final class QuickJoinService {
         player.getInventory().clear(LobbyPlayerManager.SLOT_QUEUE);
         player.sendMessage(Messages.info(PREFIX, "Du hast die Warteschlange verlassen"));
         CrimxAPI.get().async(() -> CrimxAPI.get().queue().remove(uniqueId));
+    }
+
+    /** @return players waiting network wide for a variant (party members included) */
+    public int getWaiting(QuickJoinVariant variant) {
+        return this.counts.getOrDefault(variant.id(), 0);
+    }
+
+    /** servers an admin started for setting up never take part in the quick join */
+    public static boolean isGameServer(ServerInfo service) {
+        return !service.booleanProperty(SetupMode.PROPERTY, false);
     }
 
     public boolean isWaiting(Player player) {
@@ -298,11 +317,6 @@ public final class QuickJoinService {
                 .mapToLong(service -> service.maxPlayers() > 0 ? service.maxPlayers() : Integer.MAX_VALUE)
                 .sum();
         return (int) Math.min(capacity, Integer.MAX_VALUE);
-    }
-
-    // servers an admin started for setting up never take part in the quick join
-    private static boolean isGameServer(ServerInfo service) {
-        return !service.booleanProperty(SetupMode.PROPERTY, false);
     }
 
     private void startService(CrimxAPI api, List<ServerInfo> services, QuickJoinVariant variant) {

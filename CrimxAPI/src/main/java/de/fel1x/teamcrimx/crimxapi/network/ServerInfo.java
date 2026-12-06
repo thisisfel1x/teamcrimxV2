@@ -1,5 +1,7 @@
 package de.fel1x.teamcrimx.crimxapi.network;
 
+import org.jetbrains.annotations.Nullable;
+
 import java.util.Map;
 import java.util.Set;
 
@@ -13,14 +15,21 @@ import java.util.Set;
  * @param starting      the process is running but the server is not online yet
  * @param prepared      the server was created but its process was never started
  * @param inGame        the server reported that it is not joinable (round running, setup, ...)
+ * @param motd          what the server published as description (map, size), empty if nothing
  * @param properties    custom values: the ones the server was requested with and the ones it published
  */
 public record ServerInfo(String name, String task, int taskServiceId, Set<String> groups, boolean online,
-                         boolean starting, boolean prepared, boolean inGame, int onlineCount, int maxPlayers,
+                         boolean starting, boolean prepared, boolean inGame, int onlineCount, int maxPlayers, String motd,
                          Map<String, Object> properties) {
 
     public int freeSlots() {
         return this.maxPlayers - this.onlineCount;
+    }
+
+    /** @return a published text value, {@code null} if missing */
+    public @Nullable String stringProperty(String key) {
+        Object value = this.properties.get(key);
+        return value != null ? value.toString() : null;
     }
 
     public boolean hasProperty(String key) {

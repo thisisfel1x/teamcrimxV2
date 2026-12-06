@@ -210,7 +210,7 @@ public final class MlgWars extends JavaPlugin implements Listener {
 
         // during a round the extra slots are for spectators
         CrimxAPI.get().network().publishServerState(motd, joinable ? slots : slots + 30, joinable,
-                Map.of("teamSize", this.teamSize));
+                map != null ? Map.of("teamSize", this.teamSize, "map", map.name()) : Map.of("teamSize", this.teamSize));
     }
 
     // ---------------------------------------------------------------- game flow

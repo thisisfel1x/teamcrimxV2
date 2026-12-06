@@ -31,6 +31,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -271,6 +272,7 @@ public class CloudNetBridge implements NetworkBridge {
                 BridgeServiceHelper.inGameService(service),
                 service.readPropertyOrDefault(BridgeDocProperties.ONLINE_COUNT, 0),
                 service.readPropertyOrDefault(BridgeDocProperties.MAX_PLAYERS, 0),
+                Objects.requireNonNullElse(service.readProperty(BridgeDocProperties.MOTD), ""),
                 Map.copyOf(properties));
     }
 

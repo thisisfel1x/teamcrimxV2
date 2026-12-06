@@ -2,7 +2,6 @@ package de.fel1x.teamcrimx.crimxlobby.npc;
 
 import com.github.juliarn.npclib.api.Npc;
 import com.github.juliarn.npclib.api.event.InteractNpcEvent;
-import de.fel1x.teamcrimx.crimxapi.text.Messages;
 import de.fel1x.teamcrimx.crimxapi.text.Prefix;
 import de.fel1x.teamcrimx.crimxlobby.CrimxLobby;
 import de.fel1x.teamcrimx.crimxlobby.spawn.Spawn;
@@ -11,12 +10,11 @@ import de.fel1x.teamcrimx.crimxpaper.CrimxPaper;
 import de.fel1x.teamcrimx.crimxpaper.npc.NpcFactory;
 import de.fel1x.teamcrimx.crimxpaper.util.Tasks;
 import de.fel1x.teamcrimx.crimxpaper.utils.ItemBuilder;
-import dev.triumphteam.gui.guis.Gui;
-import dev.triumphteam.gui.guis.GuiItem;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextColor;
 import net.kyori.adventure.text.format.TextDecoration;
+import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.entity.Entity;
@@ -34,8 +32,6 @@ import java.util.List;
  */
 public final class LobbyNpcs {
 
-    private static final TextColor QUICK_JOIN_COLOR = TextColor.color(0x6D66F8);
-    private static final TextColor SERVER_COLOR = TextColor.color(0x4995FB);
     /** the color of the ForceItemBattle prefix */
     private static final TextColor FORCE_ITEM_BATTLE_COLOR = TextColor.color(0xF9A03F);
     /** the color of the Keksturm prefix */
@@ -43,11 +39,11 @@ public final class LobbyNpcs {
 
     private final CrimxLobby plugin;
     private final List<Entity> entities = new ArrayList<>();
-    private final Gui mlgWarsGui;
-    private final Gui bingoGui;
-    private final Gui bedWarsGui;
-    private final Gui forceItemBattleGui;
-    private final Gui keksturmGui;
+    private final GameMenu mlgWarsMenu;
+    private final GameMenu bingoMenu;
+    private final GameMenu bedWarsMenu;
+    private final GameMenu forceItemBattleMenu;
+    private final GameMenu keksturmMenu;
 
     private @Nullable Npc<World, Player, ItemStack, Plugin> shopNpc;
     private @Nullable Npc<World, Player, ItemStack, Plugin> mlgWarsNpc;
@@ -59,15 +55,22 @@ public final class LobbyNpcs {
 
     public LobbyNpcs(CrimxLobby plugin) {
         this.plugin = plugin;
-        this.mlgWarsGui = this.createMlgWarsGui();
-        this.bingoGui = this.createSizeGui("Bingo", this.plugin.getGameVariants().bingo(), "size",
-                org.bukkit.Material.MAP, org.bukkit.Material.FILLED_MAP);
-        this.bedWarsGui = this.createSizeGui("BedWars", this.plugin.getGameVariants().bedWars(), "mode",
-                org.bukkit.Material.RED_BED, org.bukkit.Material.SANDSTONE);
-        this.forceItemBattleGui = this.createSizeGui("ForceItemBattle", this.plugin.getGameVariants().forceItemBattle(), "size",
-                org.bukkit.Material.ITEM_FRAME, org.bukkit.Material.GLOW_ITEM_FRAME);
-        this.keksturmGui = this.createSizeGui("Keksturm", this.plugin.getGameVariants().keksturm(), "variant",
-                org.bukkit.Material.COOKIE, org.bukkit.Material.BRICKS);
+        GameVariants variants = this.plugin.getGameVariants();
+        this.mlgWarsMenu = new GameMenu(plugin, "MlgWars - Wähle eine Teamgröße", List.of(
+                new GameMenu.Option(variants.mlgWarsSolo(), 2, 4, () -> ItemBuilder.skull(LobbyTextures.SOLO), List.of()),
+                new GameMenu.Option(variants.mlgWarsTeam(), 2, 6, () -> ItemBuilder.skull(LobbyTextures.TEAM), List.of())));
+        this.bingoMenu = new GameMenu(plugin, "Bingo - Wähle eine Größe",
+                GameMenu.sizeOptions(variants.bingo(), "size", org.bukkit.Material.MAP, org.bukkit.Material.FILLED_MAP));
+        this.bedWarsMenu = new GameMenu(plugin, "BedWars - Wähle eine Größe",
+                GameMenu.sizeOptions(variants.bedWars(), "mode", org.bukkit.Material.RED_BED, org.bukkit.Material.SANDSTONE));
+        this.forceItemBattleMenu = new GameMenu(plugin, "ForceItemBattle - Wähle eine Größe",
+                GameMenu.sizeOptions(variants.forceItemBattle(), "size", org.bukkit.Material.ITEM_FRAME, org.bukkit.Material.GLOW_ITEM_FRAME));
+        this.keksturmMenu = new GameMenu(plugin, "Keksturm - Wähle eine Größe",
+                GameMenu.sizeOptions(variants.keksturm(), "variant", org.bukkit.Material.COOKIE, org.bukkit.Material.BRICKS));
+
+        // waiting players and servers change all the time: open menus follow every second
+        List<GameMenu> menus = List.of(this.mlgWarsMenu, this.bingoMenu, this.bedWarsMenu, this.forceItemBattleMenu, this.keksturmMenu);
+        Bukkit.getScheduler().runTaskTimer(plugin, () -> menus.forEach(GameMenu::tick), 20L, 20L);
     }
 
     public void spawn() {
@@ -172,41 +175,16 @@ public final class LobbyNpcs {
         if (this.shopNpc != null && npc.entityId() == this.shopNpc.entityId()) {
             this.plugin.getCosmeticInventory().openShop(player);
         } else if (this.mlgWarsNpc != null && npc.entityId() == this.mlgWarsNpc.entityId()) {
-            this.mlgWarsGui.open(player);
+            this.mlgWarsMenu.open(player);
         } else if (this.bingoNpc != null && npc.entityId() == this.bingoNpc.entityId()) {
-            this.bingoGui.open(player);
+            this.bingoMenu.open(player);
         } else if (this.bedWarsNpc != null && npc.entityId() == this.bedWarsNpc.entityId()) {
-            this.bedWarsGui.open(player);
+            this.bedWarsMenu.open(player);
         } else if (this.forceItemBattleNpc != null && npc.entityId() == this.forceItemBattleNpc.entityId()) {
-            this.forceItemBattleGui.open(player);
+            this.forceItemBattleMenu.open(player);
         } else if (this.keksturmNpc != null && npc.entityId() == this.keksturmNpc.entityId()) {
-            this.keksturmGui.open(player);
+            this.keksturmMenu.open(player);
         }
-    }
-
-    private Gui createMlgWarsGui() {
-        Gui gui = Gui.gui().title(Component.text("● Wähle eine Teamgröße")).rows(3).disableAllInteractions().create();
-        gui.getFiller().fill(new GuiItem(new ItemBuilder(org.bukkit.Material.GRAY_STAINED_GLASS_PANE)
-                .setName(Component.empty()).toItemStack()));
-
-        gui.setItem(2, 4, this.modeItem(LobbyTextures.SOLO, this.plugin.getGameVariants().mlgWarsSolo()));
-        gui.setItem(2, 6, this.modeItem(LobbyTextures.TEAM, this.plugin.getGameVariants().mlgWarsTeam()));
-        return gui;
-    }
-
-    private GuiItem modeItem(String texture, QuickJoinVariant mode) {
-        ItemStack item = ItemBuilder.skull(texture)
-                .setName(Messages.join(NamedTextColor.GRAY, "Starte einen ",
-                        Messages.text(mode.displayName() + " Server", SERVER_COLOR)))
-                .setLore(Messages.join(NamedTextColor.GRAY, "Falls verfügbar ", Messages.text("» ", NamedTextColor.DARK_GRAY),
-                        Messages.text("Quickjoin!", QUICK_JOIN_COLOR)))
-                .toItemStack();
-        return new GuiItem(item, event -> {
-            if (event.getWhoClicked() instanceof Player player) {
-                player.closeInventory();
-                this.plugin.getQuickJoin().request(player, mode);
-            }
-        });
     }
 
     /**
@@ -224,44 +202,5 @@ public final class LobbyNpcs {
                 Component.text("Quickjoin!", TextColor.color(0x7417E4)),
                 Component.text("Wähle deine Größe", NamedTextColor.GRAY)));
         return npc;
-    }
-
-    /**
-     * Size selection of a game; the size ({@code <teams>x<players>}) is the start property {@code propertyKey}.
-     */
-    private Gui createSizeGui(String game, List<QuickJoinVariant> variants, String propertyKey,
-                              org.bukkit.Material soloIcon, org.bukkit.Material teamIcon) {
-        Gui gui = Gui.gui().title(Component.text("● " + game + " - Wähle eine Größe")).rows(3).disableAllInteractions().create();
-        gui.getFiller().fill(new GuiItem(new ItemBuilder(org.bukkit.Material.GRAY_STAINED_GLASS_PANE)
-                .setName(Component.empty()).toItemStack()));
-
-        // centered in the middle row
-        int column = 5 - variants.size() / 2;
-        for (QuickJoinVariant variant : variants) {
-            String size = variant.startProperties().get(propertyKey).toString();
-            String[] split = size.split("x");
-            int teams = Integer.parseInt(split[0]);
-            int players = Integer.parseInt(split[1]);
-
-            ItemStack item = new ItemBuilder(players > 1 ? teamIcon : soloIcon,
-                    Math.min(teams, 64))
-                    .setName(Messages.join(NamedTextColor.GRAY, "Starte einen ", Messages.text(variant.displayName() + " Server", SERVER_COLOR)))
-                    .setLore(Component.empty(),
-                            Messages.join(NamedTextColor.GRAY, Messages.hl(teams), " Teams", Prefix.SEPARATOR,
-                                    Messages.hl(players), players == 1 ? " Spieler" : " Spieler pro Team"),
-                            Messages.join(NamedTextColor.GRAY, "Falls verfügbar ", Messages.text("» ", NamedTextColor.DARK_GRAY),
-                                    Messages.text("Quickjoin!", QUICK_JOIN_COLOR)))
-                    .toItemStack();
-            gui.setItem(2, column++, new GuiItem(item, event -> {
-                if (event.getWhoClicked() instanceof Player player) {
-                    player.closeInventory();
-                    this.plugin.getQuickJoin().request(player, variant);
-                }
-            }));
-            if (column == 5 && variants.size() % 2 == 0) {
-                column++; // keep the middle slot free for an even number of sizes
-            }
-        }
-        return gui;
     }
 }
