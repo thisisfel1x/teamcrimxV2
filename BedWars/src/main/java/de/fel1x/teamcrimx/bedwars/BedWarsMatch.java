@@ -70,6 +70,13 @@ import java.util.logging.Level;
  */
 public final class BedWarsMatch extends GameMatch {
 
+    private static final net.kyori.adventure.sound.Sound BED_DESTROYED_SOUND = net.kyori.adventure.sound.Sound.sound(
+            Sound.ENTITY_ENDER_DRAGON_GROWL, net.kyori.adventure.sound.Sound.Source.MASTER, 1f, 1f);
+    private static final net.kyori.adventure.sound.Sound KILL_SOUND = net.kyori.adventure.sound.Sound.sound(
+            Sound.ENTITY_EXPERIENCE_ORB_PICKUP, net.kyori.adventure.sound.Sound.Source.PLAYER, 1f, 1f);
+    private static final net.kyori.adventure.sound.Sound ROUND_END_SOUND = net.kyori.adventure.sound.Sound.sound(
+            Sound.ENTITY_FIREWORK_ROCKET_LAUNCH, net.kyori.adventure.sound.Sound.Source.MASTER, 1f, 0.5f);
+
     private final BedWars plugin;
     private final GameMode mode;
     private final @Nullable String forcedMap;
@@ -572,15 +579,10 @@ public final class BedWarsMatch extends GameMatch {
         team.setBedAlive(false);
         this.removeBed(team);
 
-        this.audience().playSound(net.kyori.adventure.sound.Sound.sound(Sound.ENTITY_ENDER_DRAGON_GROWL,
-                net.kyori.adventure.sound.Sound.Source.MASTER, 1f, 1f));
+        this.audience().playSound(BED_DESTROYED_SOUND, net.kyori.adventure.sound.Sound.Emitter.self());
         this.broadcast(Messages.info(BedWars.PREFIX, "Das Bett von ", team.getDisplayName(), " wurde von ", destroyer.displayName(), " zerstört"));
-        for (Player member : team.getMembers()) {
-            if (member.isOnline()) {
-                Titles.send(member, Component.text("Bett zerstört", NamedTextColor.RED),
-                        Component.text("Du kannst nicht mehr respawnen", NamedTextColor.GRAY), 5, 50, 10);
-            }
-        }
+        Titles.send(team.audience(), Component.text("Bett zerstört", NamedTextColor.RED),
+                Component.text("Du kannst nicht mehr respawnen", NamedTextColor.GRAY), 5, 50, 10);
         UUID uniqueId = destroyer.getUniqueId();
         Tasks.async(() -> this.plugin.getStatsService().increment(uniqueId, BedWarsStats.BEDS_DESTROYED));
         this.scoreboardHandler.updateTeams();
@@ -621,7 +623,7 @@ public final class BedWarsMatch extends GameMatch {
             if (killerPlayer != null) {
                 killerPlayer.addRoundKill();
             }
-            killer.playSound(killer.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1f, 1f);
+            killer.playSound(KILL_SOUND, net.kyori.adventure.sound.Sound.Emitter.self());
             UUID killerId = killer.getUniqueId();
             Tasks.async(() -> this.plugin.getStatsService().increment(killerId, BedWarsStats.KILLS));
         } else {
@@ -688,8 +690,8 @@ public final class BedWarsMatch extends GameMatch {
                     this.plugin.getStatsService().increment(uniqueId, BedWarsStats.GAMES_WON);
                     CrimxAPI.get().coins().add(uniqueId, winCoins);
                 });
-                player.sendMessage(Messages.info(BedWars.PREFIX, "Du hast gewonnen ", Messages.text("(+" + winCoins + " Coins)", NamedTextColor.GREEN)));
             }
+            winner.audience().sendMessage(Messages.info(BedWars.PREFIX, "Du hast gewonnen ", Messages.text("(+" + winCoins + " Coins)", NamedTextColor.GREEN)));
         } else {
             this.broadcast(Messages.info(BedWars.PREFIX, "Die Runde endet unentschieden"));
         }
@@ -704,8 +706,8 @@ public final class BedWarsMatch extends GameMatch {
             if (won) {
                 player.setAllowFlight(true);
             }
-            player.playSound(player.getLocation(), Sound.ENTITY_FIREWORK_ROCKET_LAUNCH, 1f, 0.5f);
         }
+        this.audience().playSound(ROUND_END_SOUND, net.kyori.adventure.sound.Sound.Emitter.self());
 
         this.scoreboardHandler.endGame();
         this.startTimer(new MatchEndingTimer<>(this, Gamestate.ENDING, BedWars.PREFIX));

@@ -1,5 +1,6 @@
 package de.fel1x.teamcrimx.bedwars.game;
 
+import net.kyori.adventure.audience.Audience;
 import de.fel1x.teamcrimx.bedwars.arena.TeamConfig;
 import de.fel1x.teamcrimx.crimxpaper.game.team.SelectableTeam;
 import org.bukkit.inventory.ItemStack;
@@ -52,6 +53,11 @@ public final class BedWarsTeam implements SelectableTeam {
 
     public int getMaxPlayers() {
         return this.maxPlayers;
+    }
+
+    /** @return the online members, for messages, titles and sounds to the team only */
+    public Audience audience() {
+        return Audience.audience(this.members.stream().filter(Player::isOnline).toList());
     }
 
     /** @return everybody who joined the team, also eliminated players */
