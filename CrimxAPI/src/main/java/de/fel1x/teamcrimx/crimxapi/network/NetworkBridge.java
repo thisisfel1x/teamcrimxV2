@@ -6,6 +6,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Consumer;
 
 /**
  * Everything the API needs to know about the network (who is online, where, how to reach them).
@@ -98,6 +99,19 @@ public interface NetworkBridge {
 
     /** @return what this server last published as {@code joinable}, {@code false} before the first publish */
     boolean isJoinable();
+
+    // ---------------------------------------------------------------- server messages
+
+    /**
+     * Sends a short message to the plugins of one server ({@link #addServerMessageListener}).
+     * Delivery is best effort: whatever must not get lost is written to the database first.
+     */
+    void sendServerMessage(String serverName, String channel, Map<String, String> payload);
+
+    /**
+     * Listens to server messages of a channel. The listener runs on a network thread.
+     */
+    void addServerMessageListener(String channel, Consumer<Map<String, String>> listener);
 
     void addListener(NetworkListener listener);
 

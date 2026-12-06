@@ -47,13 +47,13 @@ Welle 4  Zusammenführen, CloudNet-Bridge entfernen (nur wenn 03 läuft), Doku
 - **BedWars ist der Pilot.** Fehler im Framework sollen einmal auffallen, nicht fünfmal. Welle 3 startet erst, wenn du BedWars mit mehreren Matches getestet hast.
 - **03 Cloud** hat keine Abhängigkeit zu den Spielen und kann jederzeit laufen.
 
-## Entscheidungen (Standardwerte, bitte bestätigen oder ändern)
+## Entscheidungen (von Felix bestätigt am 06.12.2026)
 
 | Nr. | Frage | Standard im Plan |
 |---|---|---|
-| D1 | Matches pro Server | Obergrenze pro Spiel in der Config (`matches.max`), dazu keine neuen Matches unter `matches.min-tps` (18). Startwerte: BedWars 6, Keksturm 4, MlgWars 4, Bingo 2, FloorIsLava 4 |
+| D1 | Matches pro Server | 4 (`matches.max`), zur Laufzeit änderbar mit `/match max <n>`; keine neuen Matches unter `matches.min-tps` (18). Bingo startet trotzdem mit 2, weil jede Runde eine Welt generiert |
 | D2 | Virtuelle Servernamen | ja: `<Task>-<n>`, `n` aus einem Zähler in MongoDB (`counters`) |
-| D3 | Server recyceln | Drain nach `matches.recycle-after` Matches (50) oder `matches.recycle-hours` (12), außerdem per Befehl für Deploys |
+| D3 | Server recyceln | Drain nach `matches.recycle-after` Matches (20) oder `matches.recycle-hours` (12), außerdem per Befehl für Deploys |
 | D4 | Reihenfolge | BedWars als Pilot, dann der Rest |
 | D5 | Wartelobby pro Match | eigene Kopie als Slime-Welt (sonst sind Partikel und Sounds anderer Matches sichtbar). Alle Match-Spiele laufen deshalb auf AdvancedSlimePaper, auch Bingo und FloorIsLava |
 | D6 | Cloud: Container oder Prozesse | normale Prozesse, kein Docker |

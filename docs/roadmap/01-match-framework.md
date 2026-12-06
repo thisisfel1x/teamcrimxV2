@@ -37,7 +37,7 @@
 7. **Leistung und Lebensdauer**
    - `capacity()` = `max - matches`, 0 bei TPS unter `min-tps` (Mittel über 1 min) oder im Drain.
    - Drain: nach `recycle-after` Matches oder `recycle-hours`; Befehl `/match drain` (Permission `crimxapi.match.admin`).
-   - `/match list` (Matches mit Status, Spielern, Welt), `/match tp <id>` für Admins (unsichtbar zuschauen).
+   - `/match max <n>` (Obergrenze zur Laufzeit), `/match list` (Matches mit Status, Spielern, Welt), `/match tp <id>` für Admins (unsichtbar zuschauen).
 8. **Zuschauer**: `MatchRole.SPECTATE` → Spectator-Modus in der Map des Matches, im Chat nur andere Zuschauer (wie heute).
 
 ## Fertig, wenn

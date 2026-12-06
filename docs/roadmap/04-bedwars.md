@@ -24,7 +24,7 @@
 7. **Rejoin:** `canRejoin` = Team hat noch ein Bett und Spieler war im Match.
 8. **Wartelobby:** Import-Befehl `/bw setup lobby import <ordner>` (Framework-Logik), Positionen im Setup wie bisher.
 9. **Setup-Server** bleibt eine Runde pro Server ohne Matches (`SetupManager` unverändert bis auf die Hauptwelt-Stelle).
-10. `config.yml`: Abschnitt `matches:` (`max: 6`, `min-tps`, `recycle-after`, `recycle-hours`).
+10. `config.yml`: Abschnitt `matches:` (`max: 4`, `min-tps`, `recycle-after`, `recycle-hours`).
 
 ## Fertig, wenn
 

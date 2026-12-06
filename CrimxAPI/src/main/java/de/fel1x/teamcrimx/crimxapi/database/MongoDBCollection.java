@@ -33,6 +33,12 @@ public enum MongoDBCollection {
     NICK_SKINS("nick_skins"),
     /** Players waiting for a game, one document per player */
     QUEUE("queue"),
+    /** Matches of all game servers, one document per match */
+    MATCHES("matches"),
+    /** Where a player has to go when they arrive on a game server, one document per player */
+    MATCH_ASSIGNMENTS("match_assignments"),
+    /** Network wide counters (match numbers) */
+    COUNTERS("counters"),
     /** Short lived markers used to make sure a network wide event is handled by one server only */
     CLAIMS("claims");
 

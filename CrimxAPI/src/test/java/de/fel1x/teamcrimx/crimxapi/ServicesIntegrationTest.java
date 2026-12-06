@@ -300,6 +300,14 @@ class ServicesIntegrationTest {
         }
 
         @Override
+        public void sendServerMessage(String serverName, String channel, Map<String, String> payload) {
+        }
+
+        @Override
+        public void addServerMessageListener(String channel, java.util.function.Consumer<Map<String, String>> listener) {
+        }
+
+        @Override
         public boolean isJoinable() {
             return false;
         }

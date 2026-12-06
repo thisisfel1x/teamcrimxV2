@@ -1,8 +1,10 @@
 package de.fel1x.teamcrimx.crimxapi.network;
 
+import eu.cloudnetservice.driver.channel.ChannelMessage;
 import eu.cloudnetservice.driver.document.Document;
 import eu.cloudnetservice.driver.event.EventListener;
 import eu.cloudnetservice.driver.event.EventManager;
+import eu.cloudnetservice.driver.event.events.channel.ChannelMessageReceiveEvent;
 import eu.cloudnetservice.driver.inject.InjectionLayer;
 import eu.cloudnetservice.driver.provider.CloudServiceProvider;
 import eu.cloudnetservice.driver.provider.ServiceTaskProvider;
@@ -36,6 +38,9 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Consumer;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 /**
  * {@link NetworkBridge} backed by CloudNet v4 (driver + bridge module).
@@ -53,7 +58,11 @@ public class CloudNetBridge implements NetworkBridge {
     private final ServiceInfoHolder serviceInfoHolder;
     private final BridgeServiceHelper serviceHelper;
 
+    /** CloudNet channel of all server messages; the message key is the channel of the caller */
+    private static final String MESSAGE_CHANNEL = "crimx";
+
     private final List<NetworkListener> listeners = new CopyOnWriteArrayList<>();
+    private final Map<String, List<Consumer<Map<String, String>>>> messageListeners = new ConcurrentHashMap<>();
     /** custom properties of this server, added to every service info update */
     private final Map<String, Object> publishedProperties = new ConcurrentHashMap<>();
     private volatile boolean joinable;
@@ -214,6 +223,22 @@ public class CloudNetBridge implements NetworkBridge {
     }
 
     @Override
+    public void sendServerMessage(String serverName, String channel, Map<String, String> payload) {
+        String json = new org.bson.Document(new HashMap<>(payload)).toJson();
+        ChannelMessage.builder()
+                .channel(MESSAGE_CHANNEL)
+                .message(channel)
+                .targetService(serverName)
+                .build(buffer -> buffer.writeString(json))
+                .send();
+    }
+
+    @Override
+    public void addServerMessageListener(String channel, Consumer<Map<String, String>> listener) {
+        this.messageListeners.computeIfAbsent(channel, key -> new CopyOnWriteArrayList<>()).add(listener);
+    }
+
+    @Override
     public void addListener(NetworkListener listener) {
         this.listeners.add(listener);
     }
@@ -229,6 +254,26 @@ public class CloudNetBridge implements NetworkBridge {
     @EventListener
     public void handle(ServiceInfoPropertiesConfigureEvent event) {
         this.publishedProperties.forEach((key, value) -> event.propertyHolder().append(key, value));
+    }
+
+    @EventListener
+    public void handle(ChannelMessageReceiveEvent event) {
+        if (!MESSAGE_CHANNEL.equals(event.channel())) {
+            return;
+        }
+        List<Consumer<Map<String, String>>> receivers = this.messageListeners.get(event.message());
+        if (receivers == null || receivers.isEmpty()) {
+            return;
+        }
+        Map<String, String> payload = new HashMap<>();
+        try {
+            org.bson.Document.parse(event.content().readString()).forEach((key, value) -> payload.put(key, String.valueOf(value)));
+        } catch (RuntimeException exception) {
+            Logger.getLogger("CrimxAPI").log(Level.WARNING, "Invalid server message on " + event.message(), exception);
+            return;
+        }
+        Map<String, String> view = Map.copyOf(payload);
+        receivers.forEach(receiver -> receiver.accept(view));
     }
 
     @EventListener

@@ -5,6 +5,8 @@ import com.mongodb.client.model.Updates;
 import de.fel1x.teamcrimx.crimxapi.CrimxAPI;
 import de.fel1x.teamcrimx.crimxapi.database.MongoDB;
 import de.fel1x.teamcrimx.crimxapi.database.MongoDBCollection;
+import de.fel1x.teamcrimx.crimxapi.match.MatchInfo;
+import de.fel1x.teamcrimx.crimxapi.match.MatchRole;
 import de.fel1x.teamcrimx.crimxapi.friends.FriendSetting;
 import de.fel1x.teamcrimx.crimxapi.network.NetworkBridge;
 import de.fel1x.teamcrimx.crimxapi.text.Messages;
@@ -286,6 +288,26 @@ public final class PartyService {
                 this.network.connect(member, serverName);
             }
         }
+        return party;
+    }
+
+    /**
+     * Moves the party of a leader into the match the leader joined (to play). Members already in
+     * that match stay where they are.
+     *
+     * @return the party, {@code null} if the player leads no party with other members
+     */
+    public @Nullable Party followLeaderIntoMatch(UUID leader, MatchInfo match) {
+        Party party = this.getParty(leader);
+        if (party == null || !party.isLeader(leader) || party.size() <= 1) {
+            return null;
+        }
+
+        this.broadcast(party, Messages.info(Prefix.PARTY, "Die Party betritt ", Messages.hl(match.id())));
+        List<UUID> members = party.members().stream()
+                .filter(member -> !member.equals(leader) && !match.contains(member) && this.network.isOnline(member))
+                .toList();
+        this.api.matchRouter().send(members, match, MatchRole.PLAY);
         return party;
     }
 

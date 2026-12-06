@@ -5,6 +5,10 @@ import de.fel1x.teamcrimx.crimxapi.coins.CoinService;
 import de.fel1x.teamcrimx.crimxapi.cosmetic.CosmeticService;
 import de.fel1x.teamcrimx.crimxapi.database.MongoDB;
 import de.fel1x.teamcrimx.crimxapi.friends.FriendService;
+import de.fel1x.teamcrimx.crimxapi.match.MatchAssignmentService;
+import de.fel1x.teamcrimx.crimxapi.match.MatchIds;
+import de.fel1x.teamcrimx.crimxapi.match.MatchRouter;
+import de.fel1x.teamcrimx.crimxapi.match.MatchService;
 import de.fel1x.teamcrimx.crimxapi.network.NetworkBridge;
 import de.fel1x.teamcrimx.crimxapi.nick.NickService;
 import de.fel1x.teamcrimx.crimxapi.party.PartyService;
@@ -50,6 +54,10 @@ public final class CrimxAPI {
     private final CosmeticService cosmetics;
     private final NickService nicks;
     private final QueueService queue;
+    private final MatchService matches;
+    private final MatchAssignmentService assignments;
+    private final MatchIds matchIds;
+    private final MatchRouter matchRouter;
 
     private CrimxAPI(CrimxConfig config, NetworkBridge network, ServerType serverType) {
         this.network = network;
@@ -64,6 +72,10 @@ public final class CrimxAPI {
         this.cosmetics = new CosmeticService(this);
         this.nicks = new NickService(this);
         this.queue = new QueueService(this);
+        this.matches = new MatchService(this);
+        this.assignments = new MatchAssignmentService(this);
+        this.matchIds = new MatchIds(this);
+        this.matchRouter = new MatchRouter(this);
     }
 
     public static synchronized CrimxAPI init(CrimxConfig config, NetworkBridge network, ServerType serverType) {
@@ -169,5 +181,21 @@ public final class CrimxAPI {
 
     public QueueService queue() {
         return this.queue;
+    }
+
+    public MatchService matches() {
+        return this.matches;
+    }
+
+    public MatchAssignmentService assignments() {
+        return this.assignments;
+    }
+
+    public MatchIds matchIds() {
+        return this.matchIds;
+    }
+
+    public MatchRouter matchRouter() {
+        return this.matchRouter;
     }
 }
