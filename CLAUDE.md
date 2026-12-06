@@ -31,6 +31,7 @@ teamcrimxV2/
 ├── BedWars/           Klassisches BedWars (Bronze/Eisen/Gold) auf AdvancedSlimePaper
 ├── ForceItemBattle/   ForceItemBattle (Paper-Plugin mit Bootstrapper), übernommen aus dem eigenen Repo
 ├── Keksturm/          Team-Strategiespiel (Cookies, Maschinen, Turm) auf AdvancedSlimePaper
+├── CrimxUtils/        Admin-Werkzeuge für jeden Server: Weltverwaltung (/world, wie Multiverse)
 ├── CaptureTheFlag/, FloorIsLava2/   Alter 1.19-Code, NICHT im Build, noch nicht migriert
 ├── gradle/libs.versions.toml   Alle Versionen
 ├── build.gradle.kts / settings.gradle.kts
@@ -156,6 +157,16 @@ Läuft auf **AdvancedSlimePaper**. Teams sammeln Cookies (Goldblöcke der Mitte,
 - Skins: `/nickskin add [spieler]`, `count`, `clear` (`crimxapi.nick.admin`). `/nicklist` zeigt genickte Spieler des Servers.
 - Gespeicherte Namen (users, Stats) sind immer die echten: `NickManager#getRealName`, `StatsRepository` erledigt das selbst.
 
+### CrimxUtils (`crimxutils`)
+
+Eigenes Admin-Plugin für jeden Server (`depend: CrimxAPI` nur für das Nachrichtenformat). `/world` (Permission `crimxutils.world`):
+
+- `list` (Klick teleportiert), `tp <welt> [spieler]`, `create <name> [normal|flat|void|amplified|largebiomes|nether|end] [seed]`
+- `load <ordner> [typ]` (unbekannte Ordner werden übernommen), `unload <welt> [nosave]` (Spieler gehen zur Hauptwelt)
+- `info [welt]`, `setspawn`, `spawn`, `autoload <welt> <an|aus>`, `remove <welt>` (Ordner bleibt)
+
+`world/WorldRegistry` speichert die Welten mit ihrem Typ in `plugins/CrimxUtils/worlds.yml` und lädt die mit Autoload beim Start. Void-Welten bekommen eine Plattform unter dem Spawn (`void-platform`, `void-spawn-y`). Lobby und Spiele haben CrimxUtils als `softdepend`, damit ihre Welten schon mit dem richtigen Generator geladen sind. Löschen von Welten ist bewusst nicht eingebaut.
+
 ## Architektur-Regeln
 
 0. **Neue Spiele bauen auf `crimxpaper.game` auf** (Timer, Ende, Chat, Stats, Scoreboard, Teamauswahl, Wartelobby) statt eigene Kopien anzulegen.
@@ -229,7 +240,7 @@ Strings werden in der Grundfarbe gesetzt, Components behalten ihre eigene Farbe.
 | Alles bauen | `./gradlew build` |
 | Ein Modul kompilieren | `./gradlew :MlgWars:compileJava` |
 | Versionen | `gradle/libs.versions.toml` (neue Abhängigkeiten immer dort eintragen) |
-| Jars | `CrimxPaper/build/libs/CrimxAPI-*.jar`, `CrimxLobby/build/libs`, `MlgWars/build/libs`, `Bingo/build/libs`, `BedWars/build/libs`, `ForceItemBattle/build/libs`, `Keksturm/build/libs` |
+| Jars | `CrimxPaper/build/libs/CrimxAPI-*.jar`, `CrimxLobby/build/libs`, `MlgWars/build/libs`, `Bingo/build/libs`, `BedWars/build/libs`, `ForceItemBattle/build/libs`, `Keksturm/build/libs`, `CrimxUtils/build/libs` |
 | Integrationstests | `CRIMX_TEST_MONGO_URI=mongodb://… ./gradlew :CrimxAPI:test` (ohne Variable übersprungen) |
 
 - Gradle 9.7.1 mit Kotlin-DSL, Toolchain Java 25.

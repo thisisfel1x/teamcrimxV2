@@ -13,6 +13,7 @@ Minecraft-Minigames-Netzwerk für Paper 26.3 (Java 25) auf CloudNet v4 (4.0.0-RC
 | `Bingo` | Das Bingo-Minispiel. |
 | `BedWars` | Klassisches BedWars (Bronze, Eisen, Gold) auf AdvancedSlimePaper, Maps als Slime-Welten in MongoDB. |
 | `ForceItemBattle` | Teams suchen zufällige Items gegen die Zeit, Auflösung am Ende Team für Team. Übernommen aus dem eigenständigen Repo `thisisfel1x/forceitem-battle` (Stand 1.2.0). |
+| `CrimxUtils` | Admin-Werkzeuge für jeden Server: Welten erstellen, laden, entladen und dorthin teleportieren (`/world`). |
 | `Keksturm` | Team-Strategiespiel auf AdvancedSlimePaper: Cookies sammeln, Maschinen und Upgrades kaufen, den eigenen Turm als Erstes füllen. Maps als Slime-Welten in MongoDB. |
 
 `CaptureTheFlag` und `FloorIsLava2` enthalten noch den alten 1.19-Stand und sind nicht Teil des Builds.
@@ -23,7 +24,7 @@ Minecraft-Minigames-Netzwerk für Paper 26.3 (Java 25) auf CloudNet v4 (4.0.0-RC
 ./gradlew build
 ```
 
-Die Plugins liegen danach in `CrimxPaper/build/libs/CrimxAPI-*.jar`, `CrimxLobby/build/libs`, `MlgWars/build/libs`, `Bingo/build/libs`, `BedWars/build/libs`, `ForceItemBattle/build/libs` und `Keksturm/build/libs`.
+Die Plugins liegen danach in `CrimxPaper/build/libs/CrimxAPI-*.jar`, `CrimxLobby/build/libs`, `MlgWars/build/libs`, `Bingo/build/libs`, `BedWars/build/libs`, `ForceItemBattle/build/libs`, `Keksturm/build/libs` und `CrimxUtils/build/libs`.
 
 ## Server
 

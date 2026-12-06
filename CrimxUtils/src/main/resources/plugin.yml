@@ -1,0 +1,15 @@
+name: CrimxUtils
+version: ${version}
+main: de.fel1x.teamcrimx.crimxutils.CrimxUtils
+api-version: '26.3'
+authors: [ fel1x ]
+description: Admin utilities - create, load and unload worlds and travel between them
+website: teamcrimx.de
+depend:
+  - CrimxAPI
+
+commands:
+  world:
+    description: Verwaltet Welten (erstellen, laden, entladen, teleportieren)
+    permission: crimxutils.world
+    aliases: [ worlds, cw ]

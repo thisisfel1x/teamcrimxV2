@@ -9,6 +9,9 @@ depend:
   - CrimxAPI
   - LibsDisguises
   - FastAsyncWorldEdit
+# loads the worlds of /world first (void worlds keep their generator)
+softdepend:
+  - CrimxUtils
 
 commands:
   start:

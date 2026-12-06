@@ -8,6 +8,9 @@ website: teamcrimx.de
 depend:
   - CrimxAPI
   - CloudNet-Bridge
+# loads the worlds of /world first (void worlds keep their generator)
+softdepend:
+  - CrimxUtils
 
 commands:
   bedwars:

@@ -1,0 +1,4 @@
+# Block placed below the spawn of a new void world, so nobody falls into the void
+void-platform: BEDROCK
+# Height of the spawn of a new void world
+void-spawn-y: 64

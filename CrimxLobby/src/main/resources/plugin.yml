@@ -7,6 +7,9 @@ description: Lobby of the network - navigation, profile, cosmetics and quick joi
 website: teamcrimx.de
 depend:
   - CrimxAPI
+# loads the worlds of /world first (void worlds keep their generator)
+softdepend:
+  - CrimxUtils
 
 commands:
   build:
