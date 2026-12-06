@@ -18,6 +18,15 @@ Diese Datei beschreibt, wie das Projekt aufgebaut ist und wie hier Code geschrie
 | `dev/26.3` | Aktiver Stand: Paper 26.3, Gradle, CloudNet v4 |
 | `dev/1.19` | Alter Stand (Maven, Paper 1.19, CloudNet v3), nur noch Referenz |
 | `master` | Letzter Release des alten Stands |
+| `feature/game-framework` | Letzter Stand mit CloudNet und einer Runde pro Server (Rückfallebene) |
+| `feat/new-cloud-system` | Umbau: mehrere Matches pro Server, FloorIsLava neu, eigenes Cloud-System |
+| `ws/<paket>` | Ein Arbeitspaket des Umbaus in einem eigenen Worktree, wird nach `feat/new-cloud-system` gemergt |
+
+## Roadmap (Branch `feat/new-cloud-system`)
+
+Plan, Vertrag und ein Auftrag pro Paket liegen in `docs/roadmap/` (Einstieg: `README.md`, Ablauf: `WORKFLOW.md`).
+Arbeitest du an einem Paket, gelten zusätzlich sein Auftrag und `00-contract.md`: nur die Dateien unter „Gehört dir“ ändern,
+den Vertrag nicht anfassen, am Ende ein Bericht mit offenen Punkten und Wünschen an den Vertrag.
 
 ## Repo-Struktur
 
