@@ -94,6 +94,24 @@ public final class SlimeMaps {
         return call(() -> this.asp.readWorld(this.loader, this.worldName(mapName), readOnly, properties()));
     }
 
+    /** Removes a map from the database (blocking); nothing happens if it does not exist */
+    public void delete(String mapName) {
+        call(() -> {
+            if (this.loader.worldExists(this.worldName(mapName))) {
+                this.loader.deleteWorld(this.worldName(mapName));
+            }
+            return null;
+        });
+    }
+
+    /**
+     * Loads a copy of a read map under another name (main thread). The copy is never saved, so
+     * every match gets the original map; read the map once and copy it as often as needed.
+     */
+    public World loadCopy(SlimeWorld template, String worldName) {
+        return this.asp.loadWorld(template.clone(worldName), true).getBukkitWorld();
+    }
+
     /** Creates the Bukkit world of a read map (main thread) */
     public World load(SlimeWorld world) {
         return this.asp.loadWorld(world, true).getBukkitWorld();

@@ -29,6 +29,10 @@ commands:
   nickskin:
     description: Verwaltet den Skin-Pool des Nick-Systems
     permission: crimxapi.nick.admin
+  match:
+    description: Matches dieses Servers
+    aliases: [ matches ]
+    permission: crimxapi.match.admin
   nicklist:
     description: Zeigt die genickten Spieler auf diesem Server
     permission: crimxapi.nick.see

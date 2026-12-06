@@ -5,6 +5,7 @@ import de.fel1x.teamcrimx.crimxapi.text.Prefix;
 import de.fel1x.teamcrimx.crimxpaper.utils.ItemBuilder;
 import dev.triumphteam.gui.guis.Gui;
 import dev.triumphteam.gui.guis.GuiItem;
+import net.kyori.adventure.audience.Audience;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
@@ -37,6 +38,7 @@ public final class MapVote<M> {
             .setName(Messages.itemName("Map-Voting", NamedTextColor.GOLD)).toItemStack();
 
     private final Component prefix;
+    private final Audience audience;
     private final String permission;
     private final Function<M, String> name;
     private final Function<M, String> builder;
@@ -50,7 +52,16 @@ public final class MapVote<M> {
      * @param options the maps to choose from, the first one is the current map (kept without votes)
      */
     public MapVote(Component prefix, String permission, List<M> options, Function<M, String> name, Function<M, String> builder) {
+        this(prefix, permission, options, name, builder, Bukkit.getServer());
+    }
+
+    /**
+     * @param audience who hears the result, e.g. the players of a match
+     */
+    public MapVote(Component prefix, String permission, List<M> options, Function<M, String> name, Function<M, String> builder,
+                   Audience audience) {
         this.prefix = prefix;
+        this.audience = audience;
         this.permission = permission;
         this.name = name;
         this.builder = builder;
@@ -116,7 +127,7 @@ public final class MapVote<M> {
         }
         this.close();
         M result = this.voting.getResult();
-        Bukkit.broadcast(Messages.info(this.prefix, "Die Map-Abstimmung ist beendet. Gespielt wird ",
+        this.audience.sendMessage(Messages.info(this.prefix, "Die Map-Abstimmung ist beendet. Gespielt wird ",
                 Messages.hl(this.name.apply(result)), Messages.text(" (von " + this.builder.apply(result) + ")", NamedTextColor.DARK_GRAY)));
         return result;
     }

@@ -14,6 +14,7 @@ import de.fel1x.teamcrimx.crimxpaper.command.CoinsCommand;
 import de.fel1x.teamcrimx.crimxpaper.command.CosmeticDebugCommand;
 import de.fel1x.teamcrimx.crimxpaper.command.FriendCommand;
 import de.fel1x.teamcrimx.crimxpaper.command.JoinMeCommand;
+import de.fel1x.teamcrimx.crimxpaper.command.MatchCommand;
 import de.fel1x.teamcrimx.crimxpaper.command.PartyCommand;
 import de.fel1x.teamcrimx.crimxpaper.cosmetic.CosmeticManager;
 import de.fel1x.teamcrimx.crimxpaper.event.PlayerCoinsChangeEvent;
@@ -122,6 +123,7 @@ public final class CrimxPaper extends JavaPlugin {
         this.register("cosmeticdebug", new CosmeticDebugCommand(this));
         this.register("nickskin", new NickSkinCommand(this));
         this.register("nicklist", new NickListCommand(this));
+        this.register("match", new MatchCommand());
     }
 
     @Override

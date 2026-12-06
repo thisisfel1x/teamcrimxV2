@@ -50,7 +50,7 @@ public class GameChatListener implements Listener {
         String plain = PlainTextComponentSerializer.plainText().serialize(event.message());
         Component tag = Component.empty();
 
-        if (this.rules.isRunning()) {
+        if (this.rules.isRunning(player)) {
             Collection<Player> team = this.rules.teamChat(player);
             if (!this.rules.isPlaying(player)) {
                 // living players must not get hints from the dead
@@ -76,7 +76,7 @@ public class GameChatListener implements Listener {
                 .append(message.colorIfAbsent(NamedTextColor.WHITE)).build());
 
         String trimmed = plain.trim();
-        if (this.rules.isEnding() && (trimmed.equalsIgnoreCase("gg") || trimmed.equalsIgnoreCase("bg"))
+        if (this.rules.isEnding(player) && (trimmed.equalsIgnoreCase("gg") || trimmed.equalsIgnoreCase("bg"))
                 && this.rules.markGoodGame(player)) {
             this.reward(player, trimmed.equalsIgnoreCase("gg"));
         }

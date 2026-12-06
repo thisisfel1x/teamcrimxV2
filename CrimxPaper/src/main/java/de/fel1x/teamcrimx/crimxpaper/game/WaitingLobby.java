@@ -1,5 +1,6 @@
 package de.fel1x.teamcrimx.crimxpaper.game;
 
+import com.github.juliarn.npclib.api.Npc;
 import de.fel1x.teamcrimx.crimxapi.CrimxAPI;
 import de.fel1x.teamcrimx.crimxapi.text.Prefix;
 import de.fel1x.teamcrimx.crimxapi.user.NetworkUser;
@@ -18,6 +19,7 @@ import org.bukkit.WorldCreator;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.Plugin;
 import org.jetbrains.annotations.Nullable;
 
@@ -78,7 +80,16 @@ public class WaitingLobby {
         this.spawn = lobby;
 
         World world = lobby.getWorld();
-        world.setSpawnLocation(lobby);
+        prepareWorld(world, lobby);
+        world.getEntities().stream().filter(entity -> !(entity instanceof Player)).forEach(org.bukkit.entity.Entity::remove);
+
+        this.spawnTopPlayers();
+        return true;
+    }
+
+    /** Game rules of a waiting lobby world */
+    public static void prepareWorld(World world, Location spawn) {
+        world.setSpawnLocation(spawn);
         world.setDifficulty(Difficulty.NORMAL);
         world.setGameRule(GameRules.SPAWN_MOBS, false);
         world.setGameRule(GameRules.MOB_DROPS, false);
@@ -86,37 +97,67 @@ public class WaitingLobby {
         world.setStorm(false);
         world.setThundering(false);
         world.setTime(1200);
-        world.getEntities().stream().filter(entity -> !(entity instanceof Player)).forEach(org.bukkit.entity.Entity::remove);
+    }
 
-        this.spawnTopPlayers();
-        return true;
+    /** @return name of the world folder the lobby spawn was set in, {@code null} if not set up */
+    public @Nullable String getWorldName() {
+        return this.config.getString("lobby.World");
+    }
+
+    /**
+     * @param key   {@code lobby} or {@code TOP1} - {@code TOP3}
+     * @param world the world the position is used in (e.g. a copy of the lobby world)
+     * @return the saved position in that world, {@code null} if not set
+     */
+    public @Nullable Location getPosition(String key, World world) {
+        if (!this.config.contains(key + ".X")) {
+            return null;
+        }
+        return new Location(world, this.config.getDouble(key + ".X"), this.config.getDouble(key + ".Y"),
+                this.config.getDouble(key + ".Z"), (float) this.config.getDouble(key + ".Yaw"),
+                (float) this.config.getDouble(key + ".Pitch"));
+    }
+
+    /** @return the best players with name and skin; blocks */
+    public List<TopPlayer> loadTopPlayers() {
+        List<TopPlayer> top = new ArrayList<>();
+        for (UUID uniqueId : this.topPlayers.get()) {
+            NetworkUser user = CrimxAPI.get().users().find(uniqueId);
+            top.add(new TopPlayer(CrimxAPI.get().network().getDisplayName(uniqueId),
+                    user != null && !user.skinTexture().isEmpty() ? user.skinTexture() : Heads.EMPTY_NPC_TEXTURE,
+                    user != null && !user.skinSignature().isEmpty() ? user.skinSignature() : Heads.EMPTY_NPC_SIGNATURE));
+        }
+        return top;
+    }
+
+    /**
+     * Spawns the NPCs of the best players into a world (main thread).
+     *
+     * @return the NPCs, to be unlinked when the world goes away
+     */
+    public List<Npc<World, Player, ItemStack, Plugin>> spawnTopPlayers(List<TopPlayer> top, World world) {
+        NpcFactory factory = CrimxPaper.getInstance().getNpcFactory();
+        List<Npc<World, Player, ItemStack, Plugin>> npcs = new ArrayList<>();
+        for (int i = 0; i < 3; i++) {
+            Location location = this.getPosition("TOP" + (i + 1), world);
+            if (location == null) {
+                continue;
+            }
+            TopPlayer player = i < top.size() ? top.get(i) : new TopPlayer(
+                    Component.text("Nicht besetzt", NamedTextColor.RED),
+                    Heads.EMPTY_NPC_TEXTURE, Heads.EMPTY_NPC_SIGNATURE);
+            npcs.add(factory.spawn(location, player.texture(), player.signature(), true));
+            factory.spawnHeader(location, Component.text().append(Component.text("#" + (i + 1), NamedTextColor.GRAY))
+                    .append(Prefix.SEPARATOR).append(player.name()).build());
+        }
+        return npcs;
     }
 
     // ranking and skins come from the database - loaded off the main thread, spawned on it
     private void spawnTopPlayers() {
-        Tasks.async(() -> {
-            List<TopPlayer> top = new ArrayList<>();
-            for (UUID uniqueId : this.topPlayers.get()) {
-                NetworkUser user = CrimxAPI.get().users().find(uniqueId);
-                top.add(new TopPlayer(CrimxAPI.get().network().getDisplayName(uniqueId),
-                        user != null && !user.skinTexture().isEmpty() ? user.skinTexture() : Heads.EMPTY_NPC_TEXTURE,
-                        user != null && !user.skinSignature().isEmpty() ? user.skinSignature() : Heads.EMPTY_NPC_SIGNATURE));
-            }
-            return top;
-        }, top -> {
-            NpcFactory factory = CrimxPaper.getInstance().getNpcFactory();
-            for (int i = 0; i < 3; i++) {
-                Location location = this.readLocation("TOP" + (i + 1));
-                if (location == null) {
-                    continue;
-                }
-                TopPlayer player = i < top.size() ? top.get(i) : new TopPlayer(
-                        Component.text("Nicht besetzt", NamedTextColor.RED),
-                        Heads.EMPTY_NPC_TEXTURE, Heads.EMPTY_NPC_SIGNATURE);
-
-                factory.spawn(location, player.texture(), player.signature(), true);
-                factory.spawnHeader(location, Component.text().append(Component.text("#" + (i + 1), NamedTextColor.GRAY))
-                        .append(Prefix.SEPARATOR).append(player.name()).build());
+        Tasks.async(this::loadTopPlayers, top -> {
+            if (this.spawn != null) {
+                this.spawnTopPlayers(top, this.spawn.getWorld());
             }
         });
     }
@@ -148,6 +189,7 @@ public class WaitingLobby {
                 (float) this.config.getDouble(key + ".Pitch"));
     }
 
-    private record TopPlayer(Component name, String texture, String signature) {
+    /** A player of the ranking as NPC */
+    public record TopPlayer(Component name, String texture, String signature) {
     }
 }

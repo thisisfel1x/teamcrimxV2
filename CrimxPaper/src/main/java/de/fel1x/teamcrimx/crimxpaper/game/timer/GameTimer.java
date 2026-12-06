@@ -1,6 +1,7 @@
 package de.fel1x.teamcrimx.crimxpaper.game.timer;
 
 import de.fel1x.teamcrimx.crimxapi.text.Messages;
+import net.kyori.adventure.audience.Audience;
 import net.kyori.adventure.sound.Sound;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
@@ -42,7 +43,7 @@ public abstract class GameTimer<P extends Plugin, S> {
         this.onStart();
         // onStart may already have switched to another timer
         if (owner.current() == this) {
-            this.task = Bukkit.getScheduler().runTaskTimer(this.plugin, this::tick, 0L, this.periodTicks);
+            this.task = this.schedule(this::tick, this.periodTicks);
         }
     }
 
@@ -54,6 +55,16 @@ public abstract class GameTimer<P extends Plugin, S> {
         this.onStop();
     }
 
+    /** Starts the repeating task of the timer; match timers use the tasks of their match */
+    protected BukkitTask schedule(Runnable tick, long periodTicks) {
+        return Bukkit.getScheduler().runTaskTimer(this.plugin, tick, 0L, periodTicks);
+    }
+
+    /** @return who hears the sounds of the timer: the whole server, or the match of a match timer */
+    protected Audience audience() {
+        return Bukkit.getServer();
+    }
+
     protected void onStart() {
     }
 
@@ -63,12 +74,12 @@ public abstract class GameTimer<P extends Plugin, S> {
     protected void tick() {
     }
 
-    protected static void playSound(org.bukkit.Sound sound, float pitch) {
-        playSound(sound, 1f, pitch);
+    protected void playSound(org.bukkit.Sound sound, float pitch) {
+        this.playSound(sound, 1f, pitch);
     }
 
-    protected static void playSound(org.bukkit.Sound sound, float volume, float pitch) {
-        Bukkit.getServer().playSound(Sound.sound(sound, Sound.Source.MASTER, volume, pitch));
+    protected void playSound(org.bukkit.Sound sound, float volume, float pitch) {
+        this.audience().playSound(Sound.sound(sound, Sound.Source.MASTER, volume, pitch));
     }
 
     /** {@code einer Sekunde} / {@code 5 Sekunden}, highlighted */
