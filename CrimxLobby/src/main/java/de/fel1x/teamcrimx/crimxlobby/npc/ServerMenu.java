@@ -1,7 +1,9 @@
 package de.fel1x.teamcrimx.crimxlobby.npc;
 
 import de.fel1x.teamcrimx.crimxapi.CrimxAPI;
-import de.fel1x.teamcrimx.crimxapi.network.ServerInfo;
+import de.fel1x.teamcrimx.crimxapi.match.MatchInfo;
+import de.fel1x.teamcrimx.crimxapi.match.MatchRole;
+import de.fel1x.teamcrimx.crimxapi.match.MatchState;
 import de.fel1x.teamcrimx.crimxapi.text.Messages;
 import de.fel1x.teamcrimx.crimxapi.text.Prefix;
 import de.fel1x.teamcrimx.crimxlobby.CrimxLobby;
@@ -87,23 +89,23 @@ final class ServerMenu {
     }
 
     private void refresh() {
-        List<ServerInfo> servers = new ArrayList<>(this.plugin.getServiceCache().getServers().stream()
-                .filter(this.variant.matches()).filter(QuickJoinService::isGameServer)
-                .filter(server -> server.online() || server.starting())
+        List<MatchInfo> rounds = new ArrayList<>(this.plugin.getServiceCache().getMatches(this.variant).stream()
+                .filter(round -> round.state() != MatchState.ENDING)
                 .toList());
         // open rounds first (the fullest on top), then running ones, then starting ones
-        servers.sort(Comparator.comparing(ServerMenu::state).thenComparing(Comparator.comparingInt(ServerInfo::onlineCount).reversed())
-                .thenComparing(ServerInfo::name));
+        rounds.sort(Comparator.comparing(ServerMenu::state)
+                .thenComparing(Comparator.comparingInt((MatchInfo round) -> round.players().size()).reversed())
+                .thenComparing(MatchInfo::id));
 
-        boolean hint = servers.isEmpty();
+        boolean hint = rounds.isEmpty();
         for (int index = 0; index < SERVER_SLOTS; index++) {
             int slot = FIRST_SERVER_SLOT + index;
             if (hint && slot == EMPTY_HINT_SLOT) {
                 continue;
             }
-            ServerInfo server = index < servers.size() ? servers.get(index) : null;
-            View view = server != null ? new View(server.name(), state(server), server.onlineCount(), server.maxPlayers(),
-                    server.stringProperty("map"), server.motd()) : null;
+            MatchInfo round = index < rounds.size() ? rounds.get(index) : null;
+            View view = round != null ? new View(round.id(), state(round), round.players().size(), round.maxPlayers(),
+                    round.map(), round.motd()) : null;
             if (Objects.equals(this.shown.get(slot), view)) {
                 continue;
             }
@@ -129,15 +131,12 @@ final class ServerMenu {
         }
     }
 
-    private static State state(ServerInfo server) {
-        if (!server.online()) {
-            return State.STARTING;
-        }
-        // an empty server that is not joinable is still loading its map or world
-        if (server.inGame()) {
-            return server.onlineCount() > 0 ? State.RUNNING : State.STARTING;
-        }
-        return State.OPEN;
+    private static State state(MatchInfo round) {
+        return switch (round.state()) {
+            case LOADING -> State.STARTING;
+            case WAITING -> State.OPEN;
+            case RUNNING, ENDING -> State.RUNNING;
+        };
     }
 
     private GuiItem item(View view) {
@@ -183,6 +182,11 @@ final class ServerMenu {
     }
 
     private void click(Player player, View view) {
+        MatchInfo round = this.plugin.getServiceCache().findMatch(view.name());
+        if (round == null) {
+            player.sendMessage(Messages.error(QuickJoinService.PREFIX, "Diesen Server gibt es nicht mehr"));
+            return;
+        }
         switch (view.state()) {
             case STARTING -> player.sendMessage(Messages.error(QuickJoinService.PREFIX, "Dieser Server startet noch"));
             case RUNNING -> {
@@ -190,7 +194,7 @@ final class ServerMenu {
                 this.plugin.getQuickJoin().leaveSilently(player);
                 player.sendMessage(Messages.info(QuickJoinService.PREFIX, "Du schaust auf ", Messages.hl(view.name()), " zu"));
                 UUID uniqueId = player.getUniqueId();
-                CrimxAPI.get().async(() -> CrimxAPI.get().network().connect(uniqueId, view.name()));
+                CrimxAPI.get().async(() -> CrimxAPI.get().matchRouter().send(uniqueId, round, MatchRole.SPECTATE));
             }
             case OPEN -> {
                 player.closeInventory();
@@ -212,7 +216,7 @@ final class ServerMenu {
                     }
                     this.plugin.getQuickJoin().leaveSilently(player);
                     player.sendMessage(Messages.info(QuickJoinService.PREFIX, "Du wirst mit ", Messages.hl(view.name()), " verbunden"));
-                    api.async(() -> api.network().connect(uniqueId, view.name()));
+                    api.async(() -> api.matchRouter().send(uniqueId, round, MatchRole.PLAY));
                 }));
             }
         }

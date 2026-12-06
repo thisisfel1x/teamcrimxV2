@@ -1,6 +1,7 @@
 package de.fel1x.teamcrimx.crimxlobby.npc;
 
-import de.fel1x.teamcrimx.crimxapi.network.ServerInfo;
+import de.fel1x.teamcrimx.crimxapi.match.MatchInfo;
+import de.fel1x.teamcrimx.crimxapi.match.MatchState;
 import de.fel1x.teamcrimx.crimxapi.text.Messages;
 import de.fel1x.teamcrimx.crimxapi.text.Prefix;
 import de.fel1x.teamcrimx.crimxlobby.CrimxLobby;
@@ -92,13 +93,11 @@ public final class GameMenu {
     }
 
     private void refresh() {
-        List<ServerInfo> servers = this.plugin.getServiceCache().getServers();
         for (Option option : this.options) {
             QuickJoinVariant variant = option.variant();
-            List<ServerInfo> own = servers.stream().filter(variant.matches()).filter(QuickJoinService::isGameServer)
-                    .filter(ServerInfo::online).toList();
-            long running = own.stream().filter(ServerInfo::inGame).filter(server -> server.onlineCount() > 0).count();
-            long open = own.stream().filter(server -> !server.inGame()).count();
+            List<MatchInfo> rounds = this.plugin.getServiceCache().getMatches(variant);
+            long running = rounds.stream().filter(round -> round.state() == MatchState.RUNNING).count();
+            long open = rounds.stream().filter(round -> round.state() == MatchState.WAITING).count();
             int waiting = this.plugin.getQuickJoin().getWaiting(variant);
 
             List<Component> lore = new ArrayList<>();

@@ -89,6 +89,18 @@ public final class MatchService {
         return matches.isEmpty() ? null : matches.getFirst();
     }
 
+    /**
+     * @param server the server the player is on, {@code null} if offline
+     * @return what players see as location: the match the player is in, else the server
+     */
+    public @Nullable String locationOf(UUID uniqueId, @Nullable String server) {
+        if (server == null) {
+            return null;
+        }
+        MatchInfo match = this.byPlayer(uniqueId);
+        return match != null ? match.id() : server;
+    }
+
     private List<MatchInfo> find(Bson filter) {
         Bson fresh = Filters.gt("updatedAt", new Date(System.currentTimeMillis() - STALE_MILLIS));
         List<MatchInfo> matches = new ArrayList<>();

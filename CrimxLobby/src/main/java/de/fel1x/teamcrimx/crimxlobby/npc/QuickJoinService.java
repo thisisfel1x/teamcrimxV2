@@ -1,6 +1,9 @@
 package de.fel1x.teamcrimx.crimxlobby.npc;
 
 import de.fel1x.teamcrimx.crimxapi.CrimxAPI;
+import de.fel1x.teamcrimx.crimxapi.match.MatchInfo;
+import de.fel1x.teamcrimx.crimxapi.match.MatchRole;
+import de.fel1x.teamcrimx.crimxapi.match.MatchState;
 import de.fel1x.teamcrimx.crimxapi.network.ServerInfo;
 import de.fel1x.teamcrimx.crimxapi.party.Party;
 import de.fel1x.teamcrimx.crimxapi.queue.QueueEntry;
@@ -26,6 +29,8 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Level;
 
@@ -38,8 +43,11 @@ import java.util.logging.Level;
  * waiting first, and starts a server if players are left over and none is starting. So two lobbies
  * never start a server for the same players.
  * <p>
+ * Servers that run several matches get new matches for the players left over before a new server is
+ * started; players are sent into a match with an assignment ({@code MatchRouter}).
+ * <p>
  * A party waits as a whole: only the leader joins the queue, with the size of the party, and the
- * members follow the leader onto the server.
+ * members follow the leader into the round.
  */
 public final class QuickJoinService {
 
@@ -49,6 +57,10 @@ public final class QuickJoinService {
     /** a little shorter than the interval, so the lobby handling a variant can renew its claim */
     private static final long HANDLING_CLAIM_MILLIS = 1_500L;
     private static final long INTERVAL_TICKS = 40L;
+    /** sizes like 8x2 (teams x players) */
+    private static final Pattern SIZE = Pattern.compile("(\\d+)x(\\d+)");
+    /** slots of a new match whose variant has no size */
+    private static final int DEFAULT_SLOTS = 8;
 
     private final CrimxLobby plugin;
     private final ServiceCache serviceCache;
@@ -250,20 +262,21 @@ public final class QuickJoinService {
     }
 
     /**
-     * Hands the free places of the joinable servers of a variant to its queue and starts a server
-     * for the players left over.
+     * Hands the free places of the open rounds of a variant to its queue, creates new matches on
+     * servers with free match slots for the players left over, and starts a server if that is not
+     * enough and none is starting.
      */
     private void handle(CrimxAPI api, QuickJoinVariant variant, List<ServerInfo> all) {
         List<ServerInfo> services = all.stream().filter(variant.matches()).filter(QuickJoinService::isGameServer).toList();
-        // the fullest joinable server first, so rounds fill up instead of spreading the players
-        List<Place> places = new ArrayList<>(services.stream()
-                .filter(service -> service.online() && !service.inGame() && service.freeSlots() > 0)
-                .sorted(Comparator.comparingInt(ServerInfo::onlineCount).reversed())
-                .map(service -> new Place(service.name(), service.freeSlots()))
+        // the fullest open round first, so rounds fill up instead of spreading the players
+        List<Place> places = new ArrayList<>(ServiceCache.matchesOf(variant, all, this.serviceCache.getMatches()).stream()
+                .filter(round -> round.isJoinable() && !(round.isServer() && round.state() == MatchState.LOADING))
+                .sorted(Comparator.comparingInt((MatchInfo round) -> round.players().size()).reversed())
+                .map(round -> new Place(round, round.freeSlots()))
                 .toList());
 
         long now = System.currentTimeMillis();
-        int leftOver = 0;
+        List<QueueEntry> leftOver = new ArrayList<>();
         for (QueueEntry entry : api.queue().entries(variant.id())) {
             UUID uniqueId = entry.uniqueId();
             if (now - entry.since() > this.queueTimeoutMillis) {
@@ -280,29 +293,108 @@ public final class QuickJoinService {
             }
             Place place = places.stream().filter(candidate -> candidate.free >= entry.size()).findFirst().orElse(null);
             if (place == null) {
-                leftOver += entry.size();
+                leftOver.add(entry);
                 continue;
             }
             if (api.queue().remove(uniqueId)) {
                 place.free -= entry.size();
-                api.network().sendMessage(uniqueId, Messages.info(PREFIX, "Du wirst mit ", Messages.hl(place.server), " verbunden"));
-                api.network().connect(uniqueId, place.server);
+                api.network().sendMessage(uniqueId, Messages.info(PREFIX, "Du wirst mit ", Messages.hl(place.round.id()), " verbunden"));
+                api.matchRouter().send(uniqueId, place.round, MatchRole.PLAY);
             }
         }
 
-        if (leftOver > 0 && leftOver > this.startingCapacity(services)
+        int waiting = this.createMatches(api, variant, all, leftOver);
+        if (waiting > 0 && waiting > this.startingCapacity(services)
                 && api.getMongoDB().tryClaim("queue-start:" + variant.id(), this.startGraceMillis)) {
             this.startService(api, services, variant);
         }
     }
 
-    /** a server of a variant with its places left in this round of handling */
+    /**
+     * Opens new matches on servers that run matches and have free match slots.
+     *
+     * @return players that are still waiting afterwards
+     */
+    private int createMatches(CrimxAPI api, QuickJoinVariant variant, List<ServerInfo> all, List<QueueEntry> entries) {
+        // fill the busiest servers first, so empty ones can stop
+        List<Host> hosts = new ArrayList<>(all.stream()
+                .filter(server -> server.task().equalsIgnoreCase(variant.task()) && ServiceCache.isMatchServer(server)
+                        && server.online() && isGameServer(server) && server.intProperty("match-capacity", 0) > 0)
+                .sorted(Comparator.comparingInt((ServerInfo server) -> server.intProperty("match-capacity", 0)))
+                .map(server -> new Host(server.name(), server.intProperty("match-capacity", 0)))
+                .toList());
+        int slots = estimatedSlots(variant);
+        int waiting = 0;
+        NewMatch open = null;
+        for (QueueEntry entry : entries) {
+            if (entry.size() > slots) {
+                waiting += entry.size();
+                continue;
+            }
+            if (open == null || open.free < entry.size()) {
+                Host host = hosts.stream().filter(candidate -> candidate.capacity > 0).findFirst().orElse(null);
+                if (host == null) {
+                    waiting += entry.size();
+                    continue;
+                }
+                host.capacity--;
+                open = new NewMatch(host.server, api.matchIds().next(variant.task()), slots);
+            }
+            if (api.queue().remove(entry.uniqueId())) {
+                open.free -= entry.size();
+                api.network().sendMessage(entry.uniqueId(), Messages.info(PREFIX, "Du wirst mit ", Messages.hl(open.id), " verbunden"));
+                api.matchRouter().sendTo(List.of(entry.uniqueId()), open.server, open.id, MatchRole.PLAY, variant.id(),
+                        variant.startProperties());
+            }
+        }
+        return waiting;
+    }
+
+    /**
+     * Slots of a new match, read from the size in the variant ({@code 8x2} = 16). The real size is
+     * known once the server published the match; until then the queue only fills this many.
+     */
+    private static int estimatedSlots(QuickJoinVariant variant) {
+        for (Object value : variant.startProperties().values()) {
+            Matcher matcher = SIZE.matcher(String.valueOf(value));
+            if (matcher.matches()) {
+                return Integer.parseInt(matcher.group(1)) * Integer.parseInt(matcher.group(2));
+            }
+        }
+        return DEFAULT_SLOTS;
+    }
+
+    /** an open round with its places left in this round of handling */
     private static final class Place {
-        private final String server;
+        private final MatchInfo round;
         private int free;
 
-        private Place(String server, int free) {
+        private Place(MatchInfo round, int free) {
+            this.round = round;
+            this.free = free;
+        }
+    }
+
+    /** a server with free match slots */
+    private static final class Host {
+        private final String server;
+        private int capacity;
+
+        private Host(String server, int capacity) {
             this.server = server;
+            this.capacity = capacity;
+        }
+    }
+
+    /** a match created in this round of handling */
+    private static final class NewMatch {
+        private final String server;
+        private final String id;
+        private int free;
+
+        private NewMatch(String server, String id, int free) {
+            this.server = server;
+            this.id = id;
             this.free = free;
         }
     }

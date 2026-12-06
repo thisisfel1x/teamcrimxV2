@@ -5,7 +5,11 @@ import de.fel1x.teamcrimx.crimxapi.CrimxAPI;
 import de.fel1x.teamcrimx.crimxapi.text.Messages;
 import de.fel1x.teamcrimx.crimxapi.text.Prefix;
 import de.fel1x.teamcrimx.crimxapi.user.NetworkUser;
+import de.fel1x.teamcrimx.crimxapi.match.MatchInfo;
+import de.fel1x.teamcrimx.crimxapi.match.MatchRole;
 import de.fel1x.teamcrimx.crimxpaper.CrimxPaper;
+import de.fel1x.teamcrimx.crimxpaper.game.match.GameMatch;
+import de.fel1x.teamcrimx.crimxpaper.game.match.MatchManager;
 import de.fel1x.teamcrimx.crimxpaper.util.Tasks;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.TextComponent;
@@ -54,11 +58,7 @@ public class JoinMeCommand implements TabExecutor {
         }
 
         if (args.length == 2 && args[0].equalsIgnoreCase("join")) {
-            if (args[1].equalsIgnoreCase(this.api.network().getCurrentServerName())) {
-                player.sendMessage(Messages.info(Prefix.JOIN_ME, "Du bist bereits auf diesem Server"));
-            } else {
-                this.api.network().connect(player.getUniqueId(), args[1]);
-            }
+            this.join(player, args[1]);
             return true;
         }
 
@@ -67,11 +67,15 @@ public class JoinMeCommand implements TabExecutor {
             return true;
         }
 
-        int online = Bukkit.getOnlinePlayers().size();
-        int max = Bukkit.getMaxPlayers();
+        // on a server with matches the invitation is for the match, which players see as server
+        MatchManager<?> matches = MatchManager.current();
+        GameMatch match = matches != null ? matches.byPlayer(player) : null;
+        int online = match != null ? match.players().size() : Bukkit.getOnlinePlayers().size();
+        int max = match != null ? match.maxPlayers() : Bukkit.getMaxPlayers();
         // game plugins put the current map into the motd
-        String map = PlainTextComponentSerializer.plainText().serialize(Bukkit.motd());
-        String serverName = this.api.network().getCurrentServerName();
+        String map = match != null ? (match.mapName() != null ? match.mapName() : "-")
+                : PlainTextComponentSerializer.plainText().serialize(Bukkit.motd());
+        String serverName = match != null ? match.id() : this.api.network().getCurrentServerName();
 
         UUID uniqueId = player.getUniqueId();
         URL skinUrl = skinUrl(player.getPlayerProfile());
@@ -113,6 +117,28 @@ public class JoinMeCommand implements TabExecutor {
             this.api.network().broadcastMessage(message.build());
         });
         return true;
+    }
+
+    // the target is a match (shown as server) or a server without matches
+    private void join(Player player, String target) {
+        UUID uniqueId = player.getUniqueId();
+        String current = this.api.network().getCurrentServerName();
+        Tasks.async(() -> {
+            MatchInfo match = this.api.matches().byId(target);
+            if (match != null) {
+                if (match.contains(uniqueId)) {
+                    player.sendMessage(Messages.info(Prefix.JOIN_ME, "Du bist bereits auf diesem Server"));
+                    return;
+                }
+                this.api.matchRouter().send(uniqueId, match, match.isJoinable() ? MatchRole.PLAY : MatchRole.SPECTATE);
+                return;
+            }
+            if (target.equalsIgnoreCase(current)) {
+                player.sendMessage(Messages.info(Prefix.JOIN_ME, "Du bist bereits auf diesem Server"));
+                return;
+            }
+            this.api.network().connect(uniqueId, target);
+        });
     }
 
     private static @Nullable URL skinUrl(PlayerProfile profile) {

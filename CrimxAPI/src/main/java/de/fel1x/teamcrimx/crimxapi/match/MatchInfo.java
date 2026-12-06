@@ -57,7 +57,9 @@ public record MatchInfo(String id, String server, String task, String variant, @
      * player set contains placeholder ids so that {@link #players()}.size() is right.
      */
     public static MatchInfo ofServer(ServerInfo server) {
-        MatchState state = !server.online() ? MatchState.LOADING : server.inGame() ? MatchState.RUNNING : MatchState.WAITING;
+        // an empty server that is not joinable is still loading its map or world
+        MatchState state = !server.online() || (server.inGame() && server.onlineCount() == 0) ? MatchState.LOADING
+                : server.inGame() ? MatchState.RUNNING : MatchState.WAITING;
         Set<UUID> placeholders = new java.util.HashSet<>();
         for (int i = 0; i < server.onlineCount(); i++) {
             placeholders.add(new UUID(0, i));

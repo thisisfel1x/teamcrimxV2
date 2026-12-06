@@ -6,6 +6,8 @@ import com.mongodb.client.model.Updates;
 import de.fel1x.teamcrimx.crimxapi.CrimxAPI;
 import de.fel1x.teamcrimx.crimxapi.database.MongoDB;
 import de.fel1x.teamcrimx.crimxapi.database.MongoDBCollection;
+import de.fel1x.teamcrimx.crimxapi.match.MatchInfo;
+import de.fel1x.teamcrimx.crimxapi.match.MatchRole;
 import de.fel1x.teamcrimx.crimxapi.network.NetworkBridge;
 import de.fel1x.teamcrimx.crimxapi.text.Messages;
 import de.fel1x.teamcrimx.crimxapi.text.Prefix;
@@ -38,10 +40,12 @@ public final class FriendService {
     private static final String REQUESTS = "friendRequests";
     private static final String SETTINGS = "settings";
 
+    private final CrimxAPI api;
     private final MongoDB mongoDB;
     private final NetworkBridge network;
 
     public FriendService(CrimxAPI api) {
+        this.api = api;
         this.mongoDB = api.getMongoDB();
         this.network = api.network();
     }
@@ -92,7 +96,7 @@ public final class FriendService {
         List<FriendInfo> friends = new ArrayList<>();
         for (UUID friendId : this.getFriendIds(uniqueId)) {
             String name = this.network.getName(friendId);
-            String server = this.network.getServerName(friendId);
+            String server = this.api.matches().locationOf(friendId, this.network.getServerName(friendId));
             friends.add(new FriendInfo(friendId, name != null ? name : "Unbekannt", server != null, server));
         }
 
@@ -250,6 +254,15 @@ public final class FriendService {
         }
         if (!force && !this.getSetting(friend, FriendSetting.CAN_JUMP_TO_FRIEND)) {
             return FriendResult.NOT_ALLOWED;
+        }
+        // on servers with matches the friend is in a match: jump into it, as spectator if it runs
+        MatchInfo match = this.api.matches().byPlayer(friend);
+        if (match != null) {
+            if (match.contains(uniqueId)) {
+                return FriendResult.SAME_SERVER;
+            }
+            this.api.matchRouter().send(uniqueId, match, match.isJoinable() ? MatchRole.PLAY : MatchRole.SPECTATE);
+            return FriendResult.SUCCESS;
         }
         if (targetServer.equalsIgnoreCase(this.network.getServerName(uniqueId))) {
             return FriendResult.SAME_SERVER;

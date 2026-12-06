@@ -109,7 +109,7 @@ public class PartyCommand implements TabExecutor {
         player.sendMessage(Messages.info(Prefix.PARTY, "Mitglieder deiner Party ",
                 Messages.text("(" + party.size() + ")", NamedTextColor.DARK_GRAY)));
         for (UUID member : party.members()) {
-            String server = this.api.network().getServerName(member);
+            String server = this.api.matches().locationOf(member, this.api.network().getServerName(member));
             Component line = Component.text().append(Prefix.BULLET).append(this.api.network().getDisplayName(member))
                     .append(Prefix.SEPARATOR)
                     .append(Messages.text(server != null ? server : "offline", NamedTextColor.GRAY)).build();
