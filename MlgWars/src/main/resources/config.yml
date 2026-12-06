@@ -5,3 +5,8 @@ forcemap:
   # false: a map with fewer slots than the current one can never be forced.
   # true:  it can, as long as every player who is online still fits. Nobody is kicked in either case.
   allow-smaller-maps: false
+
+# Map vote of the waiting lobby (permission mlgwars.mapvote): the random map and up to options - 1 others
+# of the same team size (smaller ones only with allow-smaller-maps)
+map-vote:
+  options: 5

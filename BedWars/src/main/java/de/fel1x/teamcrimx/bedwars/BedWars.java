@@ -4,6 +4,7 @@ import com.infernalsuite.asp.api.world.SlimeWorld;
 import de.fel1x.teamcrimx.bedwars.arena.ArenaConfig;
 import de.fel1x.teamcrimx.bedwars.arena.ArenaRepository;
 import de.fel1x.teamcrimx.crimxpaper.game.SetupMode;
+import de.fel1x.teamcrimx.crimxpaper.game.vote.MapVote;
 import de.fel1x.teamcrimx.crimxpaper.world.BlockPos;
 import de.fel1x.teamcrimx.crimxpaper.world.SlimeMaps;
 import de.fel1x.teamcrimx.crimxpaper.world.Position;
@@ -95,6 +96,7 @@ import java.util.logging.Level;
 public final class BedWars extends JavaPlugin implements Listener {
 
     public static final Component PREFIX = Prefix.BEDWARS;
+    public static final String MAP_VOTE_PERMISSION = "bedwars.mapvote";
     /** GridFS bucket and world name prefix of the maps */
     public static final String MAP_BUCKET = "bedwars_maps";
     public static final String WORLD_PREFIX = "bw_";
@@ -115,6 +117,7 @@ public final class BedWars extends JavaPlugin implements Listener {
     private TeamSelectorGui<BedWarsTeam> teamSelector;
     private ShopGui shopGui;
     private ForcemapInventory forcemapInventory;
+    private @Nullable MapVote<ArenaConfig> mapVote;
     private PartyTeams<BedWarsTeam> partyTeams;
     private List<ArenaConfig> maps = List.of();
     private boolean mapLoading;
@@ -241,6 +244,10 @@ public final class BedWars extends JavaPlugin implements Listener {
             this.shopGui = new ShopGui();
             this.maps = loaded.maps();
             this.forcemapInventory = new ForcemapInventory(this, this.maps);
+            // a map requested by the lobby is not voted on
+            List<ArenaConfig> options = forced == null ? MapVote.candidates(loaded.arena(), loaded.maps(),
+                    this.getConfig().getInt("map-vote.options", 5)) : null;
+            this.mapVote = options != null ? new MapVote<>(PREFIX, MAP_VOTE_PERMISSION, options, ArenaConfig::getName, ArenaConfig::getBuilder) : null;
             this.partyTeams = this.createPartyTeams();
             this.registerGameListeners();
             this.getLogger().info("Map " + loaded.arena().getName() + " loaded");
@@ -263,6 +270,33 @@ public final class BedWars extends JavaPlugin implements Listener {
         if (game.getArena().getName().equalsIgnoreCase(map.getName())) {
             return ForceResult.ALREADY_SELECTED;
         }
+        if (this.mapVote != null) {
+            this.mapVote.cancel();
+        }
+        this.swapMap(map, true);
+        return ForceResult.SUCCESS;
+    }
+
+    /**
+     * Ends the map vote (shortly before the teams are locked) and loads the winner if it is not the
+     * current map. The round waits for the map if it is still loading.
+     */
+    public void finishMapVote() {
+        if (this.mapVote == null || this.game == null) {
+            return;
+        }
+        ArenaConfig winner = this.mapVote.finish();
+        if (winner != null && !this.mapLoading && !winner.getName().equalsIgnoreCase(this.game.getArena().getName())) {
+            this.swapMap(winner, false);
+        }
+    }
+
+    public @Nullable MapVote<ArenaConfig> getMapVote() {
+        return this.mapVote;
+    }
+
+    private void swapMap(ArenaConfig map, boolean announce) {
+        BedWarsGame game = Objects.requireNonNull(this.game);
         this.mapLoading = true;
         CrimxAPI.get().async(() -> this.mapWorlds.read(map.getName(), true)).whenComplete((slimeWorld, throwable) -> Tasks.sync(() -> {
             this.mapLoading = false;
@@ -281,10 +315,11 @@ public final class BedWars extends JavaPlugin implements Listener {
             Bukkit.unloadWorld(old, false);
             this.scoreboardHandler.updateMap();
             this.publishServerState();
-            Bukkit.broadcast(Messages.info(PREFIX, "Die Map wurde zu ", Messages.hl(map.getName()),
-                    Messages.text(" (von " + map.getBuilder() + ")", NamedTextColor.DARK_GRAY), " geändert"));
+            if (announce) {
+                Bukkit.broadcast(Messages.info(PREFIX, "Die Map wurde zu ", Messages.hl(map.getName()),
+                        Messages.text(" (von " + map.getBuilder() + ")", NamedTextColor.DARK_GRAY), " geändert"));
+            }
         }));
-        return ForceResult.SUCCESS;
     }
 
     private void prepareWorld(World world) {

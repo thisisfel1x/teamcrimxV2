@@ -8,6 +8,7 @@ import de.fel1x.teamcrimx.bedwars.game.Gamestate;
 import de.fel1x.teamcrimx.bedwars.inventory.ForcemapInventory;
 import de.fel1x.teamcrimx.crimxapi.text.Messages;
 import de.fel1x.teamcrimx.crimxpaper.game.GamePlayers;
+import de.fel1x.teamcrimx.crimxpaper.game.vote.MapVote;
 import de.fel1x.teamcrimx.crimxpaper.util.Tasks;
 import de.fel1x.teamcrimx.crimxpaper.utils.ItemBuilder;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -28,6 +29,7 @@ public class ConnectionListener implements Listener {
 
     public static final int SLOT_TEAMS = 0;
     public static final int SLOT_FORCEMAP = 1;
+    public static final int SLOT_MAP_VOTE = 2;
     public static final int SLOT_LEAVE = 8;
 
     public static final ItemStack TEAMS = new ItemBuilder(Material.WHITE_BED)
@@ -66,6 +68,10 @@ public class ConnectionListener implements Listener {
             if (player.hasPermission(ForcemapInventory.PERMISSION)) {
                 player.getInventory().setItem(SLOT_FORCEMAP, FORCEMAP);
             }
+            MapVote<?> mapVote = this.bedWars.getMapVote();
+            if (mapVote != null && mapVote.isOpen() && player.hasPermission(BedWars.MAP_VOTE_PERMISSION)) {
+                player.getInventory().setItem(SLOT_MAP_VOTE, MapVote.HOTBAR_ITEM);
+            }
             Location spawn = this.bedWars.getWaitingLobby().getSpawn();
             if (spawn != null) {
                 player.teleport(spawn);
@@ -92,6 +98,9 @@ public class ConnectionListener implements Listener {
         event.quitMessage(this.bedWars.getGamestate().isLobbyPhase() || alive ? GamePlayers.quitMessage(player) : null);
         this.bedWars.getScoreboardHandler().handleQuit(player);
         this.bedWars.getShopGui().remove(player);
+        if (this.bedWars.getMapVote() != null) {
+            this.bedWars.getMapVote().remove(player.getUniqueId());
+        }
 
         if (this.bedWars.getGamestate().isLobbyPhase()) {
             // the team slot is free again

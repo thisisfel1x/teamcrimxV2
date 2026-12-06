@@ -2,6 +2,7 @@ package de.fel1x.teamcrimx.keksturm.listener;
 
 import de.fel1x.teamcrimx.crimxapi.text.Messages;
 import de.fel1x.teamcrimx.crimxpaper.game.LobbyTransfer;
+import de.fel1x.teamcrimx.crimxpaper.game.vote.MapVote;
 import de.fel1x.teamcrimx.keksturm.Keksturm;
 import de.fel1x.teamcrimx.keksturm.arena.NpcType;
 import de.fel1x.teamcrimx.keksturm.event.ProgressType;
@@ -58,6 +59,8 @@ public class InteractListener implements Listener {
                 this.plugin.getTeamSelector().open(player);
             } else if (ConnectionListener.FORCEMAP.isSimilar(item) && player.hasPermission(ForcemapInventory.PERMISSION)) {
                 this.plugin.getForcemapInventory().open(player);
+            } else if (MapVote.HOTBAR_ITEM.isSimilar(item) && this.plugin.getMapVote() != null) {
+                this.plugin.getMapVote().open(player);
             } else if (ConnectionListener.PARTICLES.isSimilar(item)) {
                 player.performCommand("toggleparticle");
             } else if (ConnectionListener.LEAVE.isSimilar(item)) {

@@ -157,7 +157,14 @@ public final class MapManager {
      * and everybody who is online still fits.
      */
     public ForceResult canForce(GameMap map) {
-        if (!this.mlgWars.getGamestateHandler().isLobbyPhase() || this.mlgWars.getLobbyCountdown() <= 10) {
+        return this.canForce(map, false);
+    }
+
+    /**
+     * @param ignoreCountdown {@code true} for the map vote, which ends when the countdown may already be short
+     */
+    private ForceResult canForce(GameMap map, boolean ignoreCountdown) {
+        if (!this.mlgWars.getGamestateHandler().isLobbyPhase() || (!ignoreCountdown && this.mlgWars.getLobbyCountdown() <= 10)) {
             return ForceResult.TOO_LATE;
         }
         if (this.loading) {
@@ -194,6 +201,7 @@ public final class MapManager {
         if (result != ForceResult.SUCCESS) {
             return result;
         }
+        this.mlgWars.cancelMapVote();
         this.load(map, loaded -> {
             if (loaded) {
                 Bukkit.broadcast(Messages.info(Prefix.MLGWARS, "Die Map wurde zu ", Messages.hl(map.name()),
@@ -204,6 +212,37 @@ public final class MapManager {
             }
         });
         return ForceResult.SUCCESS;
+    }
+
+    /**
+     * Loads the winner of the map vote; the vote itself already told everybody which map is played.
+     */
+    public void forceVoted(GameMap map) {
+        if (this.canForce(map, true) != ForceResult.SUCCESS) {
+            return;
+        }
+        this.load(map, loaded -> {
+            if (!loaded) {
+                Bukkit.broadcast(Messages.error(Prefix.MLGWARS, "Die Map ", Messages.hl(map.name()), " konnte nicht geladen werden"));
+            }
+        });
+    }
+
+    /**
+     * @return maps that could replace the current one in a map vote: complete, same team size and
+     * not smaller (unless {@code forcemap.allow-smaller-maps})
+     */
+    public List<GameMap> getVoteCandidates() {
+        GameMap selected = this.selectedMap;
+        if (selected == null) {
+            return List.of();
+        }
+        boolean allowSmaller = this.mlgWars.getConfig().getBoolean("forcemap.allow-smaller-maps", false);
+        return this.maps.stream()
+                .filter(map -> map.missing().isEmpty())
+                .filter(map -> map.size().getTeamSize() == selected.size().getTeamSize())
+                .filter(map -> allowSmaller || map.size().getSize() >= selected.size().getSize())
+                .toList();
     }
 
     // ---------------------------------------------------------------- loading

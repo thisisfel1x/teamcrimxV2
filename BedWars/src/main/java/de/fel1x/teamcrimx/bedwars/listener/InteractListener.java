@@ -5,6 +5,7 @@ import de.fel1x.teamcrimx.bedwars.game.BedWarsPlayer;
 import de.fel1x.teamcrimx.bedwars.game.Gamestate;
 import de.fel1x.teamcrimx.bedwars.inventory.ForcemapInventory;
 import de.fel1x.teamcrimx.crimxpaper.game.LobbyTransfer;
+import de.fel1x.teamcrimx.crimxpaper.game.vote.MapVote;
 import org.bukkit.Material;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Player;
@@ -46,6 +47,8 @@ public class InteractListener implements Listener {
                 this.bedWars.getTeamSelector().open(player);
             } else if (ConnectionListener.FORCEMAP.isSimilar(item) && player.hasPermission(ForcemapInventory.PERMISSION)) {
                 this.bedWars.getForcemapInventory().open(player);
+            } else if (MapVote.HOTBAR_ITEM.isSimilar(item) && this.bedWars.getMapVote() != null) {
+                this.bedWars.getMapVote().open(player);
             } else if (ConnectionListener.LEAVE.isSimilar(item)) {
                 LobbyTransfer.send(player.getUniqueId(), this.bedWars.getConfig().getString("lobby-task", "Lobby"));
             }

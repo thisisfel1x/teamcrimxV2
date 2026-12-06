@@ -2,6 +2,7 @@ package de.fel1x.teamcrimx.keksturm.listener;
 
 import de.fel1x.teamcrimx.crimxapi.text.Messages;
 import de.fel1x.teamcrimx.crimxpaper.game.GamePlayers;
+import de.fel1x.teamcrimx.crimxpaper.game.vote.MapVote;
 import de.fel1x.teamcrimx.crimxpaper.util.Tasks;
 import de.fel1x.teamcrimx.crimxpaper.utils.ItemBuilder;
 import de.fel1x.teamcrimx.keksturm.Keksturm;
@@ -34,6 +35,7 @@ public class ConnectionListener implements Listener {
     public static final int SLOT_FORCEMAP = 1;
     /** the particle switch is on the third slot */
     public static final int SLOT_PARTICLES = 2;
+    public static final int SLOT_MAP_VOTE = 3;
     public static final int SLOT_LEAVE = 8;
 
     public static final ItemStack TEAMS = new ItemBuilder(Material.WHITE_BED)
@@ -75,6 +77,10 @@ public class ConnectionListener implements Listener {
             if (player.hasPermission(ForcemapInventory.PERMISSION)) {
                 player.getInventory().setItem(SLOT_FORCEMAP, FORCEMAP);
             }
+            MapVote<?> mapVote = this.plugin.getMapVote();
+            if (mapVote != null && mapVote.isOpen() && player.hasPermission(Keksturm.MAP_VOTE_PERMISSION)) {
+                player.getInventory().setItem(SLOT_MAP_VOTE, MapVote.HOTBAR_ITEM);
+            }
             Location spawn = this.plugin.getWaitingLobby().getSpawn();
             if (spawn != null) {
                 player.teleport(spawn);
@@ -106,6 +112,9 @@ public class ConnectionListener implements Listener {
 
         event.quitMessage(this.plugin.getGamestate().isLobbyPhase() || team != null ? GamePlayers.quitMessage(player) : null);
         this.plugin.getScoreboardHandler().handleQuit(player);
+        if (this.plugin.getMapVote() != null) {
+            this.plugin.getMapVote().remove(player.getUniqueId());
+        }
         this.plugin.getTraderGui().remove(player);
         this.plugin.getWitchGui().remove(player);
         this.plugin.getBankerGui().remove(player);

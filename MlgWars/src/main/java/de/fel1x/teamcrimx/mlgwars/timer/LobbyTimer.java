@@ -46,6 +46,10 @@ public class LobbyTimer extends GameTimer<MlgWars, Gamestate> {
 
     @Override
     protected void tick() {
+        // the vote ends one second before the map is locked, also if the countdown was shortened
+        if (this.countdown <= LOCK_SECONDS + 1) {
+            this.plugin.finishMapVote();
+        }
         // a forced map is still loading: the chests are filled and the round starts once it is there
         if (this.plugin.getMapManager().isLoading() && this.countdown <= 6) {
             return;

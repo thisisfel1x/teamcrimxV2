@@ -8,6 +8,7 @@ import de.fel1x.teamcrimx.crimxapi.CrimxAPI;
 import de.fel1x.teamcrimx.crimxapi.text.Messages;
 import de.fel1x.teamcrimx.crimxapi.text.Prefix;
 import de.fel1x.teamcrimx.crimxpaper.game.SetupMode;
+import de.fel1x.teamcrimx.crimxpaper.game.vote.MapVote;
 import de.fel1x.teamcrimx.mlgwars.commands.ForceModeCommand;
 import de.fel1x.teamcrimx.mlgwars.commands.ItemMultiplierCommand;
 import de.fel1x.teamcrimx.mlgwars.commands.SetupCommand;
@@ -62,6 +63,8 @@ import java.util.logging.Level;
 
 public final class MlgWars extends JavaPlugin implements Listener {
 
+    public static final String MAP_VOTE_PERMISSION = "mlgwars.mapvote";
+
     private static MlgWars instance;
 
     private final Data data = new Data();
@@ -77,6 +80,7 @@ public final class MlgWars extends JavaPlugin implements Listener {
     private KitInventory kitInventory;
     private TeamInventory teamInventory;
     private ForcemapInventory forcemapInventory;
+    private @Nullable MapVote<GameMap> mapVote;
     private SpectatorInventory spectatorInventory;
     private GameTypeVoteInventory gameTypeVoteInventory;
 
@@ -145,6 +149,10 @@ public final class MlgWars extends JavaPlugin implements Listener {
             }
             this.gameType = this.teamSize > 1 ? new TeamGameType(this) : new SoloGameType(this);
             this.forcemapInventory = new ForcemapInventory(this);
+            GameMap current = this.mapManager.getSelectedMap();
+            List<GameMap> options = current != null ? MapVote.candidates(current, this.mapManager.getVoteCandidates(),
+                    this.getConfig().getInt("map-vote.options", 5)) : null;
+            this.mapVote = options != null ? new MapVote<>(Prefix.MLGWARS, MAP_VOTE_PERMISSION, options, GameMap::name, GameMap::builder) : null;
             this.scoreboardHandler.updateMode();
             this.publishServiceState();
             this.checkLobbyState();
@@ -373,6 +381,31 @@ public final class MlgWars extends JavaPlugin implements Listener {
 
     public TeamInventory getTeamInventory() {
         return this.teamInventory;
+    }
+
+    /**
+     * Ends the map vote shortly before the map is locked and loads the winner if it is not the current map.
+     */
+    public void finishMapVote() {
+        if (this.mapVote == null) {
+            return;
+        }
+        GameMap winner = this.mapVote.finish();
+        GameMap selected = this.mapManager.getSelectedMap();
+        if (winner != null && selected != null && !winner.name().equalsIgnoreCase(selected.name())) {
+            this.mapManager.forceVoted(winner);
+        }
+    }
+
+    /** A forcemap replaces the vote */
+    public void cancelMapVote() {
+        if (this.mapVote != null) {
+            this.mapVote.cancel();
+        }
+    }
+
+    public @Nullable MapVote<GameMap> getMapVote() {
+        return this.mapVote;
     }
 
     /** @return the forcemap inventory, {@code null} while the maps are loading */

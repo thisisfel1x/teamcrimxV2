@@ -84,6 +84,11 @@ public class InteractListener implements Listener {
                     this.mlgWars.getForcemapInventory().open(player);
                 }
             }
+            case GamePlayer.SLOT_MAP_VOTE -> {
+                if (this.mlgWars.getMapVote() != null) {
+                    this.mlgWars.getMapVote().open(player);
+                }
+            }
             case GamePlayer.SLOT_MODE_VOTE -> {
                 if (this.mlgWars.getTeamSize() != 1) {
                     return;

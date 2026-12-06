@@ -16,6 +16,7 @@ import de.fel1x.teamcrimx.crimxpaper.game.team.TeamSelectorGui;
 import de.fel1x.teamcrimx.crimxpaper.game.timer.EndingTimer;
 import de.fel1x.teamcrimx.crimxpaper.game.timer.GameTimer;
 import de.fel1x.teamcrimx.crimxpaper.game.timer.GameTimers;
+import de.fel1x.teamcrimx.crimxpaper.game.vote.MapVote;
 import de.fel1x.teamcrimx.crimxpaper.util.Tasks;
 import de.fel1x.teamcrimx.crimxpaper.utils.Titles;
 import de.fel1x.teamcrimx.crimxpaper.world.Position;
@@ -111,6 +112,7 @@ import java.util.logging.Level;
 public final class Keksturm extends JavaPlugin implements Listener {
 
     public static final Component PREFIX = Prefix.KEKSTURM;
+    public static final String MAP_VOTE_PERMISSION = "keksturm.mapvote";
     /** GridFS bucket and world name prefix of the maps */
     public static final String MAP_BUCKET = "keksturm_maps";
     public static final String WORLD_PREFIX = "kt_";
@@ -133,6 +135,7 @@ public final class Keksturm extends JavaPlugin implements Listener {
     private TeamSelectorGui<KtTeam> teamSelector;
     private PartyTeams<KtTeam> partyTeams;
     private ForcemapInventory forcemapInventory;
+    private @Nullable MapVote<ArenaConfig> mapVote;
     private boolean mapLoading;
 
     private NpcManager npcs;
@@ -301,6 +304,10 @@ public final class Keksturm extends JavaPlugin implements Listener {
             this.teamSelector = this.createTeamSelector();
             this.partyTeams = this.createPartyTeams();
             this.forcemapInventory = new ForcemapInventory(this, loaded.maps());
+            // a map requested by the lobby is not voted on
+            List<ArenaConfig> options = forced == null ? MapVote.candidates(loaded.arena(), loaded.maps(),
+                    this.getConfig().getInt("map-vote.options", 5)) : null;
+            this.mapVote = options != null ? new MapVote<>(PREFIX, MAP_VOTE_PERMISSION, options, ArenaConfig::getName, ArenaConfig::getBuilder) : null;
             this.registerGameListeners();
             this.getLogger().info("Map " + loaded.arena().getName() + " loaded");
             this.startTimer(new IdleTimer(this));
@@ -322,6 +329,33 @@ public final class Keksturm extends JavaPlugin implements Listener {
         if (game.getArena().getName().equalsIgnoreCase(map.getName())) {
             return ForceResult.ALREADY_SELECTED;
         }
+        if (this.mapVote != null) {
+            this.mapVote.cancel();
+        }
+        this.swapMap(map, true);
+        return ForceResult.SUCCESS;
+    }
+
+    /**
+     * Ends the map vote (shortly before the teams are locked) and loads the winner if it is not the
+     * current map. The round waits for the map if it is still loading.
+     */
+    public void finishMapVote() {
+        if (this.mapVote == null || this.game == null) {
+            return;
+        }
+        ArenaConfig winner = this.mapVote.finish();
+        if (winner != null && !this.mapLoading && !winner.getName().equalsIgnoreCase(this.game.getArena().getName())) {
+            this.swapMap(winner, false);
+        }
+    }
+
+    public @Nullable MapVote<ArenaConfig> getMapVote() {
+        return this.mapVote;
+    }
+
+    private void swapMap(ArenaConfig map, boolean announce) {
+        KtGame game = this.getGame();
         this.mapLoading = true;
         CrimxAPI.get().async(() -> this.mapWorlds.read(map.getName(), true)).whenComplete((slimeWorld, throwable) -> Tasks.sync(() -> {
             this.mapLoading = false;
@@ -340,10 +374,11 @@ public final class Keksturm extends JavaPlugin implements Listener {
             Bukkit.unloadWorld(old, false);
             this.scoreboardHandler.updateMap();
             this.publishServerState();
-            Bukkit.broadcast(Messages.info(PREFIX, "Die Map wurde zu ", Messages.hl(map.getName()),
-                    Messages.text(" (von " + map.getBuilder() + ")", NamedTextColor.DARK_GRAY), " geändert"));
+            if (announce) {
+                Bukkit.broadcast(Messages.info(PREFIX, "Die Map wurde zu ", Messages.hl(map.getName()),
+                        Messages.text(" (von " + map.getBuilder() + ")", NamedTextColor.DARK_GRAY), " geändert"));
+            }
         }));
-        return ForceResult.SUCCESS;
     }
 
     private void prepareWorld(World world) {

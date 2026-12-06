@@ -36,6 +36,10 @@ public class LobbyTimer extends GameTimer<Keksturm, Gamestate> {
     @Override
     protected void tick() {
         this.plugin.getLobbyTips().tick(this.plugin.getGame());
+        // the vote ends before the teams are locked, also if the countdown was shortened
+        if (this.countdown <= FULL_COUNTDOWN) {
+            this.plugin.finishMapVote();
+        }
         if (this.countdown <= 0) {
             // a forced map is still loading - the round starts as soon as it is there
             if (this.plugin.isMapLoading()) {

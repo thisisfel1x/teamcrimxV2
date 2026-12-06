@@ -67,6 +67,9 @@ public class ConnectionListener implements Listener {
         Data data = this.mlgWars.getData();
         GamePlayer gamePlayer = data.getGamePlayers().get(player.getUniqueId());
         event.quitMessage(null);
+        if (this.mlgWars.getMapVote() != null) {
+            this.mlgWars.getMapVote().remove(player.getUniqueId());
+        }
         if (gamePlayer == null) {
             return;
         }

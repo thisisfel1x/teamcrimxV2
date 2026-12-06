@@ -35,6 +35,10 @@ public class LobbyTimer extends GameTimer<BedWars, Gamestate> {
 
     @Override
     protected void tick() {
+        // the vote ends when a forcemap would be too late, also if the countdown was shortened
+        if (this.countdown <= FULL_COUNTDOWN) {
+            this.plugin.finishMapVote();
+        }
         if (this.countdown <= 0) {
             // a forced map is still loading - the round starts as soon as it is there
             if (this.plugin.isMapLoading()) {

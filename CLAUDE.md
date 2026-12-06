@@ -73,7 +73,7 @@ Package-Basis: `de.fel1x.teamcrimx.<modul>`.
 | `game.stats` | `StatsRepository` (Zähler per `$inc`, Ranking mit Index, Top-Spieler), `PlayerStats`, generischer `StatsCommand` |
 | `game.scoreboard` | `GameSidebars` (Sidebar-Layout Titel/Wert, Tab-Header), `TeamTabList` (Team-Präfixe in Tab und Nametag) |
 | `game.team` | `TeamSelectorGui` + `SelectableTeam` (Teamauswahl, nur geänderte Slots neu), `PartyTeams` (Party-Mitglieder ins selbe Team) |
-| `game.vote` | `Voting<T>` (Abstimmung der Wartelobby mit erzwingbarer Option) |
+| `game.vote` | `Voting<T>` (Abstimmung der Wartelobby mit erzwingbarer Option), `MapVote<M>` (Map-Voting mit Permission) |
 | `game.combat` | `LegacyCombat` (1.8-Kampf: kein Angriffs-Cooldown, kein Sweep) |
 | `world` | `SlimeMaps` (Maps als Slime-Welten in GridFS: Import, schreibgeschützt laden, speichern; nur auf AdvancedSlimePaper), `Position`, `BlockPos`, `Region` (Quader), `SetupMarkers` (schwebende Beschriftungen beim Map-Setup) |
 | `npc` | `NpcFactory` (npc-lib v3) |
@@ -92,6 +92,10 @@ Package-Basis: `de.fel1x.teamcrimx.<modul>`.
 - Ein NPC öffnet das `GameMenu` des Spiels: pro Variante Wartende und laufende/offene Runden. Linksklick setzt den Spieler in die Warteschlange (`queue` in MongoDB) der `QuickJoinVariant`, Rechtsklick öffnet das `ServerMenu` (offene Runden beitreten, laufende zuschauen, Map, Spieler, MOTD aus `ServerInfo#motd`). Die Actionbar zeigt den Status, Hotbar-Slot 6 (Barriere) verlässt die Warteschlange. Von einer Party wartet nur der Leader (mit der Partygröße), die Mitglieder ziehen beim Verbinden nach.
 - Alle 2 s versucht jede Lobby, pro Variante `queue-handling:<id>` zu claimen. Die Gewinner-Lobby verteilt die freien Plätze joinbarer Server (vollster zuerst, längste Wartezeit zuerst) an Spieler aller Lobbys. Für übrige Spieler startet sie einen Server, wenn keiner hochfährt, abgesichert mit `queue-start:<id>` (`quickjoin.start-grace`). Nach `quickjoin.queue-timeout` fliegt ein Eintrag raus.
 - Ein Spielserver, der wartet und `game-idle-minutes` (CrimxAPI-Config) leer bleibt, beendet sich wieder (`IdleShutdown`, nur solange er sich als joinbar meldet).
+
+### Map-Voting
+
+BedWars, Keksturm und MlgWars bieten in der Wartelobby ein Map-Voting an: die zufällig geladene Map und bis zu `map-vote.options - 1` weitere (MlgWars: gleiche Teamgröße). Abstimmen dürfen nur Spieler mit `bedwars.mapvote` / `keksturm.mapvote` / `mlgwars.mapvote` (Hotbar: BedWars Slot 2, Keksturm und MlgWars Slot 3). Das Voting endet, sobald eine Forcemap zu spät wäre (BedWars/Keksturm bei 10 s, MlgWars bei 11 s), und lädt die Gewinner-Map über den Forcemap-Weg; die Runde wartet, bis sie geladen ist. Eine Forcemap bricht das Voting ab, eine von der Lobby erzwungene Map (Start-Property `map`) hat keins.
 
 ### MlgWars (`mlgwars`)
 

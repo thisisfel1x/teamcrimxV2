@@ -4,6 +4,7 @@ import de.fel1x.teamcrimx.crimxpaper.game.stats.PlayerStats;
 import de.fel1x.teamcrimx.crimxapi.CrimxAPI;
 import de.fel1x.teamcrimx.crimxapi.text.Messages;
 import de.fel1x.teamcrimx.crimxapi.text.Prefix;
+import de.fel1x.teamcrimx.crimxpaper.game.vote.MapVote;
 import de.fel1x.teamcrimx.crimxpaper.util.Tasks;
 import de.fel1x.teamcrimx.crimxpaper.utils.ItemBuilder;
 import de.fel1x.teamcrimx.mlgwars.Data;
@@ -42,6 +43,7 @@ public class GamePlayer {
     public static final int SLOT_KIT_SELECTION = 0;
     public static final int SLOT_TEAM_SELECTION = 1;
     public static final int SLOT_FORCEMAP = 2;
+    public static final int SLOT_MAP_VOTE = 3;
     public static final int SLOT_MODE_VOTE = 7;
     public static final int SLOT_SELECTED_KIT = 8;
 
@@ -339,6 +341,10 @@ public class GamePlayer {
         this.player.getInventory().setItem(SLOT_TEAM_SELECTION, TEAM_SELECTION);
         if (this.player.hasPermission("mlgwars.forcemap")) {
             this.player.getInventory().setItem(SLOT_FORCEMAP, FORCEMAP);
+        }
+        MapVote<?> mapVote = this.mlgWars.getMapVote();
+        if (mapVote != null && mapVote.isOpen() && this.player.hasPermission(MlgWars.MAP_VOTE_PERMISSION)) {
+            this.player.getInventory().setItem(SLOT_MAP_VOTE, MapVote.HOTBAR_ITEM);
         }
         if (this.mlgWars.getTeamSize() == 1) {
             this.player.getInventory().setItem(SLOT_MODE_VOTE, MODE_VOTE);

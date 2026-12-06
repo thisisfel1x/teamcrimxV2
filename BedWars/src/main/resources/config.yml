@@ -5,6 +5,10 @@ setup-server: false
 # A random map of this mode is loaded from the database
 default-mode: 4x2
 
+# Map vote of the waiting lobby (permission bedwars.mapvote): the random map and up to options - 1 others
+map-vote:
+  options: 5
+
 # CloudNet task of the lobby servers players are sent to after a round
 lobby-task: Lobby
 

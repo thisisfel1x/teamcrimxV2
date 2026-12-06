@@ -9,6 +9,10 @@ setup-server: false
 # A random playable map of this variant is loaded from the database
 default-variant: 4x2
 
+# Map vote of the waiting lobby (permission keksturm.mapvote): the random map and up to options - 1 others
+map-vote:
+  options: 5
+
 # CloudNet task of the lobby servers players are sent to after a round
 lobby-task: Lobby
 
