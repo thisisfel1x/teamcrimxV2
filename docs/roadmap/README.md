@@ -5,9 +5,9 @@ Wird das hier nicht fertig, bleibt `feature/game-framework` der lauffähige Clou
 
 ## Ziele
 
-1. **Mehrere Runden (Matches) pro Spielserver** für BedWars, Keksturm (Cookies), MlgWars, Bingo und FloorIsLava.
+1. **Mehrere Runden (Matches) pro Spielserver** für BedWars, Keksturm (Cookies), MlgWars und Bingo. ForceItemBattle bleibt bei einer Runde pro Server (Performance).
    Spieler merken nichts davon: Jedes Match wirkt wie ein eigener Server (`BedWars-12`).
-2. **FloorIsLava neu schreiben** auf `crimxpaper.game`, direkt als Match-Spiel.
+2. ~~FloorIsLava neu schreiben~~ – entfallen, der Modus ist entfernt.
 3. **CloudNet ablösen** durch ein schlankes eigenes System (Controller, Velocity-Plugin, neue `NetworkBridge`).
 4. Arbeit so schneiden, dass **mehrere Claude-Code-Sessions** sie in eigenen Worktrees erledigen können.
 
@@ -25,7 +25,7 @@ Nicht Teil davon: ForceItemBattle (siehe unten), CaptureTheFlag, Web-Dashboard, 
 | 05 | Keksturm auf Matches | [05-keksturm.md](05-keksturm.md) | 04 getestet | groß |
 | 06 | MlgWars auf Matches | [06-mlgwars.md](06-mlgwars.md) | 04 getestet | groß |
 | 07 | Bingo auf Matches | [07-bingo.md](07-bingo.md) | 04 getestet | mittel |
-| 08 | FloorIsLava neu | [08-floorislava.md](08-floorislava.md) | 01, Spielregeln geklärt | mittel |
+| ~~08~~ | ~~FloorIsLava neu~~ | entfallen: Modus entfernt | – | – |
 
 Wie die Sessions zusammenarbeiten, steht in [WORKFLOW.md](WORKFLOW.md).
 
@@ -38,7 +38,7 @@ Welle 1  [01 Framework]   [02 Netzwerk/Lobby]   [03 Cloud]      parallel möglic
             │                    │
 Welle 2  [04 BedWars-Pilot] ─────┘                              danach testest du
             │
-Welle 3  [05 Keksturm] [06 MlgWars] [07 Bingo] [08 FloorIsLava] parallel möglich
+Welle 3  [05 Keksturm] [06 MlgWars] [07 Bingo] parallel möglich
             │
 Welle 4  Zusammenführen, CloudNet-Bridge entfernen (nur wenn 03 läuft), Doku
 ```
@@ -60,7 +60,7 @@ Welle 4  Zusammenführen, CloudNet-Bridge entfernen (nur wenn 03 läuft), Doku
 | D7 | Cloud: Kommunikation | Controller als Knoten: Server und Proxy verbinden sich per WebSocket, kein Redis |
 | D8 | Cloud: Maschinen | genau ein Root-Server |
 | D9 | ForceItemBattle | bleibt bei einer Runde pro Server (eigene Hauptwelt mit Nether/End, Biom-Datapack gilt global) |
-| D10 | FloorIsLava-Regeln | **offen**, Fragen in [08-floorislava.md](08-floorislava.md) |
+| D10 | FloorIsLava | entfallen: Modus komplett entfernt |
 
 ## Regeln für alle Pakete
 
@@ -78,5 +78,4 @@ Welle 4  Zusammenführen, CloudNet-Bridge entfernen (nur wenn 03 läuft), Doku
 | Keksturm | 8.550 | 15 | 7 | 1 | 51 |
 | MlgWars | 8.250 | 14 | 9 | 0 | 62 |
 | Bingo | 4.000 | 10 | 9 | 0 | 30 |
-| FloorIsLava2 (alt, 1.19) | 2.700 | 12 | 11 | 3 | 35 |
 | `crimxpaper.game` | – | 3 | 5 | 0 | – |

@@ -50,7 +50,7 @@
 | 4 | 04 BedWars-Pilot → **Test durch Felix** | Opus |
 | 5 | Fixes Framework/BedWars | Opus |
 | 6 | 05 Keksturm, 06 MlgWars, 07 Bingo (nacheinander) | Sonnet |
-| 7 | 08 FloorIsLava (nach Antworten auf D10) | Sonnet |
+| 7 | ~~08 FloorIsLava~~ (entfallen) | – |
 | 8 | 03 Cloud, Meilenstein 1–5 (je eine Session) | Opus |
 | 9 | Welle 4: Zusammenführen, CloudNet entfernen, Doku | Opus |
 

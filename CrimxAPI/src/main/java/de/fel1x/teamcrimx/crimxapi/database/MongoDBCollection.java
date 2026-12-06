@@ -19,7 +19,6 @@ public enum MongoDBCollection {
     KEKSTURM_ARENAS("keksturm_arenas"),
     /** Structures of the Keksturm machines (NBT), saved on the setup server */
     KEKSTURM_MACHINES("keksturm_machines"),
-    FLOOR_IS_LAVA("floorislava"),
     SUGGESTIONS("suggestions"),
     BUGS("bugs"),
     CLAN("clan"),

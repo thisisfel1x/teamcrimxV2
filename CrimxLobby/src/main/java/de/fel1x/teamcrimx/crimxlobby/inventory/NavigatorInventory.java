@@ -100,12 +100,6 @@ public final class NavigatorInventory {
                 line(Messages.hl("Kit-Fähigkeiten"), " und geladener"),
                 line(Messages.hl("MLG-Action"), " um den Sieg")
         }, "MlgWars", "TeamMlgWars", "Labor"),
-        FLOOR_IS_LAVA("TheFloorIsLava", NamedTextColor.RED, 2, 6, Spawn.FLOOR_IS_LAVA, Material.LAVA_BUCKET, new Component[]{
-                line("Erfinde ", Messages.hl("Taktiken"), " und equipe dich,"),
-                line("um der steigenden ", Messages.hl("Lava"), " zu entkommen"),
-                line("und dich gegen Spieler zu behaupten"),
-                Component.empty(), LEGACY_NOTE
-        }, "FloorIsLava"),
         BEDWARS("BedWars", NamedTextColor.RED, 2, 5, Spawn.BEDWARS, Material.RED_BED, new Component[]{
                 line("Klassisches BedWars mit ", Messages.hl("Bronze"), ","),
                 line(Messages.hl("Eisen"), " und ", Messages.hl("Gold"), ". Zerstöre die Betten"),

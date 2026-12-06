@@ -19,7 +19,7 @@ Diese Datei beschreibt, wie das Projekt aufgebaut ist und wie hier Code geschrie
 | `dev/1.19` | Alter Stand (Maven, Paper 1.19, CloudNet v3), nur noch Referenz |
 | `master` | Letzter Release des alten Stands |
 | `feature/game-framework` | Letzter Stand mit CloudNet und einer Runde pro Server (Rückfallebene) |
-| `feat/new-cloud-system` | Umbau: mehrere Matches pro Server, FloorIsLava neu, eigenes Cloud-System |
+| `feat/new-cloud-system` | Umbau: mehrere Matches pro Server (ForceItemBattle bleibt bei einer Runde pro Server) |
 | `ws/<paket>` | Ein Arbeitspaket des Umbaus in einem eigenen Worktree, wird nach `feat/new-cloud-system` gemergt |
 
 ## Roadmap (Branch `feat/new-cloud-system`)
@@ -41,7 +41,7 @@ teamcrimxV2/
 ├── ForceItemBattle/   ForceItemBattle (Paper-Plugin mit Bootstrapper), übernommen aus dem eigenen Repo
 ├── Keksturm/          Team-Strategiespiel (Cookies, Maschinen, Turm) auf AdvancedSlimePaper
 ├── CrimxUtils/        Admin-Werkzeuge für jeden Server: Weltverwaltung (/world, wie Multiverse)
-├── CaptureTheFlag/, FloorIsLava2/   Alter 1.19-Code, NICHT im Build, noch nicht migriert
+├── CaptureTheFlag/    Alter 1.19-Code, NICHT im Build, noch nicht migriert
 ├── gradle/libs.versions.toml   Alle Versionen
 ├── build.gradle.kts / settings.gradle.kts
 └── CLAUDE.md, README.md
@@ -329,7 +329,8 @@ Die ausführliche Anleitung (CloudNet-Tasks, Templates, LuckPerms, jedes Plugin,
 
 ## Offene Punkte
 
-- CaptureTheFlag und FloorIsLava2 sind noch auf dem 1.19-Stand und nicht im Build.
+- CaptureTheFlag ist noch auf dem 1.19-Stand und nicht im Build.
+- FloorIsLava ist entfernt (Entscheidung Dezember 2026), ForceItemBattle bleibt bei einer Runde pro Server (Performance).
 - CaptureTheFlag kann bei der Migration ebenfalls `crimxpaper.world.SlimeMaps` nutzen.
 - Redis nur, falls Live-Updates zwischen Servern nötig werden – dann als weitere `NetworkBridge`-Implementierung bzw. Pub/Sub.
 - Kein eigenes Cloud-System; CloudNet bleibt.

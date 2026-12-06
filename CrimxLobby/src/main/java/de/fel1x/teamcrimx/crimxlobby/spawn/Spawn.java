@@ -25,7 +25,6 @@ public enum Spawn {
     BEDWARS("BedWars", Material.SANDSTONE, Category.NAVIGATOR, false),
     FORCE_ITEM_BATTLE("ForceItemBattle", Material.GLOW_ITEM_FRAME, Category.NAVIGATOR, false),
     KEKSTURM("Keksturm", Material.BRICKS, Category.NAVIGATOR, false),
-    FLOOR_IS_LAVA("TheFloorIsLava", Material.LAVA_BUCKET, Category.NAVIGATOR, true),
     CAPTURE_THE_FLAG("CaptureTheFlag", Material.BLUE_BANNER, Category.NAVIGATOR, true);
 
     /** Groups of the setup menu, one row each */

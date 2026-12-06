@@ -4,7 +4,7 @@
 set -euo pipefail
 
 if [[ $# -ne 1 || ! "$1" =~ ^[a-z0-9-]+$ ]]; then
-    echo "Usage: $0 <package>   (e.g. match-framework, network-lobby, cloud, bedwars, keksturm, mlgwars, bingo, floorislava)" >&2
+    echo "Usage: $0 <package>   (e.g. match-framework, network-lobby, cloud, bedwars, keksturm, mlgwars, bingo)" >&2
     exit 1
 fi
 

@@ -34,5 +34,5 @@ include("Keksturm")
 // Admin utilities for every server (world management)
 include("CrimxUtils")
 
-// CaptureTheFlag and FloorIsLava2 still contain the old Maven based 1.19 sources.
-// They are intentionally not part of the build until they are migrated.
+// CaptureTheFlag still contains the old Maven based 1.19 sources.
+// It is intentionally not part of the build until it is migrated.

@@ -16,7 +16,7 @@ Minecraft-Minigames-Netzwerk für Paper 26.3 (Java 25) auf CloudNet v4 (4.0.0-RC
 | `CrimxUtils` | Admin-Werkzeuge für jeden Server: Welten erstellen, laden, entladen und dorthin teleportieren (`/world`). |
 | `Keksturm` | Team-Strategiespiel auf AdvancedSlimePaper: Cookies sammeln, Maschinen und Upgrades kaufen, den eigenen Turm als Erstes füllen. Maps als Slime-Welten in MongoDB. |
 
-`CaptureTheFlag` und `FloorIsLava2` enthalten noch den alten 1.19-Stand und sind nicht Teil des Builds.
+`CaptureTheFlag` enthält noch den alten 1.19-Stand und ist nicht Teil des Builds.
 
 ## Bauen
 
