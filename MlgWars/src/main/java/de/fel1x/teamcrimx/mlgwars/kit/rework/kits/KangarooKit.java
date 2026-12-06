@@ -9,9 +9,8 @@ import de.fel1x.teamcrimx.mlgwars.utils.MlgActionbar;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.Component;
 import de.fel1x.teamcrimx.crimxpaper.utils.ProgressBar;
-import de.fel1x.teamcrimx.mlgwars.MlgWars;
+import de.fel1x.teamcrimx.mlgwars.MlgWarsMatch;
 import de.fel1x.teamcrimx.mlgwars.kit.rework.Kit;
-import org.bukkit.Bukkit;
 import org.bukkit.Sound;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -22,24 +21,18 @@ public class KangarooKit extends Kit {
 
     private boolean hasDelay;
     private int timer;
-    private int taskId = -1;
 
-    public KangarooKit(Player player, MlgWars mlgWars) {
-        super(player, mlgWars);
+    public KangarooKit(Player player, MlgWarsMatch match) {
+        super(player, match);
     }
 
     @Override
     public void initializeKit() {
         super.initializeKit();
         this.hasDelay = false;
-        Bukkit.getScheduler().runTaskLater(this.mlgWars, () -> this.player.setAllowFlight(true), 20L);
+        this.match.tasks().later(() -> this.player.setAllowFlight(true), 20L);
     }
 
-    @Override
-    public void disableKit() {
-        super.disableKit();
-        Bukkit.getScheduler().cancelTask(this.taskId);
-    }
 
     @Override
     protected void onInteract(PlayerInteractEvent event) {
@@ -68,7 +61,7 @@ public class KangarooKit extends Kit {
 
         this.gamePlayer.setActionbarOverridden(true);
         this.runKangarooTask();
-        this.taskId = Bukkit.getScheduler().scheduleSyncRepeatingTask(this.mlgWars, this::runKangarooTask, 0L, 20L);
+        this.runTaskTimer(0L, 20L);
     }
 
     public void runKangarooTask() {
@@ -78,7 +71,7 @@ public class KangarooKit extends Kit {
         if(this.timer <= 0) {
             this.gamePlayer.getMlgActionbar().sendActionbar(this.player, MlgActionbar.status("Känguru", NamedTextColor.GREEN,
                     Component.text("Bereit", NamedTextColor.GREEN)));
-            Bukkit.getScheduler().cancelTask(this.taskId);
+            this.cancel();
             this.hasDelay = false;
             this.player.setAllowFlight(true);
             this.gamePlayer.setActionbarOverridden(false);
@@ -89,5 +82,6 @@ public class KangarooKit extends Kit {
 
     @Override
     public void run() {
+        this.runKangarooTask();
     }
 }

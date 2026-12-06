@@ -3,6 +3,7 @@ package de.fel1x.teamcrimx.mlgwars.listener;
 import de.fel1x.teamcrimx.crimxapi.text.Prefix;
 import de.fel1x.teamcrimx.crimxpaper.game.chat.GameChatRules;
 import de.fel1x.teamcrimx.mlgwars.MlgWars;
+import de.fel1x.teamcrimx.mlgwars.MlgWarsMatch;
 import de.fel1x.teamcrimx.mlgwars.gamestate.Gamestate;
 import de.fel1x.teamcrimx.mlgwars.objects.GamePlayer;
 import net.kyori.adventure.text.Component;
@@ -24,8 +25,10 @@ public final class MlgWarsChatRules implements GameChatRules {
         this.mlgWars = mlgWars;
     }
 
+    // every rule asks the match of the player; the match manager limits the receivers to that match
     private @Nullable GamePlayer gamePlayer(Player player) {
-        return this.mlgWars.getData().getGamePlayers().get(player.getUniqueId());
+        MlgWarsMatch match = this.mlgWars.getMatch(player);
+        return match != null ? match.getData().get(player) : null;
     }
 
     @Override
@@ -35,12 +38,24 @@ public final class MlgWarsChatRules implements GameChatRules {
 
     @Override
     public boolean isRunning() {
-        return this.mlgWars.getGamestateHandler().isRunning();
+        return false;
+    }
+
+    @Override
+    public boolean isRunning(Player player) {
+        MlgWarsMatch match = this.mlgWars.getMatch(player);
+        return match != null && match.getGamestateHandler().isRunning();
     }
 
     @Override
     public boolean isEnding() {
-        return this.mlgWars.getGamestateHandler().getGamestate() == Gamestate.ENDING;
+        return false;
+    }
+
+    @Override
+    public boolean isEnding(Player player) {
+        MlgWarsMatch match = this.mlgWars.getMatch(player);
+        return match != null && match.getGamestateHandler().getGamestate() == Gamestate.ENDING;
     }
 
     @Override
@@ -50,7 +65,8 @@ public final class MlgWarsChatRules implements GameChatRules {
 
     @Override
     public boolean isPlaying(Player player) {
-        return this.mlgWars.getData().getPlayers().contains(player);
+        MlgWarsMatch match = this.mlgWars.getMatch(player);
+        return match != null && match.getData().getPlayers().contains(player);
     }
 
     @Override

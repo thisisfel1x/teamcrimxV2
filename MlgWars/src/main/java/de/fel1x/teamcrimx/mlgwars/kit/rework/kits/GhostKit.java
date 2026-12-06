@@ -9,7 +9,7 @@ import de.fel1x.teamcrimx.mlgwars.utils.MlgActionbar;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.Component;
 import de.fel1x.teamcrimx.crimxpaper.utils.ProgressBar;
-import de.fel1x.teamcrimx.mlgwars.MlgWars;
+import de.fel1x.teamcrimx.mlgwars.MlgWarsMatch;
 import de.fel1x.teamcrimx.mlgwars.kit.rework.Kit;
 import dev.triumphteam.gui.builder.item.ItemBuilder;
 import org.bukkit.*;
@@ -28,8 +28,8 @@ public class GhostKit extends Kit {
     private boolean active = false;
     private boolean debugFlag = false;
 
-    public GhostKit(Player player, MlgWars mlgWars) {
-        super(player, mlgWars);
+    public GhostKit(Player player, MlgWarsMatch match) {
+        super(player, match);
     }
 
     @Override
@@ -41,7 +41,7 @@ public class GhostKit extends Kit {
     @Override
     public @Nullable ItemStack getInteractionItemStack() {
         return ItemBuilder.from(Material.POTION)
-                .name(this.mlgWars.miniMessage().deserialize("<white>Trank der Unsichtbarkeit"))
+                .name(this.match.miniMessage().deserialize("<white>Trank der Unsichtbarkeit"))
                 .glow()
                 .pdc(persistentDataContainer -> persistentDataContainer.set(new NamespacedKey(this.mlgWars, "KIT"),
                         PersistentDataType.STRING, this.getClass().getName()))
@@ -70,7 +70,7 @@ public class GhostKit extends Kit {
         this.player.getWorld().playSound(this.player.getLocation(), Sound.ENTITY_VILLAGER_WORK_CLERIC, 1f, 1f);
         this.gamePlayer.setActionbarOverridden(true);
 
-        this.runTaskTimer(this.mlgWars, 0L, 5L);
+        this.runTaskTimer(0L, 5L);
     }
 
     @EventHandler

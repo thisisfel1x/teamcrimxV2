@@ -29,10 +29,10 @@ import java.util.Locale;
 import java.util.logging.Level;
 
 /**
- * Setup of the waiting lobby and the maps. {@code /setup} toggles the setup mode, in which the
- * server is not joinable through quick join and nothing is protected.
+ * Setup of the waiting lobby and the maps, only on a setup server ({@code setup-server: true} or
+ * started with {@code /setupserver mlgwars}), which plays no rounds and protects nothing.
  * <pre>
- * /setup setlobby | settop &lt;1-3&gt;
+ * /setup setlobby | settop &lt;1-3&gt; | lobbyimport   lobbyimport copies the lobby world for the matches
  * /setup import &lt;ordner&gt; &lt;map&gt; &lt;größe&gt;   world folder of the server -&gt; slime world + map
  * /setup migrate                           maps of the old version (plugins/MlgWars/maps/*.yml)
  * /setup list | info &lt;map&gt;
@@ -42,11 +42,12 @@ import java.util.logging.Level;
  * /setup setloc &lt;map&gt; &lt;loc1|loc2&gt; | setmiddle &lt;map&gt; &lt;middle1|middle2&gt;
  * /setup builder &lt;map&gt; &lt;name&gt;
  * </pre>
- * Positions are set while standing in the world of the map. Changes take effect after a restart.
+ * Positions are set while standing in the world of the map. Game servers read the maps when they
+ * start, changes are used by servers started afterwards.
  */
 public class SetupCommand implements TabExecutor {
 
-    private static final List<String> SUB_COMMANDS = List.of("setlobby", "settop", "import", "migrate", "list", "info", "edit",
+    private static final List<String> SUB_COMMANDS = List.of("setlobby", "settop", "lobbyimport", "import", "migrate", "list", "info", "edit",
             "saveworld", "setspawn", "setspectator", "setloc", "setmiddle", "builder");
     private static final List<String> MAP_COMMANDS = List.of("info", "edit", "saveworld", "setspawn", "setspectator", "setloc",
             "setmiddle", "builder");
@@ -62,14 +63,13 @@ public class SetupCommand implements TabExecutor {
         if (!(sender instanceof Player player)) {
             return true;
         }
-        if (args.length == 0) {
-            this.mlgWars.setInSetup(!this.mlgWars.isInSetup());
-            player.sendMessage(Messages.info(Prefix.MLGWARS, "Der Setup-Modus ist nun ",
-                    Messages.hl(this.mlgWars.isInSetup() ? "aktiviert" : "deaktiviert")));
+        if (!this.mlgWars.isSetupServer()) {
+            player.sendMessage(Messages.error(Prefix.MLGWARS, "Das Setup geht nur auf einem Setup-Server (",
+                    Messages.hl("/setupserver mlgwars"), " in der Lobby)"));
             return true;
         }
-        if (!this.mlgWars.isInSetup()) {
-            player.sendMessage(Messages.error(Prefix.MLGWARS, "Aktiviere zuerst den Setup-Modus mit /setup"));
+        if (args.length == 0) {
+            player.sendMessage(usage("<" + String.join("|", SUB_COMMANDS) + ">"));
             return true;
         }
 
@@ -82,6 +82,7 @@ public class SetupCommand implements TabExecutor {
                 player.sendMessage(place < 1 || place > 3 ? usage("settop <1-3>")
                         : this.saved("TOP" + place, this.mlgWars.getLobbyWorld().saveLocation("TOP" + place, player.getLocation())));
             }
+            case "lobbyimport" -> this.importLobby(player);
             case "import" -> this.importMap(player, args);
             case "migrate" -> {
                 player.sendMessage(Messages.info(Prefix.MLGWARS, "Die alten Maps werden importiert"));
@@ -111,6 +112,25 @@ public class SetupCommand implements TabExecutor {
             }
         }
         return true;
+    }
+
+    /**
+     * Saves the lobby world and stores it in the database for the waiting lobbies of the matches.
+     */
+    private void importLobby(Player player) {
+        String worldName = this.mlgWars.getLobbyWorld().getWorldName();
+        if (worldName == null) {
+            player.sendMessage(Messages.error(Prefix.MLGWARS, "Setze zuerst den Spawn der Wartelobby mit ", Messages.hl("/setup setlobby")));
+            return;
+        }
+        World world = Bukkit.getWorld(worldName);
+        if (world != null) {
+            world.save();
+        }
+        player.sendMessage(Messages.info(Prefix.MLGWARS, "Die Wartelobby ", Messages.hl(worldName), " wird übernommen"));
+        Tasks.async(() -> this.mlgWars.getLobbies().importFolder(), imported -> player.sendMessage(imported
+                ? Messages.success(Prefix.MLGWARS, "Die Wartelobby wurde übernommen, neue Matches nutzen sie")
+                : Messages.error(Prefix.MLGWARS, "Die Wartelobby konnte nicht übernommen werden, siehe Konsole")));
     }
 
     private void importMap(Player player, String[] args) {

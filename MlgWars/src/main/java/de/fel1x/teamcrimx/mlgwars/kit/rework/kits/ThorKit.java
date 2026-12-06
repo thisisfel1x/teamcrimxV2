@@ -8,7 +8,7 @@ import de.fel1x.teamcrimx.crimxapi.text.Messages;
 import de.fel1x.teamcrimx.mlgwars.utils.MlgActionbar;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.Component;
-import de.fel1x.teamcrimx.mlgwars.MlgWars;
+import de.fel1x.teamcrimx.mlgwars.MlgWarsMatch;
 import de.fel1x.teamcrimx.mlgwars.gamestate.Gamestate;
 import de.fel1x.teamcrimx.mlgwars.kit.rework.Kit;
 import dev.triumphteam.gui.builder.item.ItemBuilder;
@@ -36,8 +36,8 @@ import java.util.stream.Collectors;
 
 public class ThorKit extends Kit {
 
-    public ThorKit(Player player, MlgWars mlgWars) {
-        super(player, mlgWars);
+    public ThorKit(Player player, MlgWarsMatch match) {
+        super(player, match);
     }
 
     @Override
@@ -49,7 +49,7 @@ public class ThorKit extends Kit {
     @Override
     public @Nullable ItemStack getInteractionItemStack() {
         return ItemBuilder.from(Material.GOLDEN_AXE)
-                .name(this.mlgWars.miniMessage().deserialize("<rainbow>Thors Axt LOLOLOLOLOL"))
+                .name(this.match.miniMessage().deserialize("<rainbow>Thors Axt LOLOLOLOLOL"))
                 .enchant(Enchantment.SHARPNESS)
                 .unbreakable()
                 .pdc(persistentDataContainer -> persistentDataContainer.set(new NamespacedKey(this.mlgWars, "KIT"),
@@ -69,7 +69,7 @@ public class ThorKit extends Kit {
 
     @Override
     protected void onInteract(PlayerInteractEvent event) {
-        if(this.mlgWars.getGamestateHandler().getGamestate() != Gamestate.INGAME) {
+        if(this.match.getGamestateHandler().getGamestate() != Gamestate.INGAME) {
             return;
         }
 
@@ -103,7 +103,7 @@ public class ThorKit extends Kit {
         if (targetEntity == null) {
             double closestDistance = -1.0;
             for (Player possiblePlayer : targetLocation.getNearbyEntitiesByType(Player.class, 5)) {
-                if(this.mlgWars.getData().getSpectators().contains(possiblePlayer)) {
+                if(this.match.getData().getSpectators().contains(possiblePlayer)) {
                     continue;
                 }
                 double distance = targetLocation.distanceSquared(possiblePlayer.getLocation());

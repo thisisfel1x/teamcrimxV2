@@ -3,6 +3,7 @@ package de.fel1x.teamcrimx.mlgwars.listener;
 import de.fel1x.teamcrimx.crimxapi.text.Messages;
 import de.fel1x.teamcrimx.crimxapi.text.Prefix;
 import de.fel1x.teamcrimx.mlgwars.MlgWars;
+import de.fel1x.teamcrimx.mlgwars.MlgWarsMatch;
 import de.fel1x.teamcrimx.mlgwars.objects.GamePlayer;
 import de.fel1x.teamcrimx.mlgwars.timer.LobbyTimer;
 import org.bukkit.Material;
@@ -30,30 +31,28 @@ public class InteractListener implements Listener {
 
     @EventHandler(priority = EventPriority.LOWEST)
     public void on(PlayerInteractEvent event) {
-        if (this.mlgWars.isInSetup()) {
-            return;
-        }
         Player player = event.getPlayer();
-        GamePlayer gamePlayer = this.mlgWars.getData().getGamePlayers().get(player.getUniqueId());
+        MlgWarsMatch match = this.mlgWars.getMatch(player);
+        GamePlayer gamePlayer = match != null ? match.getData().get(player) : null;
         if (gamePlayer == null) {
+            // no match yet (on the way in) - nothing to touch
+            event.setCancelled(true);
             return;
         }
-
         boolean rightClick = event.getAction().isRightClick() && event.getHand() == EquipmentSlot.HAND;
-
-        switch (this.mlgWars.getGamestateHandler().getGamestate()) {
+        switch (match.getGamestateHandler().getGamestate()) {
+            case PREPARING, DELAY, ENDING -> event.setCancelled(true);
             case IDLE, LOBBY -> {
                 event.setCancelled(true);
                 if (rightClick && event.hasItem()) {
-                    this.handleLobbyItem(player);
+                    this.handleLobbyItem(match, player);
                 }
             }
-            case DELAY, ENDING -> event.setCancelled(true);
             case PREGAME, INGAME -> {
                 if (!gamePlayer.isPlayer()) {
                     event.setCancelled(true);
                     if (rightClick && event.getMaterial() == Material.COMPASS) {
-                        this.mlgWars.getSpectatorInventory().open(player);
+                        match.getSpectatorInventory().open(player);
                     }
                 } else if (rightClick && event.getMaterial() == Material.MUSHROOM_STEW) {
                     this.eatSoup(event, player);
@@ -62,17 +61,18 @@ public class InteractListener implements Listener {
         }
     }
 
-    private void handleLobbyItem(Player player) {
-        boolean locked = this.mlgWars.getLobbyCountdown() <= LobbyTimer.LOCK_SECONDS;
-
+    private void handleLobbyItem(MlgWarsMatch match, Player player) {
+        boolean locked = match.getLobbyCountdown() <= LobbyTimer.LOCK_SECONDS;
         switch (player.getInventory().getHeldItemSlot()) {
             case GamePlayer.SLOT_KIT_SELECTION -> {
                 player.playSound(player.getLocation(), Sound.BLOCK_CHEST_OPEN, 1f, 0.75f);
                 this.mlgWars.getKitInventory().open(player);
             }
             case GamePlayer.SLOT_TEAM_SELECTION -> {
-                player.playSound(player.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_PLACE, 1f, 1.2f);
-                this.mlgWars.getTeamInventory().open(player);
+                if (match.getTeamInventory() != null) {
+                    player.playSound(player.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_PLACE, 1f, 1.2f);
+                    match.getTeamInventory().open(player);
+                }
             }
             case GamePlayer.SLOT_FORCEMAP -> {
                 if (!player.hasPermission("mlgwars.forcemap")) {
@@ -80,23 +80,23 @@ public class InteractListener implements Listener {
                 }
                 if (locked) {
                     player.sendMessage(Messages.error(Prefix.MLGWARS, "Du kannst die Map nicht mehr ändern"));
-                } else if (this.mlgWars.getForcemapInventory() != null) {
-                    this.mlgWars.getForcemapInventory().open(player);
+                } else if (match.getForcemapInventory() != null) {
+                    match.getForcemapInventory().open(player);
                 }
             }
             case GamePlayer.SLOT_MAP_VOTE -> {
-                if (this.mlgWars.getMapVote() != null) {
-                    this.mlgWars.getMapVote().open(player);
+                if (match.getMapVote() != null) {
+                    match.getMapVote().open(player);
                 }
             }
             case GamePlayer.SLOT_MODE_VOTE -> {
-                if (this.mlgWars.getTeamSize() != 1) {
+                if (match.getTeamSize() != 1) {
                     return;
                 }
                 if (locked) {
                     player.sendMessage(Messages.error(Prefix.MLGWARS, "Du kannst nicht mehr abstimmen"));
                 } else {
-                    this.mlgWars.getGameTypeVoteInventory().open(player);
+                    match.getGameTypeVoteInventory().open(player);
                 }
             }
             default -> {

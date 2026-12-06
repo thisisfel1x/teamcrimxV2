@@ -106,7 +106,7 @@ Package-Basis: `de.fel1x.teamcrimx.<modul>`.
 
 ### Match-System (mehrere Runden pro Server)
 
-Umgesetzt für BedWars und Keksturm; MlgWars und Bingo folgen (Pakete in `docs/roadmap/`).
+Umgesetzt für BedWars, Keksturm und MlgWars; Bingo folgt (Paket in `docs/roadmap/`).
 
 - **CrimxAPI `match`:** `MatchService` (Registry `matches`, Heartbeat 10 s, nach 30 s veraltet), `MatchAssignmentService` (`match_assignments`: Zuweisung vor dem Verbinden, 30 s), `MatchIds` (`counters`), `MatchRouter` (einziger Weg in ein Match; liegt der Spieler schon auf dem Server, geht eine Server-Nachricht `crimx:match-assign` über `NetworkBridge#sendServerMessage` raus), `MatchInfo#ofServer` für Server ohne Matches. Freunde, Party, JoinMe und Lobby-Menüs arbeiten mit Match-IDs.
 - **CrimxPaper `game.match`:** Ein Spiel implementiert `MatchGame<M>` und erzeugt `GameMatch`-Unterklassen; der `MatchManager` (einer pro Server) nimmt Spieler an (Zuweisung → Rejoin → offenes Match → neues Match der `defaultSpec` → Lobby), versteckt Spieler anderer Matches, leitet Chat und Todesmeldungen ins Match, schließt leere Matches, recycelt den Server nach `matches.recycle-after` Matches und veröffentlicht `matches`, `match-capacity`, `match-count`.
@@ -121,9 +121,13 @@ BedWars, Keksturm und MlgWars bieten in der Wartelobby ein Map-Voting an: die zu
 
 ### MlgWars (`mlgwars`)
 
-Läuft auf **AdvancedSlimePaper**. Maps stehen in `mlgwars_maps` (Größe, Erbauer, Positionen ohne Welt), ihre Welten als Slime-Welten im GridFS-Bucket `mlgwars_worlds`; geladen wird schreibgeschützt und asynchron, bis dahin ist der Server nicht betretbar.
+Läuft auf **AdvancedSlimePaper**. Maps stehen in `mlgwars_maps` (Größe, Erbauer, Positionen ohne Welt), ihre Welten als Slime-Welten im GridFS-Bucket `mlgwars_worlds`; der Server liest jede Welt einmal und lädt pro Runde eine Kopie. Mehrere Runden pro Server (`matches.max`, Match-System).
 
-`MlgWars` (Hauptklasse, Spielablauf), `Data` (Rundenzustand), `timer` (Idle → Lobby → Delay → PreGame → InGame → Ending), `maphandler` (`MapManager` mit Forcemap, `MapRepository`, `ChestFiller`, Spielmodi unter `gametype`), `objects` (`GamePlayer`, `MlgWarsTeam`, `GameMap`), `stats` (`StatsService`), `kit/rework` (Kit-Framework + 20 Kits), `inventories`, `listener`, `scoreboard`, `commands`, `utils` (`WinDetection`, …).
+`MlgWars` (Hauptklasse: Map-Verwaltung, Kits, `MatchManager`, Listener mit `getMatch(player|world|entity)`), `MlgWarsMatch` (eine Runde: Map mit Forcemap und Voting, Wartelobby, Teams, Timer, Spielmodus, Rejoin als Zuschauer), `Data` (Rundenzustand eines Matches), `timer` (Idle → Lobby → Delay → PreGame → InGame → Ending), `maphandler` (`MapManager` mit Forcemap, `MapRepository`, `ChestFiller`, Spielmodi unter `gametype`), `objects` (`GamePlayer`, `MlgWarsTeam`, `GameMap`), `stats` (`StatsService`), `kit/rework` (Kit-Framework + 20 Kits, Tasks über `match.tasks()`), `inventories`, `listener`, `scoreboard`, `commands`, `utils` (`WinDetection`, `MatchRunnable`, …).
+
+- Solo oder Team aus der Property `team` des Matches (QuickJoin `mlgwars-solo`/`mlgwars-team`), sonst `default-mode`; zufällige vollständige Map dieses Modus, Property `map` erzwingt eine.
+- Wer eine laufende Runde verlässt, kommt nur als Zuschauer zurück.
+- Setup nur auf einem Setup-Server (`setup-server: true` oder `/setupserver mlgwars`): `/setup …`, Wartelobby danach mit `/setup lobbyimport` nach `mlgwars_lobby`.
 
 ### Bingo (`bingo`)
 
@@ -285,7 +289,7 @@ Die ausführliche Anleitung (CloudNet-Tasks, Templates, LuckPerms, jedes Plugin,
 - Datenbank: `plugins/CrimxAPI/config.yml` (`mongodb.uri`, `mongodb.database`, `lobby-tasks`, `game-idle-minutes`).
 - Spiel-Tasks in CloudNet mit `minServiceCount: 0`; die Queue der Lobby startet Server bei Bedarf.
 - Lobby einrichten: Welten mit `/world` (CrimxUtils, z. B. `create lobby void`), dann `/setup` in der Lobby. Das Menü zeigt alle Positionen (gesetzt/fehlt, Welt, Koordinaten); Linksklick setzt, Rechtsklick teleportiert, Shift-Rechtsklick entfernt. NPCs spawnen sofort neu, „Markierungen“ zeigt schwebende Beschriftungen. Kurzformen: `/setup <POSITION>`, `/setup tp|remove <POSITION>`, `/setup markers`, `/setup check`, `/setup npcs`.
-- Setup ohne Config-Änderung: `/setupserver <mlgwars|bingo|bedwars|forceitembattle|keksturm>` in der Lobby (Permission `crimxlobby.setupserver`) startet einen Server mit der Start-Property `setup: true`. Er spielt keine Runden, die QuickJoin nutzt ihn nie, der Admin wird verbunden, sobald er läuft; leer beendet er sich nach `setup-idle-minutes` (CrimxAPI-Config). BedWars/Keksturm laufen dann als Setup-Server, MlgWars/Bingo/ForceItemBattle starten mit aktivem `/setup`-Modus.
+- Setup ohne Config-Änderung: `/setupserver <mlgwars|bingo|bedwars|forceitembattle|keksturm>` in der Lobby (Permission `crimxlobby.setupserver`) startet einen Server mit der Start-Property `setup: true`. Er spielt keine Runden, die QuickJoin nutzt ihn nie, der Admin wird verbunden, sobald er läuft; leer beendet er sich nach `setup-idle-minutes` (CrimxAPI-Config). BedWars/Keksturm/MlgWars laufen dann als Setup-Server, Bingo/ForceItemBattle starten mit aktivem `/setup`-Modus.
 
 ## MongoDB-Collections
 
@@ -316,7 +320,7 @@ Die ausführliche Anleitung (CloudNet-Tasks, Templates, LuckPerms, jedes Plugin,
 | `matches` | Laufende Matches aller Server (`server`, `task`, `variant`, `map`, `state`, `players`, `spectators`, `maxPlayers`, `motd`, `properties`, `updatedAt` mit TTL) |
 | `match_assignments` | Zuweisung eines Spielers an ein Match vor dem Verbinden (`_id` = UUID, `server`, `matchId`, `role`, `expiresAt` mit TTL) |
 | `counters` | Zähler der Match-IDs (`_id` = `match:<Task>`) |
-| `bedwars_lobby.*`, `keksturm_lobby.*` | GridFS-Buckets mit der Wartelobby von BedWars bzw. Keksturm als Slime-Welt |
+| `bedwars_lobby.*`, `keksturm_lobby.*`, `mlgwars_lobby.*` | GridFS-Buckets mit der Wartelobby von BedWars, Keksturm bzw. MlgWars als Slime-Welt |
 
 ## Offene Punkte
 

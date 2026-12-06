@@ -10,7 +10,7 @@ import de.fel1x.teamcrimx.mlgwars.utils.MlgActionbar;
 import com.destroystokyo.paper.MaterialTags;
 import com.destroystokyo.paper.ParticleBuilder;
 import de.fel1x.teamcrimx.crimxpaper.utils.ItemBuilder;
-import de.fel1x.teamcrimx.mlgwars.MlgWars;
+import de.fel1x.teamcrimx.mlgwars.MlgWarsMatch;
 import de.fel1x.teamcrimx.mlgwars.kit.rework.Kit;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -23,7 +23,7 @@ import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.scheduler.BukkitRunnable;
+import de.fel1x.teamcrimx.mlgwars.utils.MatchRunnable;
 import org.bukkit.util.BoundingBox;
 import org.jetbrains.annotations.Nullable;
 
@@ -31,8 +31,8 @@ public class ChickenBridge extends Kit {
 
     private final Material[] concreteTypes = MaterialTags.CONCRETES.getValues().toArray(new Material[0]);
 
-    public ChickenBridge(Player player, MlgWars mlgWars) {
-        super(player, mlgWars);
+    public ChickenBridge(Player player, MlgWarsMatch match) {
+        super(player, match);
     }
 
     @Override
@@ -65,7 +65,7 @@ public class ChickenBridge extends Kit {
         event.setCancelled(true);
 
         Egg egg = this.player.launchProjectile(Egg.class);
-        new BukkitRunnable() {
+        new MatchRunnable() {
             @Override
             public void run() {
                 if(egg.isDead() || !egg.isValid() || egg.getLocation().getY() < 0) {
@@ -98,7 +98,7 @@ public class ChickenBridge extends Kit {
                     }
                 }
             }
-        }.runTaskTimer(this.mlgWars, 0L, 0L);
+        }.start(this.match.tasks(), 0L, 0L);
     }
 
     @Deprecated

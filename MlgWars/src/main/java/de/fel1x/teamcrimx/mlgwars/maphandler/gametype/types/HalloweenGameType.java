@@ -1,8 +1,7 @@
 package de.fel1x.teamcrimx.mlgwars.maphandler.gametype.types;
 
 import de.fel1x.teamcrimx.crimxpaper.utils.Cuboid;
-import de.fel1x.teamcrimx.mlgwars.MlgWars;
-import de.fel1x.teamcrimx.mlgwars.enums.Spawns;
+import de.fel1x.teamcrimx.mlgwars.MlgWarsMatch;
 import dev.triumphteam.gui.builder.item.ItemBuilder;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
@@ -11,7 +10,7 @@ import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Player;
-import org.bukkit.scheduler.BukkitRunnable;
+import de.fel1x.teamcrimx.mlgwars.utils.MatchRunnable;
 
 public class HalloweenGameType extends SoloGameType {
 
@@ -31,8 +30,8 @@ public class HalloweenGameType extends SoloGameType {
             Material.DEEPSLATE_EMERALD_ORE
     };
 
-    public HalloweenGameType(MlgWars mlgWars) {
-        super(mlgWars);
+    public HalloweenGameType(MlgWarsMatch match) {
+        super(match);
     }
 
     @Override
@@ -44,18 +43,18 @@ public class HalloweenGameType extends SoloGameType {
     public void gameInit() {
         super.gameInit();
 
-        for (Player player : this.mlgWars.getData().getPlayers()) {
+        for (Player player : this.match.getData().getPlayers()) {
             player.getInventory().setHelmet(ItemBuilder.from(Material.JACK_O_LANTERN)
                     .enchant(Enchantment.BINDING_CURSE)
                     .build());
         }
 
-        World arena = Spawns.SPECTATOR.getLocation().getWorld();
+        World arena = this.match.getSpectatorSpawn().getWorld();
         if(arena == null) {
             return;
         }
 
-        new BukkitRunnable() {
+        new MatchRunnable() {
             @Override
             public void run() {
 
@@ -65,7 +64,7 @@ public class HalloweenGameType extends SoloGameType {
                     this.cancel();
                 }
             }
-        }.runTaskTimer(this.mlgWars, 0L, 0L);
+        }.start(this.match.tasks(), 0L, 1L);
     }
 
     @Override
@@ -75,7 +74,7 @@ public class HalloweenGameType extends SoloGameType {
         this.gameTick++;
 
         if(this.gameTick % 10 == 0) {
-            for (Player player : this.mlgWars.getData().getPlayers()) {
+            for (Player player : this.match.getData().getPlayers()) {
                 if(player.isDead() || !player.isValid() || !player.isOnline()) {
                     continue;
                 }

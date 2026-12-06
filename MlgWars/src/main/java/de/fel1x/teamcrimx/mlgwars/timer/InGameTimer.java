@@ -1,8 +1,8 @@
 package de.fel1x.teamcrimx.mlgwars.timer;
 
-import de.fel1x.teamcrimx.crimxpaper.game.timer.GameTimer;
+import de.fel1x.teamcrimx.crimxpaper.game.match.MatchTimer;
 import de.fel1x.teamcrimx.mlgwars.Data;
-import de.fel1x.teamcrimx.mlgwars.MlgWars;
+import de.fel1x.teamcrimx.mlgwars.MlgWarsMatch;
 import de.fel1x.teamcrimx.mlgwars.gamestate.Gamestate;
 import de.fel1x.teamcrimx.mlgwars.objects.GamePlayer;
 import org.bukkit.Location;
@@ -11,23 +11,23 @@ import org.bukkit.entity.Player;
 /**
  * The fight. Runs the game type logic once per second.
  */
-public class InGameTimer extends GameTimer<MlgWars, Gamestate> {
+public class InGameTimer extends MatchTimer<MlgWarsMatch, Gamestate> {
 
-    public InGameTimer(MlgWars mlgWars) {
-        super(mlgWars, Gamestate.INGAME, 20L);
+    public InGameTimer(MlgWarsMatch match) {
+        super(match, Gamestate.INGAME, 20L);
     }
 
     @Override
     protected void tick() {
-        this.plugin.getGameType().gameTick();
-        updatePlayers(this.plugin);
+        this.match.getGameType().gameTick();
+        updatePlayers(this.match);
     }
 
     /**
      * Refreshes the action bar and lets every compass point to the nearest enemy.
      */
-    static void updatePlayers(MlgWars mlgWars) {
-        Data data = mlgWars.getData();
+    static void updatePlayers(MlgWarsMatch match) {
+        Data data = match.getData();
         for (Player player : data.getPlayers()) {
             GamePlayer gamePlayer = data.getGamePlayers().get(player.getUniqueId());
             if (!gamePlayer.isActionbarOverridden()) {

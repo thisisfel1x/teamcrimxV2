@@ -7,7 +7,7 @@ import de.fel1x.teamcrimx.crimxapi.text.Prefix;
 import de.fel1x.teamcrimx.crimxapi.text.Messages;
 import de.fel1x.teamcrimx.mlgwars.utils.MlgActionbar;
 import de.fel1x.teamcrimx.crimxpaper.utils.ItemBuilder;
-import de.fel1x.teamcrimx.mlgwars.MlgWars;
+import de.fel1x.teamcrimx.mlgwars.MlgWarsMatch;
 import de.fel1x.teamcrimx.mlgwars.kit.rework.Kit;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -30,8 +30,8 @@ public class ExploderKit extends Kit {
 
     private final List<Block> tntBlocks;
 
-    public ExploderKit(Player player, MlgWars mlgWars) {
-        super(player, mlgWars);
+    public ExploderKit(Player player, MlgWarsMatch match) {
+        super(player, match);
 
         this.tntBlocks = new ArrayList<>();
     }

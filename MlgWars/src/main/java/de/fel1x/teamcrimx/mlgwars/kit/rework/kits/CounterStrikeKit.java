@@ -8,7 +8,7 @@ import de.fel1x.teamcrimx.crimxapi.text.Prefix;
 import de.fel1x.teamcrimx.crimxapi.text.Messages;
 import de.fel1x.teamcrimx.mlgwars.utils.MlgActionbar;
 import com.destroystokyo.paper.ParticleBuilder;
-import de.fel1x.teamcrimx.mlgwars.MlgWars;
+import de.fel1x.teamcrimx.mlgwars.MlgWarsMatch;
 import de.fel1x.teamcrimx.mlgwars.kit.rework.Kit;
 import dev.triumphteam.gui.builder.item.ItemBuilder;
 import net.kyori.adventure.text.Component;
@@ -25,14 +25,14 @@ import org.bukkit.metadata.FixedMetadataValue;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
-import org.bukkit.scheduler.BukkitRunnable;
+import de.fel1x.teamcrimx.mlgwars.utils.MatchRunnable;
 
 import java.util.concurrent.atomic.AtomicInteger;
 
 public class CounterStrikeKit extends Kit {
 
-    public CounterStrikeKit(Player player, MlgWars mlgWars) {
-        super(player, mlgWars);
+    public CounterStrikeKit(Player player, MlgWarsMatch match) {
+        super(player, match);
     }
 
     @Override
@@ -119,7 +119,7 @@ public class CounterStrikeKit extends Kit {
 
         if(snowball.hasMetadata("FLASH")) {
             AtomicInteger atomicInteger = new AtomicInteger(20);
-            new BukkitRunnable() {
+            new MatchRunnable() {
                 @Override
                 public void run() {
                     player.getWorld().spawn(snowball.getLocation().clone().add(0, 1, 0), Firework.class, firework -> {
@@ -140,10 +140,10 @@ public class CounterStrikeKit extends Kit {
                         this.cancel();
                     }
                 }
-            }.runTaskTimer(this.mlgWars, 0L, 10L);
+            }.start(this.match.tasks(), 0L, 10L);
         } else if(snowball.hasMetadata("SMOKE")) {
             AtomicInteger atomicInteger = new AtomicInteger(20);
-            new BukkitRunnable() {
+            new MatchRunnable() {
                 @Override
                 public void run() {
                     new ParticleBuilder(Particle.EXPLOSION_EMITTER)
@@ -161,7 +161,7 @@ public class CounterStrikeKit extends Kit {
                         this.cancel();
                     }
                 }
-            }.runTaskTimer(this.mlgWars, 0L, 10L);
+            }.start(this.match.tasks(), 0L, 10L);
         }
 
     }

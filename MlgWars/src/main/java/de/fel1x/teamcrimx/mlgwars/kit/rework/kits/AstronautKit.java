@@ -8,7 +8,7 @@ import de.fel1x.teamcrimx.crimxapi.text.Messages;
 import de.fel1x.teamcrimx.mlgwars.utils.MlgActionbar;
 import de.fel1x.teamcrimx.crimxpaper.utils.ItemBuilder;
 import de.fel1x.teamcrimx.crimxpaper.utils.ProgressBar;
-import de.fel1x.teamcrimx.mlgwars.MlgWars;
+import de.fel1x.teamcrimx.mlgwars.MlgWarsMatch;
 import de.fel1x.teamcrimx.mlgwars.kit.rework.Kit;
 import de.fel1x.teamcrimx.mlgwars.kit.rework.KitRegistry;
 import net.kyori.adventure.text.Component;
@@ -37,8 +37,8 @@ public class AstronautKit extends Kit {
 
     private int flightTime;
 
-    public AstronautKit(Player player, MlgWars mlgWars) {
-        super(player, mlgWars);
+    public AstronautKit(Player player, MlgWarsMatch match) {
+        super(player, match);
     }
 
     @Override
@@ -65,7 +65,7 @@ public class AstronautKit extends Kit {
         this.player.addPotionEffect(new PotionEffect(PotionEffectType.JUMP_BOOST, Integer.MAX_VALUE, 1));
         this.player.addPotionEffect(new PotionEffect(PotionEffectType.SLOW_FALLING, Integer.MAX_VALUE, 1));
 
-        this.runTaskTimer(this.mlgWars, 5 * 20L, 5L);
+        this.runTaskTimer(5 * 20L, 5L);
     }
 
     @Override

@@ -1,7 +1,7 @@
 package de.fel1x.teamcrimx.mlgwars.maphandler.gametype;
 
 import de.fel1x.teamcrimx.crimxpaper.utils.Cuboid;
-import de.fel1x.teamcrimx.mlgwars.MlgWars;
+import de.fel1x.teamcrimx.mlgwars.MlgWarsMatch;
 import de.fel1x.teamcrimx.mlgwars.maphandler.ChestFiller;
 import org.bukkit.Chunk;
 import org.bukkit.Material;
@@ -24,13 +24,13 @@ import java.util.Set;
  */
 public abstract class GameType {
 
-    public final MlgWars mlgWars;
+    public final MlgWarsMatch match;
     public final Random random = new Random();
 
     private int itemMultiplier = 1;
 
-    public GameType(MlgWars mlgWars) {
-        this.mlgWars = mlgWars;
+    public GameType(MlgWarsMatch match) {
+        this.match = match;
     }
 
     public abstract String getGameTypeName();
@@ -50,7 +50,7 @@ public abstract class GameType {
         if (this.itemMultiplier <= 1) {
             return;
         }
-        for (Player player : this.mlgWars.getData().getPlayers()) {
+        for (Player player : this.match.getData().getPlayers()) {
             for (ItemStack item : player.getInventory().getContents()) {
                 if (item != null) {
                     item.setAmount(Math.min(item.getAmount() * this.itemMultiplier, 99));
@@ -76,6 +76,10 @@ public abstract class GameType {
     public void finish() {
     }
 
+    /** Called when the mode is replaced or the match closes - listeners and tasks of the mode end here */
+    public void close() {
+    }
+
     public void setItemMultiplier(int itemMultiplier) {
         this.itemMultiplier = itemMultiplier;
     }
@@ -84,8 +88,8 @@ public abstract class GameType {
      * Fills all chests of the map: tier one loot everywhere, tier two loot in the middle.
      */
     public void fillChests() {
-        Cuboid map = this.mlgWars.getData().getMapRegion();
-        Cuboid middle = this.mlgWars.getData().getMiddleRegion();
+        Cuboid map = this.match.getData().getMapRegion();
+        Cuboid middle = this.match.getData().getMiddleRegion();
         if (map == null || middle == null) {
             return;
         }

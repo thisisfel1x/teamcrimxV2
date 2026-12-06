@@ -9,7 +9,7 @@ import de.fel1x.teamcrimx.mlgwars.utils.MlgActionbar;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.Component;
 import de.fel1x.teamcrimx.crimxpaper.utils.ItemBuilder;
-import de.fel1x.teamcrimx.mlgwars.MlgWars;
+import de.fel1x.teamcrimx.mlgwars.MlgWarsMatch;
 import de.fel1x.teamcrimx.mlgwars.kit.rework.Kit;
 import de.fel1x.teamcrimx.mlgwars.kit.rework.KitRegistry;
 import de.fel1x.teamcrimx.mlgwars.objects.GamePlayer;
@@ -27,8 +27,8 @@ public class DumpKit extends Kit {
 
     private int counter;
 
-    public DumpKit(Player player, MlgWars mlgWars) {
-        super(player, mlgWars);
+    public DumpKit(Player player, MlgWarsMatch match) {
+        super(player, match);
     }
 
     @Override
@@ -47,7 +47,7 @@ public class DumpKit extends Kit {
             mats.remove(selectedMat);
         }
 
-        this.runTaskTimer(this.mlgWars, 0L, 20L);
+        this.runTaskTimer(0L, 20L);
     }
 
     @Override
@@ -62,9 +62,9 @@ public class DumpKit extends Kit {
         }
 
         for (Player nearbyPlayer : this.player.getWorld().getNearbyPlayers(this.player.getLocation(), 5, 2, 5)) {
-            GamePlayer gamePlayer = this.mlgWars.getData().getGamePlayers().get(nearbyPlayer.getUniqueId());
+            GamePlayer gamePlayer = this.match.getData().getGamePlayers().get(nearbyPlayer.getUniqueId());
 
-            if (gamePlayer.isSpectator() || this.player.getUniqueId().equals(nearbyPlayer.getUniqueId())
+            if (gamePlayer == null || gamePlayer.isSpectator() || this.player.getUniqueId().equals(nearbyPlayer.getUniqueId())
                     || gamePlayer.getPlayerMlgWarsTeamId() == this.gamePlayer.getPlayerMlgWarsTeamId()) {
                 continue;
             }

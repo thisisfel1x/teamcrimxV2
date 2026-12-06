@@ -4,6 +4,7 @@ import de.fel1x.teamcrimx.crimxapi.text.Messages;
 import de.fel1x.teamcrimx.crimxapi.text.Prefix;
 import de.fel1x.teamcrimx.crimxpaper.utils.ItemBuilder;
 import de.fel1x.teamcrimx.mlgwars.MlgWars;
+import de.fel1x.teamcrimx.mlgwars.MlgWarsMatch;
 import de.fel1x.teamcrimx.mlgwars.kit.rework.InventoryKitManager;
 import de.fel1x.teamcrimx.mlgwars.kit.rework.KitRegistry;
 import de.fel1x.teamcrimx.mlgwars.objects.GamePlayer;
@@ -22,8 +23,9 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Kit selection and purchase. The icons exist once per kit and state; the inventory of a player
- * is built on first use and reused until they buy a kit.
+ * Kit selection and purchase, shared by all matches of the server. The icons exist once per kit
+ * and state; the inventory of a player is built on first use and reused until they buy a kit or
+ * leave their match.
  */
 public class KitInventory {
 
@@ -57,7 +59,8 @@ public class KitInventory {
     }
 
     public void open(Player player) {
-        GamePlayer gamePlayer = this.mlgWars.getData().getGamePlayers().get(player.getUniqueId());
+        MlgWarsMatch match = this.mlgWars.getMatch(player);
+        GamePlayer gamePlayer = match != null ? match.getData().get(player) : null;
         if (gamePlayer == null || !gamePlayer.isLoaded()) {
             player.sendMessage(Messages.error(Prefix.MLGWARS, "Deine Kits werden noch geladen"));
             return;
@@ -79,7 +82,7 @@ public class KitInventory {
             if (gamePlayer.getBoughtKits().contains(kit)) {
                 gui.addItem(new GuiItem(this.boughtIcons.get(kit), event -> {
                     player.closeInventory();
-                    if (!this.mlgWars.getGamestateHandler().isLobbyPhase()) {
+                    if (!gamePlayer.getMatch().getGamestateHandler().isLobbyPhase()) {
                         return;
                     }
                     gamePlayer.setSelectedKit(kit);

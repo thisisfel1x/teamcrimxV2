@@ -9,7 +9,7 @@ import de.fel1x.teamcrimx.crimxapi.text.Messages;
 import de.fel1x.teamcrimx.mlgwars.utils.MlgActionbar;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.Component;
-import de.fel1x.teamcrimx.mlgwars.MlgWars;
+import de.fel1x.teamcrimx.mlgwars.MlgWarsMatch;
 import de.fel1x.teamcrimx.mlgwars.gamestate.Gamestate;
 import de.fel1x.teamcrimx.mlgwars.kit.rework.Kit;
 import dev.triumphteam.gui.builder.item.ItemBuilder;
@@ -25,14 +25,14 @@ import org.bukkit.persistence.PersistentDataType;
 
 public class ThrowerKit extends Kit {
 
-    public ThrowerKit(Player player, MlgWars mlgWars) {
-        super(player, mlgWars);
+    public ThrowerKit(Player player, MlgWarsMatch match) {
+        super(player, match);
     }
 
     @Override
     public void initializeKit() {
         super.initializeKit();
-        this.player.getInventory().addItem(ItemBuilder.from(Material.TNT).name(this.mlgWars.miniMessage()
+        this.player.getInventory().addItem(ItemBuilder.from(Material.TNT).name(this.match.miniMessage()
                 .deserialize("<red>Werfbares TNT")).amount(16).pdc(persistentDataContainer ->
                 persistentDataContainer.set(new NamespacedKey(this.mlgWars, this.getClass().getName()), PersistentDataType.INTEGER, 1))
                 .build(),
@@ -48,7 +48,7 @@ public class ThrowerKit extends Kit {
 
     @Override
     protected void onInteract(PlayerInteractEvent event) {
-        if(this.mlgWars.getGamestateHandler().getGamestate() != Gamestate.INGAME) {
+        if(this.match.getGamestateHandler().getGamestate() != Gamestate.INGAME) {
             return;
         }
 

@@ -5,7 +5,7 @@ import de.fel1x.teamcrimx.crimxpaper.CrimxPaper;
 import de.fel1x.teamcrimx.crimxpaper.game.scoreboard.GameSidebars;
 
 import static de.fel1x.teamcrimx.crimxpaper.game.scoreboard.GameSidebars.value;
-import de.fel1x.teamcrimx.mlgwars.MlgWars;
+import de.fel1x.teamcrimx.mlgwars.MlgWarsMatch;
 import de.fel1x.teamcrimx.mlgwars.objects.GameMap;
 import de.fel1x.teamcrimx.mlgwars.objects.GamePlayer;
 import de.fel1x.teamcrimx.mlgwars.objects.MlgWarsTeam;
@@ -17,7 +17,6 @@ import net.megavex.scoreboardlibrary.api.sidebar.Sidebar;
 import net.megavex.scoreboardlibrary.api.team.ScoreboardTeam;
 import net.megavex.scoreboardlibrary.api.team.TeamDisplay;
 import net.megavex.scoreboardlibrary.api.team.TeamManager;
-import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.Nullable;
 
@@ -42,7 +41,7 @@ public class ScoreboardHandler {
     private static final int INGAME_LINE_PLAYERS = 8;
     private static final int INGAME_LINE_KIT = 11;
 
-    private final MlgWars mlgWars;
+    private final MlgWarsMatch match;
     private final GameSidebars sidebars = new GameSidebars();
     /** players whose sidebar shows the round (otherwise the lobby) */
     private final Set<UUID> ingame = new HashSet<>();
@@ -50,8 +49,8 @@ public class ScoreboardHandler {
     /** team id -> display for the members of that team */
     private Map<Integer, TeamDisplay> ownDisplays = Map.of();
 
-    public ScoreboardHandler(MlgWars mlgWars) {
-        this.mlgWars = mlgWars;
+    public ScoreboardHandler(MlgWarsMatch match) {
+        this.match = match;
     }
 
     // ---------------------------------------------------------------- sidebars
@@ -130,25 +129,25 @@ public class ScoreboardHandler {
     }
 
     private Component mapLine() {
-        GameMap map = this.mlgWars.getMapManager().getSelectedMap();
+        GameMap map = this.match.getSelectedMap();
         return value(Component.text(map != null ? map.name() : "Keine Map", NamedTextColor.YELLOW));
     }
 
     private Component modeLine() {
-        return value(Component.text(this.mlgWars.getGameType().getGameTypeName(), MODE_COLOR));
+        return value(Component.text(this.match.getGameType().getGameTypeName(), MODE_COLOR));
     }
 
     private Component playersLine() {
-        return value(Component.text(this.mlgWars.getData().getPlayers().size(), NamedTextColor.RED));
+        return value(Component.text(this.match.getData().getPlayers().size(), NamedTextColor.RED));
     }
 
     private Component killsLine(Player player) {
-        GamePlayer gamePlayer = this.mlgWars.getData().getGamePlayers().get(player.getUniqueId());
+        GamePlayer gamePlayer = this.match.getData().getGamePlayers().get(player.getUniqueId());
         return value(Component.text(gamePlayer != null ? gamePlayer.getGameKills() : 0, NamedTextColor.AQUA));
     }
 
     private Component kitLine(Player player) {
-        GamePlayer gamePlayer = this.mlgWars.getData().getGamePlayers().get(player.getUniqueId());
+        GamePlayer gamePlayer = this.match.getData().getGamePlayers().get(player.getUniqueId());
         return gamePlayer != null ? gamePlayer.getSelectedInventoryKit().getScoreboardName()
                 : value(Component.text("-", NamedTextColor.GRAY));
     }
@@ -166,7 +165,7 @@ public class ScoreboardHandler {
         this.teamManager = manager;
 
         Map<Integer, TeamDisplay> ownDisplays = new HashMap<>();
-        for (MlgWarsTeam team : this.mlgWars.getData().getGameTeams().values()) {
+        for (MlgWarsTeam team : this.match.getData().getGameTeams().values()) {
             ScoreboardTeam scoreboardTeam = manager.createIfAbsent("mlg" + team.getId());
             Component label = Component.text("T" + team.getTeamId() + " | ");
 
@@ -188,7 +187,7 @@ public class ScoreboardHandler {
         }
 
         this.ownDisplays = ownDisplays;
-        Bukkit.getOnlinePlayers().forEach(this::addTeamViewer);
+        this.match.members().forEach(this::addTeamViewer);
     }
 
     /**
@@ -199,7 +198,7 @@ public class ScoreboardHandler {
         if (manager == null) {
             return;
         }
-        GamePlayer gamePlayer = this.mlgWars.getData().getGamePlayers().get(viewer.getUniqueId());
+        GamePlayer gamePlayer = this.match.getData().getGamePlayers().get(viewer.getUniqueId());
         int ownTeam = gamePlayer != null ? gamePlayer.getPlayerMlgWarsTeamId() : -1;
 
         manager.removePlayer(viewer);

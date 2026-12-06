@@ -3,7 +3,7 @@ package de.fel1x.teamcrimx.mlgwars.inventories;
 import de.fel1x.teamcrimx.crimxapi.text.Messages;
 import de.fel1x.teamcrimx.crimxapi.text.Prefix;
 import de.fel1x.teamcrimx.crimxpaper.utils.ItemBuilder;
-import de.fel1x.teamcrimx.mlgwars.MlgWars;
+import de.fel1x.teamcrimx.mlgwars.MlgWarsMatch;
 import de.fel1x.teamcrimx.mlgwars.objects.GamePlayer;
 import dev.triumphteam.gui.guis.Gui;
 import dev.triumphteam.gui.guis.GuiItem;
@@ -24,13 +24,13 @@ import java.util.UUID;
  */
 public class SpectatorInventory {
 
-    private final MlgWars mlgWars;
+    private final MlgWarsMatch match;
     private final PaginatedGui gui;
     private final Map<UUID, ItemStack> heads = new HashMap<>();
     private boolean dirty = true;
 
-    public SpectatorInventory(MlgWars mlgWars) {
-        this.mlgWars = mlgWars;
+    public SpectatorInventory(MlgWarsMatch match) {
+        this.match = match;
         this.gui = Gui.paginated().title(Component.text("● Spieler beobachten")).rows(3).pageSize(27)
                 .disableAllInteractions().create();
     }
@@ -56,8 +56,8 @@ public class SpectatorInventory {
         this.dirty = false;
         this.gui.clearPageItems();
 
-        for (Player alive : this.mlgWars.getData().getPlayers()) {
-            GamePlayer gamePlayer = this.mlgWars.getData().getGamePlayers().get(alive.getUniqueId());
+        for (Player alive : this.match.getData().getPlayers()) {
+            GamePlayer gamePlayer = this.match.getData().getGamePlayers().get(alive.getUniqueId());
             ItemStack head = this.heads.computeIfAbsent(alive.getUniqueId(), key -> new ItemBuilder(Material.PLAYER_HEAD)
                     .setSkullProfile(alive.getPlayerProfile())
                     .setName(alive.displayName())
@@ -70,7 +70,7 @@ public class SpectatorInventory {
                     return;
                 }
                 spectator.closeInventory();
-                if (!alive.isOnline() || !this.mlgWars.getData().getPlayers().contains(alive)) {
+                if (!alive.isOnline() || !this.match.getData().getPlayers().contains(alive)) {
                     spectator.sendMessage(Messages.error(Prefix.MLGWARS, "Dieser Spieler lebt nicht mehr"));
                     return;
                 }

@@ -9,7 +9,7 @@ import org.bukkit.metadata.FixedMetadataValue;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
-import org.bukkit.scheduler.BukkitRunnable;
+import de.fel1x.teamcrimx.crimxpaper.game.match.MatchTasks;
 import org.bukkit.util.Vector;
 
 import java.util.ArrayDeque;
@@ -20,6 +20,7 @@ public class Tornado {
 
     public static void spawnTornado(
             final JavaPlugin plugin,
+            final MatchTasks tasks,
             final Location location,
             final Material material,
             final byte data,
@@ -132,7 +133,7 @@ public class Tornado {
         // This set will contain every block created to make sure the metadata for each and everyone is removed.
         final HashSet<VortexBlock> clear = new HashSet<VortexBlock>();
 
-        final int id = new BukkitRunnable() {
+        final MatchRunnable spinner = new MatchRunnable() {
 
             private final ArrayDeque<VortexBlock> blocks = new ArrayDeque<VortexBlock>();
 
@@ -177,17 +178,15 @@ public class Tornado {
                     clear.remove(vb);
                 }
             }
-        }.runTaskTimer(plugin, 5L, 5L).getTaskId();
+        }.start(tasks, 5L, 5L);
 
-        // Stop the "tornado" after the given time.
-        new BukkitRunnable() {
-            public void run() {
-                for (VortexBlock vb : clear) {
-                    vb.remove();
-                }
-                plugin.getServer().getScheduler().cancelTask(id);
+        // Stop the "tornado" after the given time (or with the match)
+        tasks.later(() -> {
+            for (VortexBlock vb : clear) {
+                vb.remove();
             }
-        }.runTaskLater(plugin, time);
+            spinner.cancel();
+        }, time);
     }
 
 }

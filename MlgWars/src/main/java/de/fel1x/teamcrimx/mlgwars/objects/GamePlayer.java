@@ -8,8 +8,9 @@ import de.fel1x.teamcrimx.crimxpaper.game.vote.MapVote;
 import de.fel1x.teamcrimx.crimxpaper.util.Tasks;
 import de.fel1x.teamcrimx.crimxpaper.utils.ItemBuilder;
 import de.fel1x.teamcrimx.mlgwars.Data;
+import de.fel1x.teamcrimx.crimxapi.match.MatchRole;
 import de.fel1x.teamcrimx.mlgwars.MlgWars;
-import de.fel1x.teamcrimx.mlgwars.enums.Spawns;
+import de.fel1x.teamcrimx.mlgwars.MlgWarsMatch;
 import de.fel1x.teamcrimx.mlgwars.kit.rework.InventoryKitManager;
 import de.fel1x.teamcrimx.mlgwars.kit.rework.Kit;
 import de.fel1x.teamcrimx.mlgwars.kit.rework.KitRegistry;
@@ -18,9 +19,7 @@ import de.fel1x.teamcrimx.mlgwars.utils.MlgActionbar;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
-import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
-import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Sound;
 import org.bukkit.attribute.Attribute;
@@ -59,6 +58,7 @@ public class GamePlayer {
             .setName(Messages.itemName("Spieler beobachten", NamedTextColor.GREEN)).toItemStack();
 
     private final MlgWars mlgWars;
+    private final MlgWarsMatch match;
     private final Data data;
     private final Player player;
     private final MlgActionbar mlgActionbar;
@@ -75,9 +75,10 @@ public class GamePlayer {
     private boolean hasWrittenGG;
     private boolean actionbarOverridden;
 
-    public GamePlayer(MlgWars mlgWars, Player player) {
-        this.mlgWars = mlgWars;
-        this.data = mlgWars.getData();
+    public GamePlayer(MlgWarsMatch match, Player player) {
+        this.match = match;
+        this.mlgWars = match.getPlugin();
+        this.data = match.getData();
         this.player = player;
         this.mlgActionbar = new MlgActionbar(this);
         this.chatName = Component.text(player.getName(), NamedTextColor.GRAY);
@@ -104,7 +105,7 @@ public class GamePlayer {
             this.selectedKit = playerData.selectedKit();
             this.loaded = true;
 
-            if (this.player.isOnline() && this.mlgWars.getGamestateHandler().isLobbyPhase()) {
+            if (this.player.isOnline() && this.match.contains(this.player) && this.match.getGamestateHandler().isLobbyPhase()) {
                 this.showSelectedKit();
             }
         });
@@ -168,7 +169,7 @@ public class GamePlayer {
 
     private void showSelectedKit() {
         this.player.getInventory().setItem(SLOT_SELECTED_KIT, this.getSelectedInventoryKit().toItemStack());
-        this.mlgWars.getScoreboardHandler().updateKit(this.player);
+        this.match.getScoreboardHandler().updateKit(this.player);
     }
 
     /**
@@ -201,7 +202,7 @@ public class GamePlayer {
             this.player.playSound(this.player.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 2, 0.5f);
             this.player.sendMessage(Messages.info(Prefix.MLGWARS, "Du hast erfolgreich [",
                     inventoryKit.getKitName(), "] freigeschaltet"));
-            if (this.mlgWars.getGamestateHandler().isLobbyPhase()) {
+            if (this.match.contains(this.player) && this.match.getGamestateHandler().isLobbyPhase()) {
                 this.setSelectedKit(kit);
             }
         });
@@ -271,6 +272,10 @@ public class GamePlayer {
         return this.player;
     }
 
+    public MlgWarsMatch getMatch() {
+        return this.match;
+    }
+
     public boolean isPlayer() {
         return this.data.getPlayers().contains(this.player);
     }
@@ -330,10 +335,8 @@ public class GamePlayer {
         this.player.setFlying(false);
         this.player.getActivePotionEffects().forEach(effect -> this.player.removePotionEffect(effect.getType()));
 
-        for (Player other : Bukkit.getOnlinePlayers()) {
-            other.showPlayer(this.mlgWars, this.player);
-            this.player.showPlayer(this.mlgWars, other);
-        }
+        // members of the same match see each other again, everybody else stays hidden
+        this.match.manager().updateVisibility(this.player);
     }
 
     public void setJoinItems() {
@@ -342,29 +345,22 @@ public class GamePlayer {
         if (this.player.hasPermission("mlgwars.forcemap")) {
             this.player.getInventory().setItem(SLOT_FORCEMAP, FORCEMAP);
         }
-        MapVote<?> mapVote = this.mlgWars.getMapVote();
+        MapVote<?> mapVote = this.match.getMapVote();
         if (mapVote != null && mapVote.isOpen() && this.player.hasPermission(MlgWars.MAP_VOTE_PERMISSION)) {
             this.player.getInventory().setItem(SLOT_MAP_VOTE, MapVote.HOTBAR_ITEM);
         }
-        if (this.mlgWars.getTeamSize() == 1) {
+        if (this.match.getTeamSize() == 1) {
             this.player.getInventory().setItem(SLOT_MODE_VOTE, MODE_VOTE);
         }
         this.player.getInventory().setItem(SLOT_SELECTED_KIT, this.getSelectedInventoryKit().toItemStack());
     }
 
-    public void teleport(Spawns spawn) {
-        Location location = spawn.getLocation();
-        if (location == null) {
-            this.player.sendMessage(Messages.error(Prefix.MLGWARS, "Dieser Spawn wurde nicht gesetzt"));
-            return;
-        }
-        this.player.teleport(location);
-    }
 
     /**
      * Turns the player into an invisible, flying spectator who is hidden from living players.
      */
     public void activateSpectatorMode() {
+        this.match.setRole(this.player, MatchRole.SPECTATE);
         this.data.getPlayers().remove(this.player);
         if (!this.data.getSpectators().contains(this.player)) {
             this.data.getSpectators().add(this.player);

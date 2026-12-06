@@ -1,9 +1,29 @@
 # CloudNet task of the lobby servers players are sent to after a round
 lobby-task: Lobby
 
+# true: this server plays no rounds and is only used for /setup (maps, waiting lobby).
+# A server started with /setupserver mlgwars in the lobby is a setup server as well
+setup-server: false
+
+# Mode of a match created without one, e.g. a player connecting directly (solo or team).
+# The quick join of the lobby always sends the mode
+default-mode: solo
+
+# Several rounds (matches) run on one server at the same time
+matches:
+  # Matches at the same time; can be changed while running with /match max <n>
+  max: 4
+  # No new match below this TPS
+  min-tps: 18
+  # The server stops (after its last match) once this many matches were created or it ran this many hours
+  recycle-after: 20
+  recycle-hours: 12
+  # A match without players is closed after this many seconds
+  empty-close-seconds: 60
+
 forcemap:
   # false: a map with fewer slots than the current one can never be forced.
-  # true:  it can, as long as every player who is online still fits. Nobody is kicked in either case.
+  # true:  it can, as long as every player of the match still fits. Nobody is kicked in either case.
   allow-smaller-maps: false
 
 # Map vote of the waiting lobby (permission mlgwars.mapvote): the random map and up to options - 1 others

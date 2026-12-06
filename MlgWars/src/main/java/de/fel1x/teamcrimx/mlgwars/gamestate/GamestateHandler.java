@@ -2,7 +2,7 @@ package de.fel1x.teamcrimx.mlgwars.gamestate;
 
 public class GamestateHandler {
 
-    private Gamestate gamestate = Gamestate.IDLE;
+    private Gamestate gamestate = Gamestate.PREPARING;
 
     public Gamestate getGamestate() {
         return this.gamestate;

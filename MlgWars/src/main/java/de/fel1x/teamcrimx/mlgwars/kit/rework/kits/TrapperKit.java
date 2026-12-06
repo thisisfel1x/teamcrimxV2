@@ -17,7 +17,7 @@ import com.sk89q.worldedit.session.ClipboardHolder;
 import de.fel1x.teamcrimx.crimxpaper.utils.Cuboid;
 import de.fel1x.teamcrimx.crimxpaper.utils.ItemBuilder;
 import de.fel1x.teamcrimx.crimxpaper.utils.ParticleUtils;
-import de.fel1x.teamcrimx.mlgwars.MlgWars;
+import de.fel1x.teamcrimx.mlgwars.MlgWarsMatch;
 import de.fel1x.teamcrimx.mlgwars.kit.rework.Kit;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -39,8 +39,8 @@ public class TrapperKit extends Kit {
     private final ItemStack webTrapperItem;
     private final ItemStack trapperBullets;
 
-    public TrapperKit(Player player, MlgWars mlgWars) {
-        super(player, mlgWars);
+    public TrapperKit(Player player, MlgWarsMatch match) {
+        super(player, match);
 
         this.trapperStick = new ItemBuilder(Material.STICK)
                 .setName(Component.text("Fallen-Stick").decoration(TextDecoration.ITALIC, false))
@@ -112,7 +112,7 @@ public class TrapperKit extends Kit {
         if (targetEntity == null) {
             double closestDistance = -1.0;
             for (Player possiblePlayer : targetLocation.getNearbyEntitiesByType(Player.class, 5)) {
-                if(this.mlgWars.getData().getSpectators().contains(possiblePlayer)) {
+                if(this.match.getData().getSpectators().contains(possiblePlayer)) {
                     continue;
                 }
                 double distance = targetLocation.distanceSquared(possiblePlayer.getLocation());
@@ -143,7 +143,7 @@ public class TrapperKit extends Kit {
         }
 
         if(!this.removeBullets(trapperType)) {
-            this.player.sendMessage(this.mlgWars.prefix().append(Component.text("Du nicht mehr genügend Patronen!",
+            this.player.sendMessage(this.match.prefix().append(Component.text("Du nicht mehr genügend Patronen!",
                     NamedTextColor.RED)));
             this.player.playSound(this.player.getLocation(), Sound.ENTITY_ITEM_BREAK, 1f, 2f);
             return;

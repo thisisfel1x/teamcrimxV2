@@ -8,7 +8,7 @@ import de.fel1x.teamcrimx.mlgwars.utils.MlgActionbar;
 import de.fel1x.teamcrimx.crimxpaper.utils.Titles;
 import de.fel1x.teamcrimx.crimxpaper.utils.ItemBuilder;
 import de.fel1x.teamcrimx.crimxpaper.utils.ProgressBar;
-import de.fel1x.teamcrimx.mlgwars.MlgWars;
+import de.fel1x.teamcrimx.mlgwars.MlgWarsMatch;
 import de.fel1x.teamcrimx.mlgwars.kit.rework.Kit;
 import me.libraryaddict.disguise.DisguiseAPI;
 import me.libraryaddict.disguise.disguisetypes.DisguiseType;
@@ -37,8 +37,8 @@ public class FarmerKit extends Kit {
             DisguiseType.PIG,
     };
 
-    public FarmerKit(Player player, MlgWars mlgWars) {
-        super(player, mlgWars);
+    public FarmerKit(Player player, MlgWarsMatch match) {
+        super(player, match);
     }
 
     @Override
@@ -71,8 +71,8 @@ public class FarmerKit extends Kit {
         }
 
         DisguiseType toDisguise = this.disguiseType[this.random.nextInt(this.disguiseType.length)];
-        this.player.sendMessage(this.mlgWars.prefix()
-                .append(this.mlgWars.miniMessage().deserialize("<gray>Du bist nun als <green>"))
+        this.player.sendMessage(this.match.prefix()
+                .append(this.match.miniMessage().deserialize("<gray>Du bist nun als <green>"))
                         .append(Component.translatable(toDisguise.getEntityType().translationKey()))
                 .append(Component.text(" für 60 Sekunden versteckt", NamedTextColor.GRAY)));
 
@@ -82,7 +82,7 @@ public class FarmerKit extends Kit {
         disguise.setReplaceSounds(true);
         DisguiseAPI.disguiseEntity(this.player, disguise);
 
-        this.runTaskTimer(this.mlgWars, 0L, 20L);
+        this.runTaskTimer(0L, 20L);
         this.gamePlayer.setActionbarOverridden(true);
     }
 

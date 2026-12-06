@@ -1,6 +1,6 @@
 package de.fel1x.teamcrimx.mlgwars.kit.rework;
 
-import de.fel1x.teamcrimx.mlgwars.MlgWars;
+import de.fel1x.teamcrimx.mlgwars.MlgWarsMatch;
 import de.fel1x.teamcrimx.mlgwars.kit.rework.kits.*;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.Nullable;
@@ -33,9 +33,9 @@ public enum KitRegistry {
     DUMP(DumpKit::new),
     CSGO(CounterStrikeKit::new);
 
-    private final BiFunction<Player, MlgWars, ? extends Kit> factory;
+    private final BiFunction<Player, MlgWarsMatch, ? extends Kit> factory;
 
-    KitRegistry(BiFunction<Player, MlgWars, ? extends Kit> factory) {
+    KitRegistry(BiFunction<Player, MlgWarsMatch, ? extends Kit> factory) {
         this.factory = factory;
     }
 
@@ -50,7 +50,7 @@ public enum KitRegistry {
         }
     }
 
-    public Kit create(Player player, MlgWars mlgWars) {
-        return this.factory.apply(player, mlgWars);
+    public Kit create(Player player, MlgWarsMatch match) {
+        return this.factory.apply(player, match);
     }
 }

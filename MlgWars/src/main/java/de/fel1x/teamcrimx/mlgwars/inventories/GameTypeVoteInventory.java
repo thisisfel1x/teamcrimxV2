@@ -3,7 +3,7 @@ package de.fel1x.teamcrimx.mlgwars.inventories;
 import de.fel1x.teamcrimx.crimxapi.text.Messages;
 import de.fel1x.teamcrimx.crimxapi.text.Prefix;
 import de.fel1x.teamcrimx.crimxpaper.utils.ItemBuilder;
-import de.fel1x.teamcrimx.mlgwars.MlgWars;
+import de.fel1x.teamcrimx.mlgwars.MlgWarsMatch;
 import de.fel1x.teamcrimx.mlgwars.maphandler.gametype.GameType;
 import de.fel1x.teamcrimx.mlgwars.maphandler.gametype.types.HalloweenGameType;
 import de.fel1x.teamcrimx.mlgwars.maphandler.gametype.types.SoloGameType;
@@ -38,13 +38,13 @@ import java.util.function.Function;
  */
 public class GameTypeVoteInventory {
 
-    private final MlgWars mlgWars;
+    private final MlgWarsMatch match;
     private final List<ImplementedMode> votableModes;
     private final Map<ImplementedMode, Set<UUID>> votes = new EnumMap<>(ImplementedMode.class);
     private final Gui gui;
 
-    public GameTypeVoteInventory(MlgWars mlgWars) {
-        this.mlgWars = mlgWars;
+    public GameTypeVoteInventory(MlgWarsMatch match) {
+        this.match = match;
         this.votableModes = Arrays.stream(ImplementedMode.values()).filter(ImplementedMode::isVotable).toList();
         this.gui = Gui.gui().title(Component.text("● Spielmodus")).rows(1).disableAllInteractions().create();
 
@@ -65,7 +65,7 @@ public class GameTypeVoteInventory {
 
     private void vote(Player player, ImplementedMode mode) {
         player.closeInventory();
-        if (!this.mlgWars.getGamestateHandler().isLobbyPhase() || this.mlgWars.getLobbyCountdown() <= LobbyTimer.LOCK_SECONDS) {
+        if (!this.match.getGamestateHandler().isLobbyPhase() || this.match.getLobbyCountdown() <= LobbyTimer.LOCK_SECONDS) {
             player.sendMessage(Messages.error(Prefix.MLGWARS, "Du kannst nicht mehr abstimmen"));
             return;
         }
@@ -125,9 +125,9 @@ public class GameTypeVoteInventory {
         private final Component displayName;
         private final String texture;
         private final boolean votable;
-        private final Function<MlgWars, GameType> factory;
+        private final Function<MlgWarsMatch, GameType> factory;
 
-        ImplementedMode(String name, TextColor color, String texture, boolean votable, Function<MlgWars, GameType> factory) {
+        ImplementedMode(String name, TextColor color, String texture, boolean votable, Function<MlgWarsMatch, GameType> factory) {
             this.displayName = Messages.item(name, color);
             this.texture = texture;
             this.votable = votable;
@@ -142,8 +142,8 @@ public class GameTypeVoteInventory {
             return this.votable;
         }
 
-        public GameType create(MlgWars mlgWars) {
-            return this.factory.apply(mlgWars);
+        public GameType create(MlgWarsMatch match) {
+            return this.factory.apply(match);
         }
     }
 }

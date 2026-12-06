@@ -9,7 +9,7 @@ import de.fel1x.teamcrimx.crimxapi.text.Messages;
 import de.fel1x.teamcrimx.mlgwars.utils.MlgActionbar;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.Component;
-import de.fel1x.teamcrimx.mlgwars.MlgWars;
+import de.fel1x.teamcrimx.mlgwars.MlgWarsMatch;
 import de.fel1x.teamcrimx.mlgwars.kit.rework.Kit;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.entity.Player;
@@ -19,8 +19,8 @@ import org.bukkit.potion.PotionEffectType;
 
 public class TankKit extends Kit {
 
-    public TankKit(Player player, MlgWars mlgWars) {
-        super(player, mlgWars);
+    public TankKit(Player player, MlgWarsMatch match) {
+        super(player, match);
     }
 
     @Override

@@ -14,6 +14,7 @@ import de.fel1x.teamcrimx.crimxpaper.game.stats.PlayerStats;
 import de.fel1x.teamcrimx.crimxpaper.game.stats.StatsCommand;
 import de.fel1x.teamcrimx.crimxpaper.game.stats.StatsRepository;
 import de.fel1x.teamcrimx.mlgwars.MlgWars;
+import de.fel1x.teamcrimx.mlgwars.MlgWarsMatch;
 import de.fel1x.teamcrimx.mlgwars.objects.GamePlayer;
 import org.bson.Document;
 import org.bson.conversions.Bson;
@@ -106,7 +107,8 @@ public final class StatsService {
     /** {@code /stats} */
     public StatsCommand createCommand(MlgWars mlgWars) {
         return new StatsCommand(Prefix.MLGWARS, "MlgWars", this.repository, player -> {
-            GamePlayer gamePlayer = mlgWars.getData().getGamePlayers().get(player.getUniqueId());
+            MlgWarsMatch match = mlgWars.getMatch(player);
+            GamePlayer gamePlayer = match != null ? match.getData().get(player) : null;
             return gamePlayer != null && gamePlayer.isLoaded() ? gamePlayer.getStats() : null;
         }, List.of(
                 new StatsCommand.Line("Kills", stats -> stats.get(KILLS)),

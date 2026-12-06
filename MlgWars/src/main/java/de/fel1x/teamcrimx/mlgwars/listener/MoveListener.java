@@ -4,7 +4,7 @@ import de.fel1x.teamcrimx.crimxapi.text.Messages;
 import de.fel1x.teamcrimx.crimxapi.text.Prefix;
 import de.fel1x.teamcrimx.crimxpaper.utils.Cuboid;
 import de.fel1x.teamcrimx.mlgwars.MlgWars;
-import de.fel1x.teamcrimx.mlgwars.enums.Spawns;
+import de.fel1x.teamcrimx.mlgwars.MlgWarsMatch;
 import de.fel1x.teamcrimx.mlgwars.gamestate.Gamestate;
 import org.bukkit.Location;
 import org.bukkit.Sound;
@@ -38,11 +38,14 @@ public class MoveListener implements Listener {
 
     @EventHandler(ignoreCancelled = true)
     public void on(PlayerMoveEvent event) {
-        Gamestate gamestate = this.mlgWars.getGamestateHandler().getGamestate();
-
+        MlgWarsMatch match = this.mlgWars.getMatch(event.getPlayer());
+        if (match == null) {
+            return;
+        }
+        Gamestate gamestate = match.getGamestateHandler().getGamestate();
         if (gamestate == Gamestate.DELAY) {
             // looking around is fine, walking is not
-            if (event.hasChangedPosition() && this.mlgWars.getData().getPlayers().contains(event.getPlayer())) {
+            if (event.hasChangedPosition() && match.getData().getPlayers().contains(event.getPlayer())) {
                 Location to = event.getFrom().clone();
                 to.setYaw(event.getTo().getYaw());
                 to.setPitch(event.getTo().getPitch());
@@ -50,20 +53,18 @@ public class MoveListener implements Listener {
             }
             return;
         }
-
         if ((gamestate != Gamestate.PREGAME && gamestate != Gamestate.INGAME) || !event.hasChangedBlock()) {
             return;
         }
 
-        Cuboid map = this.mlgWars.getData().getMapRegion();
+        Cuboid map = match.getData().getMapRegion();
         Location to = event.getTo();
-        if (map == null || map.contains(to.getBlockX(), to.getBlockZ())) {
+        if (map == null || !to.getWorld().equals(map.getWorld()) || map.contains(to.getBlockX(), to.getBlockZ())) {
             return;
         }
-
         Player player = event.getPlayer();
-        Location middle = Spawns.SPECTATOR.getLocation();
-        if (!this.mlgWars.getData().getPlayers().contains(player)) {
+        Location middle = match.getSpectatorSpawn();
+        if (!match.getData().getPlayers().contains(player)) {
             player.teleport(middle);
             return;
         }

@@ -219,14 +219,16 @@ Für jedes Spiel gilt derselbe Ablauf:
 ### 7.1 MlgWars (AdvancedSlimePaper)
 
 - Plugins: `CrimxAPI`, `CrimxUtils`, `MlgWars`, LibsDisguises, FastAsyncWorldEdit, LuckPerms.
-- `/setupserver mlgwars` startet mit aktivem `/setup`-Modus.
-- Wartelobby: `/setup setlobby`, `/setup settop <1-3>` (Top-3-NPCs).
+- `/setupserver mlgwars` startet als Setup-Server (alternativ `setup-server: true`); `/setup` geht nur dort.
+- Wartelobby: `/setup setlobby`, `/setup settop <1-3>` (Top-3-NPCs), danach `/setup lobbyimport` (Bucket `mlgwars_lobby`; beim ersten Match passiert das automatisch aus dem Ordner aus `spawns.yml`).
+- **Mehrere Runden pro Server** wie bei BedWars (Abschnitt 7.3): Config `matches` (`max: 4`, `recycle-after: 20`, …), `/match`. Solo/Team kommt von der QuickJoin, `default-mode` gilt für direkt verbundene Spieler.
 - Maps:
   - `/setup import <ordner> <map> <größe>` übernimmt einen Weltordner nach MongoDB.
   - `/setup migrate` übernimmt alle alten `plugins/MlgWars/maps/*.yml` samt Weltordnern.
   - `/setup create`, `/setup edit <map>` und darin `setspawn`, `setspectator`, `setloc loc1|loc2`, `setmiddle middle1|middle2`.
   - `/setup list` zeigt die Maps; unvollständige werden nie gespielt.
-- Config: `forcemap.allow-smaller-maps`, `map-vote.options`.
+- Config: `forcemap.allow-smaller-maps`, `map-vote.options`, `default-mode`, `matches`.
+- Map-Änderungen nutzen erst Spielserver, die danach starten (jeder liest die Maps beim ersten Match).
 
 ### 7.2 Bingo (Paper)
 
@@ -361,5 +363,5 @@ Für jedes Spiel gilt derselbe Ablauf:
 | Void-Welt generiert plötzlich Landschaft | Welt ohne CrimxUtils geladen. CrimxUtils fehlt im Template oder die Welt steht nicht in `worlds.yml` |
 | Ränge unterschiedlich | LuckPerms nutzt nicht überall dieselbe Datenbank |
 | „Die Map wird noch geladen“ beim Join | normal direkt nach dem Start; der Server meldet sich erst danach als betretbar |
-| BedWars/Keksturm: „Die Runde konnte nicht geladen werden“ | Keine vollständige Map des Modus oder die Wartelobby fehlt (Spawn in `spawns.yml` und Weltordner im Template). Log prüfen |
-| BedWars/Keksturm: Spieler landen nach Rundenende kurz unsichtbar am Spawn der Hauptwelt | normal: Warteraum bis zur Lobby-Weiterleitung; nach 15 s ohne Lobby werden sie gekickt |
+| BedWars/Keksturm/MlgWars: „Die Runde konnte nicht geladen werden“ | Keine vollständige Map des Modus oder die Wartelobby fehlt (Spawn in `spawns.yml` und Weltordner im Template). Log prüfen |
+| BedWars/Keksturm/MlgWars: Spieler landen nach Rundenende kurz unsichtbar am Spawn der Hauptwelt | normal: Warteraum bis zur Lobby-Weiterleitung; nach 15 s ohne Lobby werden sie gekickt |

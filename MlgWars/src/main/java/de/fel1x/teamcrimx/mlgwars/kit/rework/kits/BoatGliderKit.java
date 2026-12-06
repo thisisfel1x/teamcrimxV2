@@ -10,7 +10,7 @@ import de.fel1x.teamcrimx.mlgwars.utils.MlgActionbar;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.Component;
 import de.fel1x.teamcrimx.crimxpaper.utils.ItemBuilder;
-import de.fel1x.teamcrimx.mlgwars.MlgWars;
+import de.fel1x.teamcrimx.mlgwars.MlgWarsMatch;
 import de.fel1x.teamcrimx.mlgwars.kit.rework.Kit;
 import org.bukkit.Material;
 import org.bukkit.entity.Boat;
@@ -22,8 +22,8 @@ import org.jetbrains.annotations.Nullable;
 
 public class BoatGliderKit extends Kit {
 
-    public BoatGliderKit(Player player, MlgWars mlgWars) {
-        super(player, mlgWars);
+    public BoatGliderKit(Player player, MlgWarsMatch match) {
+        super(player, match);
     }
 
     @Override
@@ -35,7 +35,7 @@ public class BoatGliderKit extends Kit {
     @Override
     public @Nullable ItemStack getInteractionItemStack() {
         return new ItemBuilder(Material.OAK_BOAT, 5)
-                .setName(this.mlgWars.miniMessage().deserialize("<rainbow>MLG BOOOOOOOOOT"))
+                .setName(this.match.miniMessage().deserialize("<rainbow>MLG BOOOOOOOOOT"))
                 .setPDC(this.mlgWars, "KIT", this.getClass().getName())
                 .toItemStack();
     }

@@ -11,6 +11,7 @@ import com.destroystokyo.paper.entity.ai.GoalKey;
 import com.destroystokyo.paper.entity.ai.GoalType;
 import de.fel1x.teamcrimx.crimxpaper.utils.ItemBuilder;
 import de.fel1x.teamcrimx.mlgwars.MlgWars;
+import de.fel1x.teamcrimx.mlgwars.MlgWarsMatch;
 import de.fel1x.teamcrimx.mlgwars.kit.rework.Kit;
 import de.fel1x.teamcrimx.mlgwars.utils.entites.ZombieEquipment;
 import me.libraryaddict.disguise.DisguiseAPI;
@@ -44,8 +45,8 @@ public class BotPvPKit extends Kit {
 
     private final ZombieEquipment zombieEquipment = new ZombieEquipment();
 
-    public BotPvPKit(Player player, MlgWars mlgWars) {
-        super(player, mlgWars);
+    public BotPvPKit(Player player, MlgWarsMatch match) {
+        super(player, match);
     }
 
     @Override
@@ -163,8 +164,7 @@ public class BotPvPKit extends Kit {
         @Override
         public void tick() {
             if(this.target == null || this.target.isDead() || !this.target.isValid()
-                    || (this.target instanceof Player player && BotPvPKit.this.mlgWars.getData()
-                    .getGamePlayers().get(player.getUniqueId()).isSpectator())) {
+                    || (this.target instanceof Player player && !BotPvPKit.this.match.getData().getPlayers().contains(player))) {
                 this.findTarget();
                 return;
             }

@@ -1,6 +1,7 @@
 package de.fel1x.teamcrimx.mlgwars.listener;
 
 import de.fel1x.teamcrimx.mlgwars.MlgWars;
+import de.fel1x.teamcrimx.mlgwars.MlgWarsMatch;
 import de.fel1x.teamcrimx.mlgwars.gamestate.Gamestate;
 import org.bukkit.entity.Player;
 import org.bukkit.event.Cancellable;
@@ -32,9 +33,12 @@ public class ProtectionListener implements Listener {
     }
 
     private boolean canAct(Player player) {
-        Gamestate gamestate = this.mlgWars.getGamestateHandler().getGamestate();
-        return this.mlgWars.isInSetup() || ((gamestate == Gamestate.PREGAME || gamestate == Gamestate.INGAME)
-                && this.mlgWars.getData().getPlayers().contains(player));
+        MlgWarsMatch match = this.mlgWars.getMatch(player);
+        if (match == null) {
+            return false;
+        }
+        Gamestate gamestate = match.getGamestateHandler().getGamestate();
+        return (gamestate == Gamestate.PREGAME || gamestate == Gamestate.INGAME) && match.getData().getPlayers().contains(player);
     }
 
     private void protect(Cancellable event, Player player) {
@@ -78,7 +82,7 @@ public class ProtectionListener implements Listener {
             return;
         }
         // the off hand is not part of the game
-        if (event.getRawSlot() == OFF_HAND_RAW_SLOT && !this.mlgWars.isInSetup()) {
+        if (event.getRawSlot() == OFF_HAND_RAW_SLOT) {
             event.setCancelled(true);
             return;
         }
@@ -87,16 +91,17 @@ public class ProtectionListener implements Listener {
 
     @EventHandler
     public void on(PlayerSwapHandItemsEvent event) {
-        if (!this.mlgWars.isInSetup()) {
-            event.setCancelled(true);
-        }
+        event.setCancelled(true);
     }
 
     // spectators are invisible - mobs must not give them away
     @EventHandler
     public void on(EntityTargetEvent event) {
-        if (event.getTarget() instanceof Player player && this.mlgWars.getData().getSpectators().contains(player)) {
-            event.setCancelled(true);
+        if (event.getTarget() instanceof Player player) {
+            MlgWarsMatch match = this.mlgWars.getMatch(player);
+            if (match == null || match.getData().getSpectators().contains(player)) {
+                event.setCancelled(true);
+            }
         }
     }
 

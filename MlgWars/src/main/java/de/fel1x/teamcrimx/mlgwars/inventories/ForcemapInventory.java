@@ -3,35 +3,34 @@ package de.fel1x.teamcrimx.mlgwars.inventories;
 import de.fel1x.teamcrimx.crimxapi.text.Messages;
 import de.fel1x.teamcrimx.crimxapi.text.Prefix;
 import de.fel1x.teamcrimx.crimxpaper.utils.ItemBuilder;
-import de.fel1x.teamcrimx.mlgwars.MlgWars;
+import de.fel1x.teamcrimx.mlgwars.MlgWarsMatch;
 import de.fel1x.teamcrimx.mlgwars.objects.GameMap;
 import dev.triumphteam.gui.guis.Gui;
 import dev.triumphteam.gui.guis.GuiItem;
 import dev.triumphteam.gui.guis.PaginatedGui;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
-import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
 /**
- * Lets team members with permission pick another map. One inventory for everybody, built once -
- * the maps of a running server never change.
+ * Lets players with permission pick another map for their match. One inventory per match, built
+ * once - the maps of a running server never change.
  */
 public class ForcemapInventory {
 
-    private final MlgWars mlgWars;
+    private final MlgWarsMatch match;
     private final PaginatedGui gui;
 
-    public ForcemapInventory(MlgWars mlgWars) {
-        this.mlgWars = mlgWars;
+    public ForcemapInventory(MlgWarsMatch match) {
+        this.match = match;
         this.gui = Gui.paginated().title(Component.text("● Forcemap")).rows(4).pageSize(36)
                 .disableAllInteractions().create();
 
         // only maps of the mode this server was started for can ever be forced
-        for (GameMap map : mlgWars.getMapManager().getMaps()) {
-            if (map.size().getTeamSize() != mlgWars.getTeamSize()) {
+        for (GameMap map : match.getPlugin().getMapManager().getMaps()) {
+            if (map.size().getTeamSize() != match.getTeamSize()) {
                 continue;
             }
             ItemStack item = new ItemBuilder(Material.PAPER)
@@ -59,7 +58,7 @@ public class ForcemapInventory {
             return;
         }
 
-        switch (this.mlgWars.getMapManager().force(map)) {
+        switch (this.match.forceMap(map)) {
             case SUCCESS -> player.sendMessage(Messages.info(Prefix.MLGWARS, "Die Map ", Messages.hl(map.name()), " wird geladen"));
             case LOADING -> player.sendMessage(Messages.error(Prefix.MLGWARS, "Es wird gerade schon eine Map geladen"));
             case ALREADY_SELECTED -> player.sendMessage(Messages.error(Prefix.MLGWARS, "Diese Map ist bereits ausgewählt"));

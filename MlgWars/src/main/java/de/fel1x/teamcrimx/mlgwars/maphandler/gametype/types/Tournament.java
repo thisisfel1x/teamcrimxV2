@@ -1,19 +1,19 @@
 package de.fel1x.teamcrimx.mlgwars.maphandler.gametype.types;
 
-import de.fel1x.teamcrimx.mlgwars.MlgWars;
+import de.fel1x.teamcrimx.mlgwars.MlgWarsMatch;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
 import org.bson.Document;
-import org.bukkit.Bukkit;
+import de.fel1x.teamcrimx.crimxpaper.util.Tasks;
 
 import java.util.ArrayList;
 import java.util.List;
 
 public class Tournament extends SoloGameType {
 
-    public Tournament(MlgWars mlgWars) {
-        super(mlgWars);
+    public Tournament(MlgWarsMatch match) {
+        super(match);
     }
 
     @Override
@@ -25,8 +25,7 @@ public class Tournament extends SoloGameType {
     public void finish() {
         super.finish();
 
-        Bukkit.getScheduler().runTaskAsynchronously(this.mlgWars, () -> {
-            List<Document> documents = this.mlgWars.getStatsService().getTournamentTop(12);
+        Tasks.async(() -> this.match.getStatsService().getTournamentTop(12), documents -> {
             List<Component> messages = new ArrayList<>();
             messages.add(Component.empty());
             messages.add(Component.text("Turnier - Standings:", NamedTextColor.YELLOW, TextDecoration.BOLD));
@@ -47,12 +46,12 @@ public class Tournament extends SoloGameType {
 
                     String component = color + "#" + (i + 1) + " " + name + "<reset><dark_gray> - <green>" + points + " Punkte";
 
-                    messages.add(this.mlgWars.miniMessage().deserialize(component));
+                    messages.add(this.match.miniMessage().deserialize(component));
 
                 } catch (Exception ignored) {}
             }
             messages.add(Component.empty());
-            messages.forEach(Bukkit::broadcast);
+            messages.forEach(this.match::broadcast);
         });
     }
 }
