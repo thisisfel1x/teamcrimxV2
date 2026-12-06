@@ -109,6 +109,9 @@ public final class CrimxPaper extends JavaPlugin {
         if (SetupMode.isRequested()) {
             this.getLogger().info("Started in setup mode");
             IdleShutdown.start(this, this.getConfig().getInt("setup-idle-minutes", 10), () -> true);
+        } else if (serverType == ServerType.GAME_SERVER) {
+            // servers are started on request: one nobody joins (or everybody left before the round) stops again
+            IdleShutdown.start(this, this.getConfig().getInt("game-idle-minutes", 5), network::isJoinable);
         }
 
         this.register("coins", new CoinsCommand());

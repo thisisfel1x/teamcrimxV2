@@ -8,6 +8,7 @@ import de.fel1x.teamcrimx.crimxapi.friends.FriendService;
 import de.fel1x.teamcrimx.crimxapi.network.NetworkBridge;
 import de.fel1x.teamcrimx.crimxapi.nick.NickService;
 import de.fel1x.teamcrimx.crimxapi.party.PartyService;
+import de.fel1x.teamcrimx.crimxapi.queue.QueueService;
 import de.fel1x.teamcrimx.crimxapi.server.ServerType;
 import de.fel1x.teamcrimx.crimxapi.user.UserService;
 
@@ -48,6 +49,7 @@ public final class CrimxAPI {
     private final ClanService clans;
     private final CosmeticService cosmetics;
     private final NickService nicks;
+    private final QueueService queue;
 
     private CrimxAPI(CrimxConfig config, NetworkBridge network, ServerType serverType) {
         this.network = network;
@@ -61,6 +63,7 @@ public final class CrimxAPI {
         this.clans = new ClanService(this);
         this.cosmetics = new CosmeticService(this);
         this.nicks = new NickService(this);
+        this.queue = new QueueService(this);
     }
 
     public static synchronized CrimxAPI init(CrimxConfig config, NetworkBridge network, ServerType serverType) {
@@ -162,5 +165,9 @@ public final class CrimxAPI {
 
     public NickService nicks() {
         return this.nicks;
+    }
+
+    public QueueService queue() {
+        return this.queue;
     }
 }

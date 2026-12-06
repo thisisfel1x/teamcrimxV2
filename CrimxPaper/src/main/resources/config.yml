@@ -18,3 +18,7 @@ nick:
 
 # A game server started in setup mode (/setupserver in the lobby) stops after being empty this many minutes
 setup-idle-minutes: 10
+
+# A game server that stays empty this many minutes while it waits for players stops again (0 = never).
+# Game servers are started on request by the queue of the lobby, CloudNet keeps none running (minServiceCount 0).
+game-idle-minutes: 5

@@ -45,6 +45,8 @@ public final class LobbyPlayerManager {
     public static final int SLOT_DUEL = 3;
     public static final int SLOT_NICK = 4;
     public static final int SLOT_COSMETICS = 5;
+    /** only while the player waits in the queue */
+    public static final int SLOT_QUEUE = 6;
     public static final int SLOT_SWITCHER = 7;
     public static final int SLOT_PROFILE = 8;
 
@@ -189,6 +191,7 @@ public final class LobbyPlayerManager {
         if (player.hasPermission(NickManager.PERMISSION)) {
             player.getInventory().setItem(SLOT_NICK, nickItem(lobbyPlayer.isNick()));
         }
+        this.plugin.getQuickJoin().giveItem(player);
     }
 
     private static ItemStack hiderItem(HiderState state) {

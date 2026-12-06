@@ -53,6 +53,7 @@ Package-Basis: `de.fel1x.teamcrimx.<modul>`.
 | `clan` | `ClanService`, `Clan`, `ClanResult` |
 | `cosmetic` | `CosmeticService`, `CosmeticCategory`, `CosmeticData` (nur Daten, keine Effekte) |
 | `nick` | `NickService` (Auto-Nick-Einstellung, Skin-Pool `nick_skins`, belegte Namen `nicks`), `NickSkin` |
+| `queue` | `QueueService`, `QueueEntry` – die Warteschlange des QuickJoins für das ganze Netzwerk (Collection `queue`) |
 | `text` | `Prefix`, `Messages` – das Nachrichtenformat, siehe unten |
 | `server` | `ServerType` |
 
@@ -83,7 +84,14 @@ Package-Basis: `de.fel1x.teamcrimx.<modul>`.
 
 ### CrimxLobby (`crimxlobby`)
 
-`player` (Spielerzustand, Hotbar, Player-Hider, Baumodus), `inventory` (Navigator, Lobby-Switcher, Profil, Cosmetics/Coinshop), `npc` (NPCs, `QuickJoinService` mit `QuickJoinVariant`s aus `GameVariants`), `scoreboard`, `spawn` (`spawns.yml`), `connectfour`, `listener`, `command` (u. a. `/forceitembattle <Teams> <Spieler>` für eigene FIB-Größen, `/setupserver <spiel>` startet einen Spielserver im Setup-Modus), `util` (`ServiceCache`, Texturen).
+`player` (Spielerzustand, Hotbar, Player-Hider, Baumodus), `inventory` (Navigator, Lobby-Switcher, Profil, Cosmetics/Coinshop), `npc` (NPCs, `QuickJoinService` mit `QuickJoinVariant`s aus `GameVariants`, siehe Matchmaking), `scoreboard`, `spawn` (`spawns.yml`), `connectfour`, `listener`, `command` (u. a. `/forceitembattle <Teams> <Spieler>` für eigene FIB-Größen, `/setupserver <spiel>` startet einen Spielserver im Setup-Modus), `util` (`ServiceCache`, Texturen).
+
+### Matchmaking (QuickJoin)
+
+- CloudNet hält keine Spielserver vor (`minServiceCount: 0` in den Spiel-Tasks). Server starten nur, wenn jemand wartet.
+- Ein Klick auf einen NPC setzt den Spieler in die Warteschlange (`queue` in MongoDB) der `QuickJoinVariant`. Die Actionbar zeigt den Status, Hotbar-Slot 6 (Barriere) verlässt die Warteschlange. Von einer Party wartet nur der Leader (mit der Partygröße), die Mitglieder ziehen beim Verbinden nach.
+- Alle 2 s versucht jede Lobby, pro Variante `queue-handling:<id>` zu claimen. Die Gewinner-Lobby verteilt die freien Plätze joinbarer Server (vollster zuerst, längste Wartezeit zuerst) an Spieler aller Lobbys. Für übrige Spieler startet sie einen Server, wenn keiner hochfährt, abgesichert mit `queue-start:<id>` (`quickjoin.start-grace`). Nach `quickjoin.queue-timeout` fliegt ein Eintrag raus.
+- Ein Spielserver, der wartet und `game-idle-minutes` (CrimxAPI-Config) leer bleibt, beendet sich wieder (`IdleShutdown`, nur solange er sich als joinbar meldet).
 
 ### MlgWars (`mlgwars`)
 
@@ -232,7 +240,8 @@ Strings werden in der Grundfarbe gesetzt, Components behalten ihre eigene Farbe.
 - Bingo: lädt die Item-Texturen für die Karte einmalig von Mojang nach `plugins/Bingo/textures/<version>/` – den Ordner ins CloudNet-Template legen.
 - ForceItemBattle: `ForceItemBattle-*.jar` neben `CrimxAPI-*.jar`. Das Template enthält die Wartelobby-Welt, aber **nicht** die Spielwelt (`world`, `world_nether`, `world_the_end`) – sie wird bei jedem Start neu generiert, mit kleineren Biomen (`world.biome-size`). Wartelobby: `/setup`, `/setup setlobby`, `/setup settop <1-3>`.
 - Keksturm: **AdvancedSlimePaper**, dazu `Keksturm-*.jar`; ein Setup-Server (`setup-server: true` in `plugins/Keksturm/config.yml`) für Maps und Maschinen. Wartelobby: `/kt setup lobby`, `/kt setup top <1-3>`.
-- Datenbank: `plugins/CrimxAPI/config.yml` (`mongodb.uri`, `mongodb.database`, `lobby-tasks`).
+- Datenbank: `plugins/CrimxAPI/config.yml` (`mongodb.uri`, `mongodb.database`, `lobby-tasks`, `game-idle-minutes`).
+- Spiel-Tasks in CloudNet mit `minServiceCount: 0`; die Queue der Lobby startet Server bei Bedarf.
 - Lobby-Positionen: `/setup <POSITION>` in der Lobby.
 - Setup ohne Config-Änderung: `/setupserver <mlgwars|bingo|bedwars|forceitembattle|keksturm>` in der Lobby (Permission `crimxlobby.setupserver`) startet einen Server mit der Start-Property `setup: true`. Er spielt keine Runden, die QuickJoin nutzt ihn nie, der Admin wird verbunden, sobald er läuft; leer beendet er sich nach `setup-idle-minutes` (CrimxAPI-Config). BedWars/Keksturm laufen dann als Setup-Server, MlgWars/Bingo/ForceItemBattle starten mit aktivem `/setup`-Modus.
 
@@ -260,6 +269,7 @@ Strings werden in der Grundfarbe gesetzt, Components behalten ihre eigene Farbe.
 | `keksturm_machines` | Gebaute Maschinen als Minecraft-Strukturen (`_id` = Maschinentyp) |
 | `nicks` | Belegte Nicknames (`_id` = Name klein, `uuid`, `server`) |
 | `nick_skins` | Skin-Pool des Nick-Systems (`texture`, `signature`) |
+| `queue` | Warteschlange des QuickJoins (`variant`, `size`, `lobby`, `since`) |
 | `claims` | Kurzlebige Sperren für „nur einmal im Netzwerk“ |
 
 ## Offene Punkte

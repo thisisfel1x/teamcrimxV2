@@ -205,4 +205,9 @@ public final class MongoDB {
             throw exception;
         }
     }
+
+    /** Frees a claim before its window ends */
+    public void releaseClaim(String key) {
+        this.collection(MongoDBCollection.CLAIMS).deleteOne(byId(key));
+    }
 }

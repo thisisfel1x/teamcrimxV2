@@ -55,6 +55,7 @@ public class CloudNetBridge implements NetworkBridge {
     private final List<NetworkListener> listeners = new CopyOnWriteArrayList<>();
     /** custom properties of this server, added to every service info update */
     private final Map<String, Object> publishedProperties = new ConcurrentHashMap<>();
+    private volatile boolean joinable;
 
     public CloudNetBridge() {
         InjectionLayer<?> layer = InjectionLayer.ext();
@@ -193,7 +194,13 @@ public class CloudNetBridge implements NetworkBridge {
     }
 
     @Override
+    public boolean isJoinable() {
+        return this.joinable;
+    }
+
+    @Override
     public void publishServerState(String motd, int maxPlayers, boolean joinable, Map<String, Object> properties) {
+        this.joinable = joinable;
         this.serviceHelper.motd().set(motd);
         this.serviceHelper.maxPlayers().set(maxPlayers);
         // the bridge treats a server as "in game" if state or extra contain "ingame"

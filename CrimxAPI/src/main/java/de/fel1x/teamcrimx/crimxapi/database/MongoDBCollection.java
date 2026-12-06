@@ -31,6 +31,8 @@ public enum MongoDBCollection {
     NICKS("nicks"),
     /** Skins nicked players can get */
     NICK_SKINS("nick_skins"),
+    /** Players waiting for a game, one document per player */
+    QUEUE("queue"),
     /** Short lived markers used to make sure a network wide event is handled by one server only */
     CLAIMS("claims");
 

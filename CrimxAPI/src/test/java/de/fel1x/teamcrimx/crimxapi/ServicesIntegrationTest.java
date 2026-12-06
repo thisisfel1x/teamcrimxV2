@@ -300,6 +300,11 @@ class ServicesIntegrationTest {
         }
 
         @Override
+        public boolean isJoinable() {
+            return false;
+        }
+
+        @Override
         public void addListener(de.fel1x.teamcrimx.crimxapi.network.NetworkListener listener) {
         }
 

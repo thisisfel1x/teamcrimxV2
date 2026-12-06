@@ -8,8 +8,12 @@ actionbar:
 lobby-task: Lobby
 
 quickjoin:
-  # Seconds a player waits for a requested server before the request is dropped
+  # Seconds an admin waits for a server started with /setupserver
   start-timeout: 120
+  # Seconds after a server start before another server of the same variant may be started for the queue
+  start-grace: 20
+  # Seconds a player waits in the queue at most
+  queue-timeout: 300
 
 mlgwars:
   # CloudNet task which runs MlgWars

@@ -89,6 +89,12 @@ public class InteractListener implements Listener {
             case LobbyPlayerManager.SLOT_COSMETICS -> this.plugin.getCosmeticInventory().openOwned(player);
             case LobbyPlayerManager.SLOT_SWITCHER -> this.plugin.getLobbySwitcher().open(player);
             case LobbyPlayerManager.SLOT_PROFILE -> this.plugin.getProfile().openFriends(player);
+            case LobbyPlayerManager.SLOT_QUEUE -> {
+                if (!this.plugin.getQuickJoin().isWaiting(player)) {
+                    return;
+                }
+                this.plugin.getQuickJoin().leave(player);
+            }
             case LobbyPlayerManager.SLOT_NICK -> {
                 if (!nick) {
                     return; // slot 4 holds the gadget of players without the nick permission

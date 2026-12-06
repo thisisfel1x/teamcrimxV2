@@ -1,10 +1,12 @@
 package de.fel1x.teamcrimx.crimxlobby.npc;
 
 import de.fel1x.teamcrimx.crimxapi.network.ServerInfo;
+import java.util.stream.Stream;
 import org.bukkit.configuration.file.FileConfiguration;
 
 import java.util.List;
 import java.util.Map;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * The quick join variants of all games, built from the lobby configuration.
@@ -100,6 +102,17 @@ public final class GameVariants {
 
     public List<QuickJoinVariant> keksturm() {
         return this.keksturm;
+    }
+
+    /**
+     * @return the variant with the given id, also custom ForceItemBattle sizes, {@code null} if unknown
+     */
+    public @Nullable QuickJoinVariant byId(String id) {
+        if (id.startsWith("forceitembattle-")) {
+            return this.forceItemBattle(id.substring("forceitembattle-".length()));
+        }
+        return Stream.of(List.of(this.mlgWarsSolo, this.mlgWarsTeam), this.bingo, this.bedWars, this.keksturm)
+                .flatMap(List::stream).filter(variant -> variant.id().equals(id)).findFirst().orElse(null);
     }
 
     /** @return the tasks of all games by their lower case name */

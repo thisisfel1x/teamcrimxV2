@@ -96,6 +96,9 @@ public interface NetworkBridge {
      */
     void publishServerState(String motd, int maxPlayers, boolean joinable, Map<String, Object> properties);
 
+    /** @return what this server last published as {@code joinable}, {@code false} before the first publish */
+    boolean isJoinable();
+
     void addListener(NetworkListener listener);
 
     void removeListener(NetworkListener listener);
