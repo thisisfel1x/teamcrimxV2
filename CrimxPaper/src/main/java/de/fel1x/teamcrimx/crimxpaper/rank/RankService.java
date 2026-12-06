@@ -89,11 +89,19 @@ public final class RankService {
         Rank rank = this.luckPerms != null ? this.readRank(this.luckPerms.getPlayerAdapter(Player.class).getUser(player)) : DEFAULT_RANK;
         this.ranks.put(player.getUniqueId(), rank);
 
-        Component displayName = displayName(rank, player.getName());
+        // nicked players show the default rank, the real one only to those who may see it
+        boolean nicked = this.plugin.getNickManager().isNicked(player);
+        Component displayName = displayName(nicked ? DEFAULT_RANK : rank, player.getName());
         player.displayName(displayName);
         if (this.nameTagsEnabled) {
-            player.playerListName(displayName);
-            this.updateNameTag(player, rank);
+            // without an own tab name the client formats the name with the team, which can differ per viewer
+            player.playerListName(nicked ? null : displayName);
+            if (nicked) {
+                this.updateNickTag(player, rank);
+            } else {
+                this.updateNameTag(player, rank);
+            }
+            this.showRealRanksTo(player);
         }
     }
 
@@ -102,6 +110,7 @@ public final class RankService {
         if (this.teamManager != null) {
             this.teamManager.removePlayer(player);
             this.teamManager.teams().forEach(team -> team.defaultDisplay().removeEntry(player.getName()));
+            this.teamManager.removeTeam(nickTeamName(player));
         }
     }
 
@@ -116,6 +125,27 @@ public final class RankService {
             return;
         }
         Bukkit.getOnlinePlayers().forEach(this::apply);
+    }
+
+    /** @return the real rank prefix of an online player, also if they are nicked */
+    public Component getRankPrefix(UUID uniqueId) {
+        Rank rank = this.ranks.get(uniqueId);
+        return rank != null ? rank.prefix() : Component.empty();
+    }
+
+    /**
+     * Checks a permission of a player who is logging in or offline. Loads the LuckPerms user if
+     * necessary - never call on the main thread.
+     */
+    public boolean hasPermission(UUID uniqueId, String permission) {
+        if (this.luckPerms == null) {
+            return false;
+        }
+        User user = this.luckPerms.getUserManager().getUser(uniqueId);
+        if (user == null) {
+            user = this.luckPerms.getUserManager().loadUser(uniqueId).join();
+        }
+        return user.getCachedData().getPermissionData().checkPermission(permission).asBoolean();
     }
 
     // ---------------------------------------------------------------- any player
@@ -180,10 +210,10 @@ public final class RankService {
     }
 
     private void updateNameTag(Player player, Rank rank) {
-        if (this.teamManager == null) {
-            this.teamManager = CrimxPaper.getInstance().getScoreboardLibrary().createTeamManager();
+        TeamManager manager = this.teamManager();
+        if (!manager.players().contains(player)) {
+            manager.addPlayer(player);
         }
-        TeamManager manager = this.teamManager;
 
         // the client sorts the tab list by team name: high weights first
         String teamName = String.format("%04d%s", Math.clamp(9999 - rank.weight(), 0, 9999), rank.group());
@@ -196,10 +226,64 @@ public final class RankService {
         display.prefix(rank.prefix());
         display.playerColor(NamedTextColor.nearestTo(rank.nameColor()));
         display.addEntry(player.getName());
+    }
 
+    /**
+     * A nicked player gets an own team: by default it looks like the default rank, viewers who may
+     * see the real rank get a second display of the same team with the real prefix.
+     */
+    private void updateNickTag(Player player, Rank realRank) {
+        TeamManager manager = this.teamManager();
         if (!manager.players().contains(player)) {
             manager.addPlayer(player);
         }
+        for (ScoreboardTeam team : manager.teams()) {
+            team.defaultDisplay().removeEntry(player.getName());
+        }
+        ScoreboardTeam team = manager.createIfAbsent(nickTeamName(player));
+        TeamDisplay display = team.defaultDisplay();
+        display.prefix(DEFAULT_RANK.prefix());
+        display.playerColor(NamedTextColor.nearestTo(DEFAULT_RANK.nameColor()));
+        display.addEntry(player.getName());
+
+        TeamDisplay real = team.createDisplay();
+        real.prefix(realRank.prefix());
+        real.playerColor(NamedTextColor.nearestTo(realRank.nameColor()));
+        real.addEntry(player.getName());
+        for (Player viewer : manager.players()) {
+            if (this.plugin.getNickManager().canSeeReal(viewer, player)) {
+                team.display(viewer, real);
+            }
+        }
+    }
+
+    // a viewer who joins later gets the real displays of all nicked players they may see
+    private void showRealRanksTo(Player viewer) {
+        TeamManager manager = this.teamManager();
+        for (Player target : Bukkit.getOnlinePlayers()) {
+            ScoreboardTeam team = manager.team(nickTeamName(target));
+            Rank rank = this.ranks.get(target.getUniqueId());
+            if (team == null || rank == null || target.equals(viewer) || !this.plugin.getNickManager().canSeeReal(viewer, target)) {
+                continue;
+            }
+            TeamDisplay real = team.createDisplay();
+            real.prefix(rank.prefix());
+            real.playerColor(NamedTextColor.nearestTo(rank.nameColor()));
+            real.addEntry(target.getName());
+            team.display(viewer, real);
+        }
+    }
+
+    // sorted behind all ranks, like the default rank
+    private static String nickTeamName(Player player) {
+        return "9999~" + player.getName();
+    }
+
+    private TeamManager teamManager() {
+        if (this.teamManager == null) {
+            this.teamManager = CrimxPaper.getInstance().getScoreboardLibrary().createTeamManager();
+        }
+        return this.teamManager;
     }
 
     private void closeTeams() {

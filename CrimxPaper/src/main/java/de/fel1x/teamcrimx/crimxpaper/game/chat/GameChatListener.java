@@ -2,6 +2,8 @@ package de.fel1x.teamcrimx.crimxpaper.game.chat;
 
 import de.fel1x.teamcrimx.crimxapi.CrimxAPI;
 import de.fel1x.teamcrimx.crimxapi.text.Messages;
+import de.fel1x.teamcrimx.crimxpaper.CrimxPaper;
+import de.fel1x.teamcrimx.crimxpaper.nick.NickManager;
 import io.papermc.paper.event.player.AsyncChatEvent;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.TextReplacementConfig;
@@ -65,8 +67,11 @@ public class GameChatListener implements Listener {
 
         Component prefix = tag;
         Component name = this.rules.chatName(player);
+        NickManager nicks = CrimxPaper.getInstance().getNickManager();
+        // party members, team members with the permission and the console see who is behind a nick
+        Component revealed = nicks.isNicked(player) ? nicks.reveal(player, name) : name;
         event.renderer((source, displayName, message, viewer) -> Component.text()
-                .append(prefix).append(name)
+                .append(prefix).append(!(viewer instanceof Player other) || nicks.canSeeReal(other, source) ? revealed : name)
                 .append(Component.text(" » ", NamedTextColor.DARK_GRAY))
                 .append(message.colorIfAbsent(NamedTextColor.WHITE)).build());
 

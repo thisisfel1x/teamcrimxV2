@@ -6,6 +6,7 @@ import de.fel1x.teamcrimx.crimxapi.cosmetic.CosmeticService;
 import de.fel1x.teamcrimx.crimxapi.database.MongoDB;
 import de.fel1x.teamcrimx.crimxapi.friends.FriendService;
 import de.fel1x.teamcrimx.crimxapi.network.NetworkBridge;
+import de.fel1x.teamcrimx.crimxapi.nick.NickService;
 import de.fel1x.teamcrimx.crimxapi.party.PartyService;
 import de.fel1x.teamcrimx.crimxapi.server.ServerType;
 import de.fel1x.teamcrimx.crimxapi.user.UserService;
@@ -46,6 +47,7 @@ public final class CrimxAPI {
     private final PartyService parties;
     private final ClanService clans;
     private final CosmeticService cosmetics;
+    private final NickService nicks;
 
     private CrimxAPI(CrimxConfig config, NetworkBridge network, ServerType serverType) {
         this.network = network;
@@ -58,6 +60,7 @@ public final class CrimxAPI {
         this.parties = new PartyService(this);
         this.clans = new ClanService(this);
         this.cosmetics = new CosmeticService(this);
+        this.nicks = new NickService(this);
     }
 
     public static synchronized CrimxAPI init(CrimxConfig config, NetworkBridge network, ServerType serverType) {
@@ -155,5 +158,9 @@ public final class CrimxAPI {
 
     public CosmeticService cosmetics() {
         return this.cosmetics;
+    }
+
+    public NickService nicks() {
+        return this.nicks;
     }
 }

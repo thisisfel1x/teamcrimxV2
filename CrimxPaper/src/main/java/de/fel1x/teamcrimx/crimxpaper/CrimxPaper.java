@@ -4,7 +4,10 @@ import com.github.juliarn.npclib.bukkit.BukkitPlatform;
 import de.fel1x.teamcrimx.crimxapi.CrimxAPI;
 import de.fel1x.teamcrimx.crimxapi.CrimxConfig;
 import de.fel1x.teamcrimx.crimxapi.server.ServerType;
+import de.fel1x.teamcrimx.crimxpaper.command.NickListCommand;
+import de.fel1x.teamcrimx.crimxpaper.command.NickSkinCommand;
 import de.fel1x.teamcrimx.crimxpaper.game.IdleShutdown;
+import de.fel1x.teamcrimx.crimxpaper.nick.NickManager;
 import de.fel1x.teamcrimx.crimxpaper.game.SetupMode;
 import de.fel1x.teamcrimx.crimxpaper.command.ClanCommand;
 import de.fel1x.teamcrimx.crimxpaper.command.CoinsCommand;
@@ -45,6 +48,7 @@ public final class CrimxPaper extends JavaPlugin {
     private ScoreboardLibrary scoreboardLibrary;
     private NpcFactory npcFactory;
     private RankService rankService;
+    private NickManager nickManager;
     private CloudNetListener cloudNetListener;
     private PaperNetworkBridge network;
     private List<String> lobbyTasks = List.of();
@@ -86,6 +90,9 @@ public final class CrimxPaper extends JavaPlugin {
         }
 
         this.rankService = new RankService(this);
+        // nicks only on game servers that play rounds
+        this.nickManager = new NickManager(this, serverType == ServerType.GAME_SERVER && !SetupMode.isRequested());
+        Bukkit.getPluginManager().registerEvents(this.nickManager, this);
 
         // coin changes happen off the main thread - hand them over as Bukkit event
         this.api.coins().addListener((uniqueId, newBalance) -> Tasks.sync(() -> {
@@ -110,6 +117,8 @@ public final class CrimxPaper extends JavaPlugin {
         this.register("party", new PartyCommand());
         this.register("clan", new ClanCommand());
         this.register("cosmeticdebug", new CosmeticDebugCommand(this));
+        this.register("nickskin", new NickSkinCommand(this));
+        this.register("nicklist", new NickListCommand(this));
     }
 
     @Override
@@ -160,6 +169,10 @@ public final class CrimxPaper extends JavaPlugin {
     /**
      * Ranks from LuckPerms: display names, tab list and name tags.
      */
+    public NickManager getNickManager() {
+        return this.nickManager;
+    }
+
     public RankService getRankService() {
         return this.rankService;
     }

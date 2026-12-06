@@ -5,6 +5,7 @@ import de.fel1x.teamcrimx.crimxapi.CrimxAPI;
 import de.fel1x.teamcrimx.crimxapi.text.Messages;
 import de.fel1x.teamcrimx.crimxapi.text.Prefix;
 import de.fel1x.teamcrimx.crimxpaper.CrimxPaper;
+import de.fel1x.teamcrimx.crimxpaper.nick.Nick;
 import de.fel1x.teamcrimx.crimxpaper.util.Tasks;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -34,11 +35,13 @@ public class PlayerConnectionListener implements Listener {
     public void on(PlayerJoinEvent event) {
         Player player = event.getPlayer();
         UUID uniqueId = player.getUniqueId();
-        String name = player.getName();
         this.joinTimes.put(uniqueId, System.currentTimeMillis());
 
+        // a nicked player is stored with the real name and skin
+        Nick nick = this.plugin.getNickManager().get(uniqueId);
+        String name = nick != null ? nick.realName() : player.getName();
         // read the skin on the main thread, write it off the main thread
-        ProfileProperty textures = player.getPlayerProfile().getProperties().stream()
+        ProfileProperty textures = nick != null ? nick.realTextures() : player.getPlayerProfile().getProperties().stream()
                 .filter(property -> property.getName().equals("textures")).findFirst().orElse(null);
         String texture = textures != null ? textures.getValue() : null;
         String signature = textures != null ? textures.getSignature() : null;

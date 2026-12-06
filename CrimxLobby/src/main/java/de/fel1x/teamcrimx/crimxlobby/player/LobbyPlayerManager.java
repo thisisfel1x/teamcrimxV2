@@ -10,6 +10,7 @@ import de.fel1x.teamcrimx.crimxapi.user.NetworkUser;
 import de.fel1x.teamcrimx.crimxlobby.CrimxLobby;
 import de.fel1x.teamcrimx.crimxlobby.player.LobbyPlayer.HiderState;
 import de.fel1x.teamcrimx.crimxlobby.spawn.Spawn;
+import de.fel1x.teamcrimx.crimxpaper.nick.NickManager;
 import de.fel1x.teamcrimx.crimxpaper.util.Tasks;
 import de.fel1x.teamcrimx.crimxpaper.utils.ItemBuilder;
 import net.kyori.adventure.text.Component;
@@ -130,7 +131,7 @@ public final class LobbyPlayerManager {
                 lobby != null && lobby.get("playerhiderState") instanceof Number state ? state.intValue() : 0,
                 lobby == null || lobby.getBoolean("defaultSpawn", true),
                 lobby != null ? lobby.getString("lastLocation") : null,
-                Boolean.TRUE.equals(this.api.getMongoDB().getValue(uniqueId, MongoDBCollection.USERS, "nick")),
+                this.api.nicks().isAutoNick(uniqueId),
                 user != null ? user.coins() : 0,
                 user != null ? user.onlineTime() : 0L,
                 clan != null ? clan.members().size() + " Mitglieder [" + clan.tag() + "]" : null,
@@ -185,7 +186,7 @@ public final class LobbyPlayerManager {
                 .setName(Messages.itemName("Profil", NamedTextColor.GOLD))
                 .setSkullProfile(player.getPlayerProfile()).toItemStack());
 
-        if (player.hasPermission(VIP_PERMISSION)) {
+        if (player.hasPermission(NickManager.PERMISSION)) {
             player.getInventory().setItem(SLOT_NICK, nickItem(lobbyPlayer.isNick()));
         }
     }
@@ -206,7 +207,7 @@ public final class LobbyPlayerManager {
 
     private static ItemStack nickItem(boolean enabled) {
         return new ItemBuilder(Material.NAME_TAG).setName(Component.text().append(Prefix.BULLET)
-                .append(Messages.join(NamedTextColor.DARK_PURPLE, "Nick ", Messages.text("» ", NamedTextColor.GRAY),
+                .append(Messages.join(NamedTextColor.DARK_PURPLE, "Auto-Nick ", Messages.text("» ", NamedTextColor.GRAY),
                         Messages.text(enabled ? "aktiviert" : "deaktiviert", enabled ? NamedTextColor.GREEN : NamedTextColor.RED)))
                 .build()).toItemStack();
     }
@@ -215,16 +216,19 @@ public final class LobbyPlayerManager {
 
     public void toggleNick(Player player) {
         LobbyPlayer lobbyPlayer = this.get(player);
-        if (!player.hasPermission(VIP_PERMISSION) || !lobbyPlayer.isLoaded()) {
+        if (!player.hasPermission(NickManager.PERMISSION) || !lobbyPlayer.isLoaded()) {
             return;
         }
 
         boolean enabled = !lobbyPlayer.isNick();
         lobbyPlayer.setNick(enabled);
         player.getInventory().setItem(SLOT_NICK, nickItem(enabled));
+        player.sendMessage(enabled
+                ? Messages.success(Prefix.NICK, "Du wirst in Spielen ab jetzt automatisch genickt")
+                : Messages.info(Prefix.NICK, "Du wirst in Spielen nicht mehr genickt"));
 
         UUID uniqueId = player.getUniqueId();
-        Tasks.async(() -> this.api.getMongoDB().set(uniqueId, MongoDBCollection.USERS, "nick", enabled));
+        Tasks.async(() -> this.api.nicks().setAutoNick(uniqueId, enabled));
     }
 
     // ---------------------------------------------------------------- player hider

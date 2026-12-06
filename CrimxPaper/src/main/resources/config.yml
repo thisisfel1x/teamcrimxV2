@@ -9,5 +9,12 @@ lobby-tasks:
   - PremiumLobby
   - SilentLobby
 
+# Nicknames on game servers: first word + second word + a number (number-chance in percent).
+# Only names a real player of the network never had are used; skins come from /nickskin add.
+nick:
+  number-chance: 60
+  first-words: [ "Flink", "Leise", "Wild", "Kalt", "Wach", "Klug", "Mutig", "Frech", "Stur", "Schnell", "Still", "Dunkel", "Hell", "Rot", "Blau", "Gold" ]
+  second-words: [ "Fuchs", "Dachs", "Falke", "Otter", "Luchs", "Rabe", "Wolf", "Igel", "Hase", "Biber", "Adler", "Eule", "Marder", "Hirsch", "Elch", "Kauz" ]
+
 # A game server started in setup mode (/setupserver in the lobby) stops after being empty this many minutes
 setup-idle-minutes: 10

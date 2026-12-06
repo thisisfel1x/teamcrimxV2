@@ -5,6 +5,7 @@ import de.fel1x.teamcrimx.crimxapi.server.ServerType;
 import de.fel1x.teamcrimx.crimxapi.text.Messages;
 import de.fel1x.teamcrimx.crimxapi.text.Prefix;
 import de.fel1x.teamcrimx.crimxpaper.CrimxPaper;
+import de.fel1x.teamcrimx.crimxpaper.nick.NickManager;
 import de.fel1x.teamcrimx.crimxpaper.utils.ItemBuilder;
 import net.kyori.adventure.text.Component;
 import org.bukkit.entity.Player;
@@ -35,7 +36,8 @@ public abstract class Gadget extends BaseCosmetic {
 
     public int getSlot(Player player) {
         if (CrimxAPI.get().getServerType() == ServerType.LOBBY_SERVER) {
-            return player.hasPermission("crimxlobby.vip") ? 2 : 4;
+            // slot 4 holds the nick item of players who may nick themselves
+            return player.hasPermission(NickManager.PERMISSION) ? 2 : 4;
         }
         return 4;
     }

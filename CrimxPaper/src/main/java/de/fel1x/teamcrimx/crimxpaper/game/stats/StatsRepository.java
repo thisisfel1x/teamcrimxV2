@@ -8,6 +8,8 @@ import com.mongodb.client.model.Updates;
 import de.fel1x.teamcrimx.crimxapi.CrimxAPI;
 import de.fel1x.teamcrimx.crimxapi.database.MongoDB;
 import de.fel1x.teamcrimx.crimxapi.database.MongoDBCollection;
+import de.fel1x.teamcrimx.crimxpaper.CrimxPaper;
+import de.fel1x.teamcrimx.crimxpaper.nick.Nick;
 import org.bson.Document;
 import org.bson.conversions.Bson;
 import org.jetbrains.annotations.Nullable;
@@ -50,8 +52,10 @@ public final class StatsRepository {
      * @param extraOnInsert further fields set only when the document is created
      */
     public Document loadDocument(UUID uniqueId, String name, Bson... extraOnInsert) {
+        // a nicked player is stored under the real name
+        Nick nick = CrimxPaper.getInstance().getNickManager().get(uniqueId);
         List<Bson> updates = new ArrayList<>();
-        updates.add(Updates.set("name", name));
+        updates.add(Updates.set("name", nick != null ? nick.realName() : name));
         this.counters.forEach(counter -> updates.add(Updates.setOnInsert(counter, 0)));
         updates.addAll(List.of(extraOnInsert));
         this.mongoDB.collection(this.collection).updateOne(MongoDB.byId(uniqueId), Updates.combine(updates), new UpdateOptions().upsert(true));

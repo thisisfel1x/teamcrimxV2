@@ -4,6 +4,7 @@ import de.fel1x.teamcrimx.crimxapi.text.Messages;
 import de.fel1x.teamcrimx.crimxapi.text.Prefix;
 import de.fel1x.teamcrimx.crimxlobby.CrimxLobby;
 import de.fel1x.teamcrimx.crimxlobby.player.LobbyPlayerManager;
+import de.fel1x.teamcrimx.crimxpaper.nick.NickManager;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.TextColor;
 import org.bukkit.Sound;
@@ -80,7 +81,7 @@ public class InteractListener implements Listener {
         }
 
         int slot = player.getInventory().getHeldItemSlot();
-        boolean vip = player.hasPermission(LobbyPlayerManager.VIP_PERMISSION);
+        boolean nick = player.hasPermission(NickManager.PERMISSION);
 
         switch (slot) {
             case LobbyPlayerManager.SLOT_NAVIGATOR -> this.plugin.getNavigator().open(player);
@@ -89,8 +90,8 @@ public class InteractListener implements Listener {
             case LobbyPlayerManager.SLOT_SWITCHER -> this.plugin.getLobbySwitcher().open(player);
             case LobbyPlayerManager.SLOT_PROFILE -> this.plugin.getProfile().openFriends(player);
             case LobbyPlayerManager.SLOT_NICK -> {
-                if (!vip) {
-                    return; // slot 4 holds the gadget of non VIP players
+                if (!nick) {
+                    return; // slot 4 holds the gadget of players without the nick permission
                 }
                 this.plugin.getPlayers().toggleNick(player);
             }

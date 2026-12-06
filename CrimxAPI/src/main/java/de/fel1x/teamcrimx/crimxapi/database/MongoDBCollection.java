@@ -27,6 +27,10 @@ public enum MongoDBCollection {
     PARTIES("parties"),
     COSMETIC("cosmetics"),
     STATISTICS("statistics"),
+    /** Nicknames in use, one document per name */
+    NICKS("nicks"),
+    /** Skins nicked players can get */
+    NICK_SKINS("nick_skins"),
     /** Short lived markers used to make sure a network wide event is handled by one server only */
     CLAIMS("claims");
 

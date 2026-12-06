@@ -26,3 +26,9 @@ commands:
   cosmeticdebug:
     description: Spielt eine Siegesanimation ab
     permission: crimxapi.cosmetic.debug
+  nickskin:
+    description: Verwaltet den Skin-Pool des Nick-Systems
+    permission: crimxapi.nick.admin
+  nicklist:
+    description: Zeigt die genickten Spieler auf diesem Server
+    permission: crimxapi.nick.see

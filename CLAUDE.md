@@ -52,6 +52,7 @@ Package-Basis: `de.fel1x.teamcrimx.<modul>`.
 | `party` | `PartyService`, `Party`, `PartyResult` |
 | `clan` | `ClanService`, `Clan`, `ClanResult` |
 | `cosmetic` | `CosmeticService`, `CosmeticCategory`, `CosmeticData` (nur Daten, keine Effekte) |
+| `nick` | `NickService` (Auto-Nick-Einstellung, Skin-Pool `nick_skins`, belegte Namen `nicks`), `NickSkin` |
 | `text` | `Prefix`, `Messages` – das Nachrichtenformat, siehe unten |
 | `server` | `ServerType` |
 
@@ -60,7 +61,7 @@ Package-Basis: `de.fel1x.teamcrimx.<modul>`.
 | Package | Inhalt |
 |---|---|
 | `CrimxPaper` | Plugin-Hauptklasse, startet `CrimxAPI`, hält Cosmetics, Scoreboard-Library, NPCs, Ränge |
-| `command` | `/coins`, `/friend`, `/party`, `/clan`, `/joinme`, `/cosmeticdebug` |
+| `command` | `/coins`, `/friend`, `/party`, `/clan`, `/joinme`, `/cosmeticdebug`, `/nickskin`, `/nicklist` |
 | `cosmetic` | Cosmetic-Framework (`BaseCosmetic`, `Gadget`, `CosmeticRegistry`, `CosmeticManager`) und Implementierungen |
 | `event` | Bukkit-Events: `PlayerCoinsChangeEvent`, `FriendStatusEvent`, `ClanUpdateEvent` |
 | `listener` | Join/Quit, Netzwerk-Events |
@@ -75,7 +76,8 @@ Package-Basis: `de.fel1x.teamcrimx.<modul>`.
 | `game.combat` | `LegacyCombat` (1.8-Kampf: kein Angriffs-Cooldown, kein Sweep) |
 | `world` | `SlimeMaps` (Maps als Slime-Welten in GridFS: Import, schreibgeschützt laden, speichern; nur auf AdvancedSlimePaper), `Position`, `BlockPos`, `Region` (Quader), `SetupMarkers` (schwebende Beschriftungen beim Map-Setup) |
 | `npc` | `NpcFactory` (npc-lib v3) |
-| `rank` | `RankService` (LuckPerms: Prefix, Tab, Nametags) |
+| `rank` | `RankService` (LuckPerms: Prefix, Tab, Nametags; echter Rang genickter Spieler nur für Berechtigte) |
+| `nick` | `NickManager` (Nick beim Login auf Spielservern), `NickNames` (Namensgenerator), `Nick` |
 | `util` | `Tasks` (async/sync-Brücke) |
 | `utils` | `ItemBuilder`, `Heads`, `Cuboid`, `ProgressBar`, `Titles`, `ParticleUtils`, … |
 
@@ -134,6 +136,14 @@ Läuft auf **AdvancedSlimePaper**. Teams sammeln Cookies (Goldblöcke der Mitte,
   - Maschinen einmalig auf einer beliebigen Map bauen, auswählen und mit `/kt setup machine <typ>` speichern; ohne Struktur ist eine Maschine ein einzelner Block
   - `/kt setup undo`, `/kt setup info`, `/kt setup save` (nur vollständige Maps werden freigegeben)
 
+### Nick-System
+
+- Nur auf Spielservern (nicht in Lobbys, nicht im Setup-Modus). Wer `crimxapi.nick` hat und in der Lobby Auto-Nick (Hotbar-Slot 4) eingeschaltet hat, loggt sich mit generiertem Namen (`nick.first-words`/`second-words` der CrimxPaper-Config, nie der Name eines bekannten Spielers) und einem Skin aus dem Pool ein; Meldung „Dein Nickname“ in Chat und Actionbar.
+- Das Login-Profil wird in `AsyncPlayerPreLoginEvent` ersetzt, Name und Skin sind also für alle gleich (keine Pakete).
+- Alle sehen den Standardrang. Party-Mitglieder (beim Join) und `crimxapi.nick.see` sehen in Tab/Nametag (außerhalb der Runde) den echten Rang und im Spielchat `[Rang] Nick (Name)`.
+- Skins: `/nickskin add [spieler]`, `count`, `clear` (`crimxapi.nick.admin`). `/nicklist` zeigt genickte Spieler des Servers.
+- Gespeicherte Namen (users, Stats) sind immer die echten: `NickManager#getRealName`, `StatsRepository` erledigt das selbst.
+
 ## Architektur-Regeln
 
 0. **Neue Spiele bauen auf `crimxpaper.game` auf** (Timer, Ende, Chat, Stats, Scoreboard, Teamauswahl, Wartelobby) statt eigene Kopien anzulegen.
@@ -162,7 +172,7 @@ Coins ● Du besitzt momentan 500 Coins
 
 Regeln:
 
-- Jede Chat-Nachricht beginnt mit einem Prefix aus `Prefix` (`NETWORK`, `COINS`, `FRIENDS`, `PARTY`, `CLAN`, `GADGETS`, `LOBBY`, `MLGWARS`, `BINGO`, `BEDWARS`, `FORCE_ITEM_BATTLE`, `KEKSTURM`, `JOIN_ME`). Neue Prefixe über `Prefix.of("Name", Farbe)`.
+- Jede Chat-Nachricht beginnt mit einem Prefix aus `Prefix` (`NETWORK`, `COINS`, `FRIENDS`, `PARTY`, `CLAN`, `GADGETS`, `LOBBY`, `MLGWARS`, `BINGO`, `BEDWARS`, `FORCE_ITEM_BATTLE`, `KEKSTURM`, `JOIN_ME`, `NICK`). Neue Prefixe über `Prefix.of("Name", Farbe)`.
 - Der Trenner ist immer `Prefix.SEPARATOR` (` ● ` in Dunkelgrau). Nie selbst zusammenbauen.
 - **Kein Punkt am Ende** einer Nachricht.
 - **Kein Fett, kein Kursiv.** Simpel und schlicht.
@@ -248,6 +258,8 @@ Strings werden in der Grundfarbe gesetzt, Components behalten ihre eigene Farbe.
 | `keksturm_arenas` | Map-Konfiguration von Keksturm (Variante, Spielbereich, Mitte, Regen, pro Team Spawn, NPCs, Lehrling, Turmblöcke, Maschinenflächen, `enabled`) |
 | `keksturm_maps.*` | GridFS-Bucket mit den Slime-Welten der Keksturm-Maps |
 | `keksturm_machines` | Gebaute Maschinen als Minecraft-Strukturen (`_id` = Maschinentyp) |
+| `nicks` | Belegte Nicknames (`_id` = Name klein, `uuid`, `server`) |
+| `nick_skins` | Skin-Pool des Nick-Systems (`texture`, `signature`) |
 | `claims` | Kurzlebige Sperren für „nur einmal im Netzwerk“ |
 
 ## Offene Punkte
