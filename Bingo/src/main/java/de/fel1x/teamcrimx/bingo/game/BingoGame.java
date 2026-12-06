@@ -52,6 +52,26 @@ public final class BingoGame {
         return this.players.computeIfAbsent(player.getUniqueId(), key -> new BingoPlayer(player));
     }
 
+    /**
+     * A player comes back into the running round: the new player object replaces the old one in
+     * the team, which keeps everything it found.
+     */
+    public BingoPlayer rejoin(Player player) {
+        UUID uniqueId = player.getUniqueId();
+        BingoPlayer previous = this.players.get(uniqueId);
+        BingoTeam team = previous != null ? previous.getTeam() : null;
+        BingoPlayer fresh = new BingoPlayer(player);
+        if (previous != null) {
+            fresh.setWrittenGG(previous.hasWrittenGG());
+        }
+        this.players.put(uniqueId, fresh);
+        if (team != null) {
+            team.getMembers().removeIf(member -> member.getUniqueId().equals(uniqueId));
+            fresh.setTeam(team);
+        }
+        return fresh;
+    }
+
     public @Nullable BingoPlayer get(Player player) {
         return this.players.get(player.getUniqueId());
     }

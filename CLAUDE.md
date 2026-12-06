@@ -106,7 +106,7 @@ Package-Basis: `de.fel1x.teamcrimx.<modul>`.
 
 ### Match-System (mehrere Runden pro Server)
 
-Umgesetzt für BedWars, Keksturm und MlgWars; Bingo folgt (Paket in `docs/roadmap/`).
+Umgesetzt für BedWars, Keksturm, MlgWars und Bingo.
 
 - **CrimxAPI `match`:** `MatchService` (Registry `matches`, Heartbeat 10 s, nach 30 s veraltet), `MatchAssignmentService` (`match_assignments`: Zuweisung vor dem Verbinden, 30 s), `MatchIds` (`counters`), `MatchRouter` (einziger Weg in ein Match; liegt der Spieler schon auf dem Server, geht eine Server-Nachricht `crimx:match-assign` über `NetworkBridge#sendServerMessage` raus), `MatchInfo#ofServer` für Server ohne Matches. Freunde, Party, JoinMe und Lobby-Menüs arbeiten mit Match-IDs.
 - **CrimxPaper `game.match`:** Ein Spiel implementiert `MatchGame<M>` und erzeugt `GameMatch`-Unterklassen; der `MatchManager` (einer pro Server) nimmt Spieler an (Zuweisung → Rejoin → offenes Match → neues Match der `defaultSpec` → Lobby), versteckt Spieler anderer Matches, leitet Chat und Todesmeldungen ins Match, schließt leere Matches, recycelt den Server nach `matches.recycle-after` Matches und veröffentlicht `matches`, `match-capacity`, `match-count`.
@@ -131,9 +131,14 @@ Läuft auf **AdvancedSlimePaper**. Maps stehen in `mlgwars_maps` (Größe, Erbau
 
 ### Bingo (`bingo`)
 
-`Bingo` (Hauptklasse, Spielablauf), `game` (`BingoGame` Rundenzustand, `BingoSize` 2x1/4x1/8x1/16x1/2x2/4x2, `ItemTracker` prüft Inventare), `team` (`BingoTeam`, 16 `TeamColor`s), `item` (`ItemPool`, `BingoCard` 3x3, `BingoDifficulty`), `map` (Karte als Minecraft-Map: `CardRenderer`, `CardMaps`, `ItemTextures`), `world` (`GameWorld` mit Vorgenerierung, `ScaledBiomeProvider` für kleinere Biome), `settings` (Einstellungen, Schwierigkeits-Voting), `scenario` (Events), `inventory`, `scoreboard`, `timer`, `stats`, `listener`, `command`.
+Läuft auf **AdvancedSlimePaper** (Wartelobby pro Runde als Slime-Kopie aus `bingo_lobby`). Mehrere Runden pro Server (`matches.max: 2`, Match-System).
 
-Die Größe kommt beim Start aus der Start-Property `size` (QuickJoin der Lobby), sonst aus `default-size` der Config. Der Server meldet sich erst als betretbar, wenn die Welt fertig generiert ist.
+`Bingo` (Hauptklasse: Texturen, Map-Pool, Welt-Warteschlange, `MatchManager`, Listener mit `getMatch(player|world|entity)`), `BingoMatch` (eine Runde: Wartelobby, eigene Welt, Teams, Karte, Settings, Voting, Szenarien, Timer, Sieg, Rejoin), `game` (`BingoGame` Rundenzustand, `BingoSize` 2x1/4x1/8x1/16x1/2x2/4x2, `ItemTracker` prüft Inventare der Match-Spieler), `team` (`BingoTeam`, 16 `TeamColor`s), `item` (`ItemPool`, `BingoCard` 3x3, `BingoDifficulty`), `map` (Karte als Minecraft-Map: `CardRenderer`, `CardMaps` pro Match, `MapPool` verteilt Map-IDs geschlossener Matches neu, `ItemTextures`), `world` (`GameWorld` pro Match mit Vorgenerierung und Löschen des Ordners, `WorldGenerationQueue` – nur eine Vorgenerierung gleichzeitig, `ScaledBiomeProvider` für kleinere Biome), `settings` (Einstellungen, Schwierigkeits-Voting), `scenario` (Events), `inventory`, `scoreboard`, `timer`, `stats`, `listener`, `command`.
+
+- Größe aus der Property `size` des Matches (QuickJoin `bingo-<größe>`), sonst `default-size`.
+- Die Spieler warten in der Wartelobby, während die Welt generiert wird (Scoreboard zeigt Fortschritt oder Platz in der Warteschlange); der Countdown startet erst, wenn sie fertig ist.
+- Rejoin, solange die Runde läuft: Team und Inventar bleiben. Nether und End sind gesperrt (geteilte Dimensionen).
+- Setup nur auf einem Setup-Server (`setup-server: true` oder `/setupserver bingo`): `/setup setlobby|settop|lobbyimport`.
 
 ### BedWars (`bedwars`)
 
@@ -283,13 +288,13 @@ Die ausführliche Anleitung (CloudNet-Tasks, Templates, LuckPerms, jedes Plugin,
 - Jeder Paper-Server: `CrimxAPI-*.jar`, CloudNet-Bridge, LuckPerms.
 - MlgWars: **AdvancedSlimePaper** statt Paper, dazu LibsDisguises und FastAsyncWorldEdit. Maps: `/setup`, dann `/setup import <ordner> <map> <größe>` oder `/setup migrate` (übernimmt die alten `plugins/MlgWars/maps/*.yml` samt Weltordnern), Positionen mit `/setup edit <map>` und `setspawn`/`setspectator`/`setloc`/`setmiddle`.
 - BedWars: **AdvancedSlimePaper** statt Paper (CrimxAPI-Plugin läuft dort unverändert), dazu `BedWars-*.jar`. Ein eigener Setup-Server (`setup-server: true` in `plugins/BedWars/config.yml`) zum Einrichten der Maps.
-- Bingo: lädt die Item-Texturen für die Karte einmalig von Mojang nach `plugins/Bingo/textures/<version>/` – den Ordner ins CloudNet-Template legen.
+- Bingo: **AdvancedSlimePaper**. Lädt die Item-Texturen für die Karte einmalig von Mojang nach `plugins/Bingo/textures/<version>/` – den Ordner ins CloudNet-Template legen. Wartelobby auf einem Setup-Server mit `/setup setlobby`, `settop`, `lobbyimport`.
 - ForceItemBattle: `ForceItemBattle-*.jar` neben `CrimxAPI-*.jar`. Das Template enthält die Wartelobby-Welt, aber **nicht** die Spielwelt (`world`, `world_nether`, `world_the_end`) – sie wird bei jedem Start neu generiert, mit kleineren Biomen (`world.biome-size`). Wartelobby: `/setup`, `/setup setlobby`, `/setup settop <1-3>`.
 - Keksturm: **AdvancedSlimePaper**, dazu `Keksturm-*.jar`; ein Setup-Server (`setup-server: true` in `plugins/Keksturm/config.yml`) für Maps und Maschinen. Wartelobby: `/kt setup lobby`, `/kt setup top <1-3>`.
 - Datenbank: `plugins/CrimxAPI/config.yml` (`mongodb.uri`, `mongodb.database`, `lobby-tasks`, `game-idle-minutes`).
 - Spiel-Tasks in CloudNet mit `minServiceCount: 0`; die Queue der Lobby startet Server bei Bedarf.
 - Lobby einrichten: Welten mit `/world` (CrimxUtils, z. B. `create lobby void`), dann `/setup` in der Lobby. Das Menü zeigt alle Positionen (gesetzt/fehlt, Welt, Koordinaten); Linksklick setzt, Rechtsklick teleportiert, Shift-Rechtsklick entfernt. NPCs spawnen sofort neu, „Markierungen“ zeigt schwebende Beschriftungen. Kurzformen: `/setup <POSITION>`, `/setup tp|remove <POSITION>`, `/setup markers`, `/setup check`, `/setup npcs`.
-- Setup ohne Config-Änderung: `/setupserver <mlgwars|bingo|bedwars|forceitembattle|keksturm>` in der Lobby (Permission `crimxlobby.setupserver`) startet einen Server mit der Start-Property `setup: true`. Er spielt keine Runden, die QuickJoin nutzt ihn nie, der Admin wird verbunden, sobald er läuft; leer beendet er sich nach `setup-idle-minutes` (CrimxAPI-Config). BedWars/Keksturm/MlgWars laufen dann als Setup-Server, Bingo/ForceItemBattle starten mit aktivem `/setup`-Modus.
+- Setup ohne Config-Änderung: `/setupserver <mlgwars|bingo|bedwars|forceitembattle|keksturm>` in der Lobby (Permission `crimxlobby.setupserver`) startet einen Server mit der Start-Property `setup: true`. Er spielt keine Runden, die QuickJoin nutzt ihn nie, der Admin wird verbunden, sobald er läuft; leer beendet er sich nach `setup-idle-minutes` (CrimxAPI-Config). BedWars/Keksturm/MlgWars/Bingo laufen dann als Setup-Server, ForceItemBattle startet mit aktivem `/setup`-Modus.
 
 ## MongoDB-Collections
 
@@ -320,7 +325,7 @@ Die ausführliche Anleitung (CloudNet-Tasks, Templates, LuckPerms, jedes Plugin,
 | `matches` | Laufende Matches aller Server (`server`, `task`, `variant`, `map`, `state`, `players`, `spectators`, `maxPlayers`, `motd`, `properties`, `updatedAt` mit TTL) |
 | `match_assignments` | Zuweisung eines Spielers an ein Match vor dem Verbinden (`_id` = UUID, `server`, `matchId`, `role`, `expiresAt` mit TTL) |
 | `counters` | Zähler der Match-IDs (`_id` = `match:<Task>`) |
-| `bedwars_lobby.*`, `keksturm_lobby.*`, `mlgwars_lobby.*` | GridFS-Buckets mit der Wartelobby von BedWars, Keksturm bzw. MlgWars als Slime-Welt |
+| `bedwars_lobby.*`, `keksturm_lobby.*`, `mlgwars_lobby.*`, `bingo_lobby.*` | GridFS-Buckets mit der Wartelobby von BedWars, Keksturm, MlgWars bzw. Bingo als Slime-Welt |
 
 ## Offene Punkte
 

@@ -1,7 +1,7 @@
 package de.fel1x.teamcrimx.bingo.timer;
 
-import de.fel1x.teamcrimx.crimxpaper.game.timer.GameTimer;
-import de.fel1x.teamcrimx.bingo.Bingo;
+import de.fel1x.teamcrimx.crimxpaper.game.match.MatchTimer;
+import de.fel1x.teamcrimx.bingo.BingoMatch;
 import de.fel1x.teamcrimx.bingo.game.Gamestate;
 import de.fel1x.teamcrimx.bingo.scenario.Scenario;
 import de.fel1x.teamcrimx.bingo.settings.Setting;
@@ -10,7 +10,6 @@ import de.fel1x.teamcrimx.crimxapi.text.Prefix;
 import net.kyori.adventure.bossbar.BossBar;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
-import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 
 import java.util.ArrayList;
@@ -20,7 +19,7 @@ import java.util.concurrent.ThreadLocalRandom;
 /**
  * The round. Shows the elapsed time, checks inventories and triggers random events.
  */
-public class InGameTimer extends GameTimer<Bingo, Gamestate> {
+public class InGameTimer extends MatchTimer<BingoMatch, Gamestate> {
 
     private final List<Scenario> scenarios;
     private final BossBar bossBar = BossBar.bossBar(Component.empty(), 1f, BossBar.Color.GREEN, BossBar.Overlay.NOTCHED_20);
@@ -30,33 +29,38 @@ public class InGameTimer extends GameTimer<Bingo, Gamestate> {
     private int nextEvent;
     private int eventDelay;
 
-    public InGameTimer(Bingo bingo) {
-        super(bingo, Gamestate.INGAME);
-        this.scenarios = bingo.getSettings().isEnabled(Setting.EVENTS)
-                ? new ArrayList<>(bingo.getSettings().getEnabledScenarios()) : List.of();
-        this.minDelay = Math.max(10, bingo.getConfig().getInt("events.min-delay", 60));
-        this.maxDelay = Math.max(this.minDelay + 1, bingo.getConfig().getInt("events.max-delay", 180));
+    public InGameTimer(BingoMatch match) {
+        super(match, Gamestate.INGAME);
+        this.scenarios = match.getSettings().isEnabled(Setting.EVENTS)
+                ? new ArrayList<>(match.getSettings().getEnabledScenarios()) : List.of();
+        this.minDelay = Math.max(10, match.getPlugin().getConfig().getInt("events.min-delay", 60));
+        this.maxDelay = Math.max(this.minDelay + 1, match.getPlugin().getConfig().getInt("events.max-delay", 180));
     }
 
     @Override
     protected void onStart() {
-        this.plugin.getGame().setStartTime(System.currentTimeMillis());
+        this.match.getGame().setStartTime(System.currentTimeMillis());
         if (!this.scenarios.isEmpty()) {
             this.scheduleNextEvent();
-            Bukkit.getOnlinePlayers().forEach(this.bossBar::addViewer);
+            this.match.audience().showBossBar(this.bossBar);
         }
     }
 
     @Override
     protected void onStop() {
-        Bukkit.getOnlinePlayers().forEach(this.bossBar::removeViewer);
+        this.match.audience().hideBossBar(this.bossBar);
     }
 
     /** Spectators who join late see the event bar as well */
     public void addViewer(Player player) {
         if (!this.scenarios.isEmpty()) {
-            this.bossBar.addViewer(player);
+            player.showBossBar(this.bossBar);
         }
+    }
+
+    /** Players who leave the match lose the event bar */
+    public void removeViewer(Player player) {
+        player.hideBossBar(this.bossBar);
     }
 
     @Override
@@ -64,10 +68,10 @@ public class InGameTimer extends GameTimer<Bingo, Gamestate> {
         this.seconds++;
         Component time = Messages.join(NamedTextColor.WHITE, "Vergangene Zeit", Component.text(" ● ", NamedTextColor.DARK_GRAY),
                 Messages.hl(format(this.seconds)));
-        Bukkit.getOnlinePlayers().forEach(player -> player.sendActionBar(time));
+        this.match.audience().sendActionBar(time);
 
-        this.plugin.getItemTracker().checkAll();
-        this.plugin.getScoreboardHandler().updateTime(this.seconds);
+        this.match.getItemTracker().checkAll();
+        this.match.getScoreboardHandler().updateTime(this.seconds);
 
         if (!this.scenarios.isEmpty()) {
             this.tickEvents();
@@ -78,8 +82,8 @@ public class InGameTimer extends GameTimer<Bingo, Gamestate> {
         this.nextEvent--;
         if (this.nextEvent <= 0) {
             Scenario scenario = this.scenarios.get(ThreadLocalRandom.current().nextInt(this.scenarios.size()));
-            scenario.execute(this.plugin);
-            Bukkit.broadcast(Messages.info(Prefix.BINGO, "Event", Component.text(" ● ", NamedTextColor.DARK_GRAY),
+            scenario.execute(this.match);
+            this.match.broadcast(Messages.info(Prefix.BINGO, "Event", Component.text(" ● ", NamedTextColor.DARK_GRAY),
                     Messages.hl(scenario.getDisplayName())));
             this.scheduleNextEvent();
         }

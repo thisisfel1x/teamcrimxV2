@@ -1,6 +1,6 @@
 package de.fel1x.teamcrimx.bingo.inventory;
 
-import de.fel1x.teamcrimx.bingo.Bingo;
+import de.fel1x.teamcrimx.bingo.BingoMatch;
 import de.fel1x.teamcrimx.bingo.game.BingoPlayer;
 import de.fel1x.teamcrimx.bingo.item.BingoCard;
 import de.fel1x.teamcrimx.bingo.item.BingoDifficulty;
@@ -20,7 +20,6 @@ import dev.triumphteam.gui.guis.GuiItem;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Material;
-import org.bukkit.Sound;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
@@ -28,8 +27,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * All inventories of Bingo. Team selection, voting, settings and events exist once for all
- * players and only the slots that changed are redrawn.
+ * All inventories of a Bingo match. Team selection, voting, settings and events exist once per
+ * match and only the slots that changed are redrawn.
  */
 public final class Inventories {
 
@@ -37,38 +36,38 @@ public final class Inventories {
             .setName(Component.empty()).toItemStack();
     private static final int[] DIFFICULTY_COLUMNS = {3, 5, 7};
 
-    private final Bingo bingo;
+    private final BingoMatch match;
     private final TeamSelectorGui<BingoTeam> teamSelector;
     private final Gui voting;
     private final Gui settings;
     private final Gui scenarios;
 
-    public Inventories(Bingo bingo) {
-        this.bingo = bingo;
+    public Inventories(BingoMatch match) {
+        this.match = match;
 
         this.teamSelector = new TeamSelectorGui<>(Prefix.BINGO, new TeamSelectorGui.Handler<>() {
             @Override
             public @Nullable BingoTeam getTeam(Player player) {
-                BingoPlayer bingoPlayer = bingo.getPlayer(player);
+                BingoPlayer bingoPlayer = match.getPlayer(player);
                 return bingoPlayer != null ? bingoPlayer.getTeam() : null;
             }
 
             @Override
             public boolean isKnown(Player player) {
-                return bingo.getPlayer(player) != null;
+                return match.getPlayer(player) != null;
             }
 
             @Override
             public boolean isLocked() {
-                return bingo.isLocked();
+                return match.isLocked();
             }
 
             @Override
             public void setTeam(Player player, BingoTeam team) {
-                Objects.requireNonNull(bingo.getPlayer(player)).setTeam(team);
-                bingo.getScoreboardHandler().setTeam(player, team);
+                Objects.requireNonNull(match.getPlayer(player)).setTeam(team);
+                match.getScoreboardHandler().setTeam(player, team);
             }
-        }, bingo.getGame().getTeams());
+        }, match.getGame().getTeams());
 
         this.voting = Gui.gui().title(Component.text("● Schwierigkeit")).rows(3).disableAllInteractions().create();
         this.voting.getFiller().fill(new GuiItem(FILLER));
@@ -110,17 +109,17 @@ public final class Inventories {
         ItemStack item = new ItemBuilder(difficulty.getIcon())
                 .setName(Messages.itemName(difficulty.getDisplayName(), difficulty.getColor()))
                 .setLore(Component.empty(), Messages.join(NamedTextColor.GRAY, "Stimmen", Prefix.SEPARATOR,
-                        Messages.text(this.bingo.getVoting().getVotes(difficulty), NamedTextColor.GREEN)))
+                        Messages.text(this.match.getVoting().getVotes(difficulty), NamedTextColor.GREEN)))
                 .toItemStack();
         this.voting.updateItem(2, DIFFICULTY_COLUMNS[difficulty.ordinal()], new GuiItem(item, event -> {
             if (event.getWhoClicked() instanceof Player player) {
                 player.closeInventory();
-                if (this.bingo.isLocked()) {
+                if (this.match.isLocked()) {
                     player.sendMessage(Messages.error(Prefix.BINGO, "Du kannst nicht mehr abstimmen"));
                     return;
                 }
-                BingoDifficulty previous = this.bingo.getVoting().getVote(player.getUniqueId());
-                this.bingo.getVoting().vote(player.getUniqueId(), difficulty);
+                BingoDifficulty previous = this.match.getVoting().getVote(player.getUniqueId());
+                this.match.getVoting().vote(player.getUniqueId(), difficulty);
                 if (previous != null) {
                     this.updateVote(previous);
                 }
@@ -135,15 +134,15 @@ public final class Inventories {
      * Removes the vote of a player who left.
      */
     public void removeVote(Player player) {
-        BingoDifficulty vote = this.bingo.getVoting().getVote(player.getUniqueId());
-        this.bingo.getVoting().remove(player.getUniqueId());
+        BingoDifficulty vote = this.match.getVoting().getVote(player.getUniqueId());
+        this.match.getVoting().remove(player.getUniqueId());
         if (vote != null) {
             this.updateVote(vote);
         }
     }
 
     private void updateForced() {
-        BingoDifficulty forced = this.bingo.getVoting().getForced();
+        BingoDifficulty forced = this.match.getVoting().getForced();
         ItemStack item = new ItemBuilder(forced != null ? forced.getIcon() : Material.BARRIER)
                 .setName(Messages.itemName("Schwierigkeit festlegen", NamedTextColor.RED))
                 .setLore(Component.empty(), Messages.join(NamedTextColor.GRAY, "Aktuell", Prefix.SEPARATOR,
@@ -151,8 +150,8 @@ public final class Inventories {
                                 : Messages.text("Abstimmung", NamedTextColor.YELLOW)))
                 .toItemStack();
         this.voting.updateItem(3, 9, new GuiItem(item, event -> {
-            if (event.getWhoClicked() instanceof Player player && player.hasPermission("bingo.force") && !this.bingo.isLocked()) {
-                this.bingo.getVoting().cycleForced();
+            if (event.getWhoClicked() instanceof Player player && player.hasPermission("bingo.force") && !this.match.isLocked()) {
+                this.match.getVoting().cycleForced();
                 this.updateForced();
             }
         }));
@@ -165,7 +164,7 @@ public final class Inventories {
     }
 
     private void updateSetting(Setting setting) {
-        boolean enabled = this.bingo.getSettings().isEnabled(setting);
+        boolean enabled = this.match.getSettings().isEnabled(setting);
         List<Component> lore = new ArrayList<>(List.of(Component.empty(), Messages.item(setting.getDescription(), NamedTextColor.GRAY),
                 Component.empty(), Messages.join(NamedTextColor.GRAY, Messages.hl("Linksklick"), " zum Umschalten")));
         if (setting == Setting.EVENTS) {
@@ -184,24 +183,24 @@ public final class Inventories {
                 this.scenarios.open(player);
                 return;
             }
-            if (this.bingo.isLocked()) {
+            if (this.match.isLocked()) {
                 player.sendMessage(Messages.error(Prefix.BINGO, "Die Einstellungen können nicht mehr geändert werden"));
                 return;
             }
-            this.bingo.getSettings().toggle(setting);
+            this.match.getSettings().toggle(setting);
             this.updateSetting(setting);
         }));
     }
 
     private void updateScenario(Scenario scenario) {
-        boolean enabled = this.bingo.getSettings().isEnabled(scenario);
+        boolean enabled = this.match.getSettings().isEnabled(scenario);
         ItemStack item = new ItemBuilder(scenario.getIcon())
                 .setName(toggleName(scenario.getDisplayName(), enabled))
                 .setLore(Component.empty(), Messages.item(scenario.getDescription(), NamedTextColor.GRAY))
                 .addGlow(enabled).toItemStack();
         this.scenarios.updateItem(2, 3 + scenario.ordinal(), new GuiItem(item, event -> {
-            if (event.getWhoClicked() instanceof Player player && player.hasPermission("bingo.settings") && !this.bingo.isLocked()) {
-                this.bingo.getSettings().toggle(scenario);
+            if (event.getWhoClicked() instanceof Player player && player.hasPermission("bingo.settings") && !this.match.isLocked()) {
+                this.match.getSettings().toggle(scenario);
                 this.updateScenario(scenario);
             }
         }));
@@ -213,12 +212,12 @@ public final class Inventories {
      * The card as inventory (same content as the map, for players who prefer a list).
      */
     public void openItems(Player player) {
-        BingoCard card = this.bingo.getGame().getCard();
+        BingoCard card = this.match.getGame().getCard();
         if (card == null) {
             player.sendMessage(Messages.error(Prefix.BINGO, "Die Items werden kurz vor dem Start ausgewählt"));
             return;
         }
-        BingoPlayer bingoPlayer = this.bingo.getPlayer(player);
+        BingoPlayer bingoPlayer = this.match.getPlayer(player);
         BingoTeam team = bingoPlayer != null ? bingoPlayer.getTeam() : null;
 
         Gui gui = Gui.gui(GuiType.DISPENSER).title(Component.text("● Bingo-Karte")).disableAllInteractions().create();
@@ -241,7 +240,7 @@ public final class Inventories {
      * Lets players with permission replace items of the card before the round starts.
      */
     public void openSkip(Player player) {
-        BingoCard card = this.bingo.getGame().getCard();
+        BingoCard card = this.match.getGame().getCard();
         if (card == null) {
             player.sendMessage(Messages.error(Prefix.BINGO, "Die Items wurden noch nicht ausgewählt"));
             return;
@@ -258,12 +257,12 @@ public final class Inventories {
         gui.updateItem(index, new GuiItem(new ItemBuilder(item.material())
                 .setLore(Component.empty(), Messages.join(NamedTextColor.GRAY, Messages.hl("Klicke"), " zum Austauschen"))
                 .toItemStack(), event -> {
-            if (this.bingo.getGamestate() != de.fel1x.teamcrimx.bingo.game.Gamestate.PREGAME) {
+            if (this.match.getGamestate() != de.fel1x.teamcrimx.bingo.game.Gamestate.PREGAME) {
                 event.getWhoClicked().closeInventory();
                 return;
             }
             card.reroll(index);
-            this.bingo.getCardMaps().setCard(card);
+            this.match.getCardMaps().setCard(card);
             this.setSkipItem(gui, card, index);
         }));
     }

@@ -1,13 +1,14 @@
 package de.fel1x.teamcrimx.bingo.scenario;
 
-import de.fel1x.teamcrimx.bingo.Bingo;
+import de.fel1x.teamcrimx.bingo.BingoMatch;
 import de.fel1x.teamcrimx.crimxapi.text.Messages;
 import de.fel1x.teamcrimx.crimxapi.text.Prefix;
 import io.papermc.paper.registry.RegistryAccess;
 import io.papermc.paper.registry.RegistryKey;
 import org.bukkit.Location;
 import org.bukkit.Material;
-import org.bukkit.Sound;
+import net.kyori.adventure.audience.Audience;
+import net.kyori.adventure.sound.Sound;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
@@ -33,11 +34,14 @@ final class Scenarios {
             PotionEffectType.INSTANT_HEALTH, PotionEffectType.WITHER, PotionEffectType.BAD_OMEN,
             PotionEffectType.RAID_OMEN, PotionEffectType.TRIAL_OMEN);
 
+    private static final Sound TELEPORT_SOUND = Sound.sound(org.bukkit.Sound.ENTITY_ENDERMAN_TELEPORT, Sound.Source.PLAYER, 1f, 1f);
+    private static final Sound EVENT_SOUND = Sound.sound(org.bukkit.Sound.BLOCK_NOTE_BLOCK_PLING, Sound.Source.PLAYER, 1f, 0.5f);
+
     private Scenarios() {
     }
 
-    static void enderGamesTeleport(Bingo bingo) {
-        List<Player> players = new ArrayList<>(bingo.getGame().getPlayers());
+    static void enderGamesTeleport(BingoMatch match) {
+        List<Player> players = new ArrayList<>(match.getGame().getPlayers());
         if (players.size() < 2) {
             return;
         }
@@ -50,18 +54,18 @@ final class Scenarios {
             Player partner = players.get((i + 1) % players.size());
             player.teleportAsync(locations.get((i + 1) % players.size()));
             player.sendMessage(Messages.info(Prefix.BINGO, "Du wurdest mit ", partner.displayName(), " getauscht"));
-            player.playSound(player.getLocation(), Sound.ENTITY_ENDERMAN_TELEPORT, 1f, 1f);
+            player.playSound(TELEPORT_SOUND, Sound.Emitter.self());
         }
     }
 
-    static void inventoryShuffle(Bingo bingo) {
-        for (Player player : bingo.getGame().getPlayers()) {
+    static void inventoryShuffle(BingoMatch match) {
+        for (Player player : match.getGame().getPlayers()) {
             ItemStack[] storage = player.getInventory().getStorageContents();
             List<ItemStack> items = new ArrayList<>(Arrays.asList(storage));
             // the bingo card keeps its slot
             int cardSlot = -1;
             for (int slot = 0; slot < storage.length; slot++) {
-                if (bingo.getCardMaps().isCard(storage[slot])) {
+                if (match.getCardMaps().isCard(storage[slot])) {
                     cardSlot = slot;
                 }
             }
@@ -71,26 +75,28 @@ final class Scenarios {
                 items.add(cardSlot, card);
             }
             player.getInventory().setStorageContents(items.toArray(new ItemStack[0]));
-            player.sendMessage(Messages.info(Prefix.BINGO, "Dein Inventar wurde vertauscht"));
-            player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 1f, 0.5f);
         }
+        Audience players = Audience.audience(match.getGame().getPlayers());
+        players.sendMessage(Messages.info(Prefix.BINGO, "Dein Inventar wurde vertauscht"));
+        players.playSound(EVENT_SOUND, Sound.Emitter.self());
     }
 
-    static void randomPotionEffect(Bingo bingo) {
+    static void randomPotionEffect(BingoMatch match) {
         List<PotionEffectType> effects = RegistryAccess.registryAccess().getRegistry(RegistryKey.MOB_EFFECT).stream()
                 .filter(effect -> !EXCLUDED_EFFECTS.contains(effect)).toList();
         ThreadLocalRandom random = ThreadLocalRandom.current();
 
-        for (Player player : bingo.getGame().getPlayers()) {
+        for (Player player : match.getGame().getPlayers()) {
             PotionEffectType effect = effects.get(random.nextInt(effects.size()));
             player.addPotionEffect(new PotionEffect(effect, (random.nextInt(30) + 45) * 20, random.nextInt(2)));
-            player.sendMessage(Messages.info(Prefix.BINGO, "Du hast einen ", Messages.hl("zufälligen Effekt"), " erhalten"));
-            player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 1f, 0.5f);
         }
+        Audience players = Audience.audience(match.getGame().getPlayers());
+        players.sendMessage(Messages.info(Prefix.BINGO, "Du hast einen ", Messages.hl("zufälligen Effekt"), " erhalten"));
+        players.playSound(EVENT_SOUND, Sound.Emitter.self());
     }
 
-    static void playerXRay(Bingo bingo) {
-        for (Player player : bingo.getGame().getPlayers()) {
+    static void playerXRay(BingoMatch match) {
+        for (Player player : match.getGame().getPlayers()) {
             Block center = player.getLocation().getBlock();
             for (int x = -3; x <= 3; x++) {
                 for (int y = -3; y <= 3; y++) {
@@ -102,7 +108,8 @@ final class Scenarios {
                     }
                 }
             }
-            player.sendMessage(Messages.info(Prefix.BINGO, "Um dich herum ist alles ", Messages.hl("durchsichtig"), " geworden"));
         }
+        Audience.audience(match.getGame().getPlayers())
+                .sendMessage(Messages.info(Prefix.BINGO, "Um dich herum ist alles ", Messages.hl("durchsichtig"), " geworden"));
     }
 }

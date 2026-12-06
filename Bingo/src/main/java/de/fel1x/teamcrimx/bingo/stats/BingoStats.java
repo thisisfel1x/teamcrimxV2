@@ -1,6 +1,7 @@
 package de.fel1x.teamcrimx.bingo.stats;
 
 import de.fel1x.teamcrimx.bingo.Bingo;
+import de.fel1x.teamcrimx.bingo.BingoMatch;
 import de.fel1x.teamcrimx.bingo.game.BingoPlayer;
 import de.fel1x.teamcrimx.crimxapi.database.MongoDBCollection;
 import de.fel1x.teamcrimx.crimxapi.text.Prefix;
@@ -28,7 +29,8 @@ public final class BingoStats {
 
     public static StatsCommand createCommand(Bingo bingo) {
         return new StatsCommand(Prefix.BINGO, "Bingo", bingo.getStatsService(), player -> {
-            BingoPlayer bingoPlayer = bingo.getPlayer(player);
+            BingoMatch match = bingo.getMatch(player);
+            BingoPlayer bingoPlayer = match != null ? match.getPlayer(player) : null;
             return bingoPlayer != null && bingoPlayer.isLoaded() ? bingoPlayer.getStats() : null;
         }, List.of(
                 new StatsCommand.Line("Items aufgesammelt", stats -> stats.get(ITEMS_PICKED_UP)),

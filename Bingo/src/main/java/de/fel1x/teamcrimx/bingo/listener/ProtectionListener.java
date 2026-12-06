@@ -1,7 +1,9 @@
 package de.fel1x.teamcrimx.bingo.listener;
 
 import de.fel1x.teamcrimx.bingo.Bingo;
+import de.fel1x.teamcrimx.bingo.BingoMatch;
 import de.fel1x.teamcrimx.bingo.game.Gamestate;
+import de.fel1x.teamcrimx.bingo.map.CardMaps;
 import de.fel1x.teamcrimx.bingo.settings.Setting;
 import de.fel1x.teamcrimx.crimxapi.text.Messages;
 import de.fel1x.teamcrimx.crimxapi.text.Prefix;
@@ -17,6 +19,7 @@ import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityPickupItemEvent;
+import org.bukkit.event.entity.EntityPortalEvent;
 import org.bukkit.event.entity.FoodLevelChangeEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
@@ -25,12 +28,15 @@ import org.bukkit.event.player.PlayerBucketEmptyEvent;
 import org.bukkit.event.player.PlayerBucketFillEvent;
 import org.bukkit.event.player.PlayerDropItemEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
+import org.bukkit.event.player.PlayerPortalEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.event.player.PlayerSwapHandItemsEvent;
+import org.bukkit.inventory.ItemStack;
+import org.jetbrains.annotations.Nullable;
 
 /**
- * Players may only change the world and their inventory while they play a running round.
- * Damage and hunger follow the settings of the round.
+ * Players may only change the world and their inventory while they play a running round of their
+ * match. Damage and hunger follow the settings of that match.
  */
 public class ProtectionListener implements Listener {
 
@@ -41,14 +47,18 @@ public class ProtectionListener implements Listener {
     }
 
     private boolean canAct(Player player) {
-        return this.bingo.isInSetup()
-                || (this.bingo.getGamestate() == Gamestate.INGAME && this.bingo.getGame().isPlaying(player));
+        BingoMatch match = this.bingo.getMatch(player);
+        return match != null && match.getGamestate() == Gamestate.INGAME && match.getGame().isPlaying(player);
     }
 
     private void protect(Cancellable event, Player player) {
         if (!this.canAct(player)) {
             event.setCancelled(true);
         }
+    }
+
+    private boolean isCard(@Nullable ItemStack item) {
+        return CardMaps.isCard(this.bingo.getCardKey(), item);
     }
 
     @EventHandler(priority = EventPriority.LOW)
@@ -73,7 +83,7 @@ public class ProtectionListener implements Listener {
 
     @EventHandler
     public void on(PlayerDropItemEvent event) {
-        if (this.bingo.getCardMaps().isCard(event.getItemDrop().getItemStack())) {
+        if (this.isCard(event.getItemDrop().getItemStack())) {
             event.setCancelled(true);
             return;
         }
@@ -89,9 +99,7 @@ public class ProtectionListener implements Listener {
 
     @EventHandler
     public void on(PlayerSwapHandItemsEvent event) {
-        if (!this.canAct(event.getPlayer())) {
-            event.setCancelled(true);
-        }
+        this.protect(event, event.getPlayer());
     }
 
     // the card stays in its slot; everything else is only locked outside a round
@@ -100,8 +108,8 @@ public class ProtectionListener implements Listener {
         if (!(event.getWhoClicked() instanceof Player player)) {
             return;
         }
-        if (this.bingo.getCardMaps().isCard(event.getCurrentItem()) || this.bingo.getCardMaps().isCard(event.getCursor())
-                || (event.getHotbarButton() >= 0 && this.bingo.getCardMaps().isCard(player.getInventory().getItem(event.getHotbarButton())))) {
+        if (this.isCard(event.getCurrentItem()) || this.isCard(event.getCursor())
+                || (event.getHotbarButton() >= 0 && this.isCard(player.getInventory().getItem(event.getHotbarButton())))) {
             event.setCancelled(true);
             return;
         }
@@ -117,8 +125,11 @@ public class ProtectionListener implements Listener {
 
     @EventHandler
     public void on(FoodLevelChangeEvent event) {
-        if (event.getEntity() instanceof Player player
-                && (!this.canAct(player) || !this.bingo.getSettings().isEnabled(Setting.HUNGER))) {
+        if (!(event.getEntity() instanceof Player player)) {
+            return;
+        }
+        BingoMatch match = this.bingo.getMatch(player);
+        if (!this.canAct(player) || match == null || !match.getSettings().isEnabled(Setting.HUNGER)) {
             event.setCancelled(true);
         }
     }
@@ -128,21 +139,23 @@ public class ProtectionListener implements Listener {
         if (!(event.getEntity() instanceof Player player)) {
             return;
         }
-        if (!this.canAct(player)) {
+        BingoMatch match = this.bingo.getMatch(player);
+        if (!this.canAct(player) || match == null) {
             event.setCancelled(true);
-        } else if (event.getCause() == EntityDamageEvent.DamageCause.FALL && !this.bingo.getSettings().isEnabled(Setting.FALL_DAMAGE)) {
+        } else if (event.getCause() == EntityDamageEvent.DamageCause.FALL && !match.getSettings().isEnabled(Setting.FALL_DAMAGE)) {
             event.setCancelled(true);
         }
     }
 
     @EventHandler
     public void on(EntityDamageByEntityEvent event) {
-        if (!(event.getEntity() instanceof Player)) {
+        if (!(event.getEntity() instanceof Player player)) {
             return;
         }
         boolean byPlayer = event.getDamager() instanceof Player
                 || (event.getDamager() instanceof Projectile projectile && projectile.getShooter() instanceof Player);
-        if (byPlayer && !this.bingo.getSettings().isEnabled(Setting.PVP)) {
+        BingoMatch match = this.bingo.getMatch(player);
+        if (byPlayer && (match == null || !match.getSettings().isEnabled(Setting.PVP))) {
             event.setCancelled(true);
         }
     }
@@ -150,8 +163,11 @@ public class ProtectionListener implements Listener {
     // frozen on the spawn until the round starts - looking around is allowed
     @EventHandler(ignoreCancelled = true)
     public void on(PlayerMoveEvent event) {
-        if (this.bingo.getGamestate() == Gamestate.PREGAME && event.hasChangedPosition()
-                && this.bingo.getGame().isPlaying(event.getPlayer())) {
+        if (!event.hasChangedPosition()) {
+            return;
+        }
+        BingoMatch match = this.bingo.getMatch(event.getPlayer());
+        if (match != null && match.getGamestate() == Gamestate.PREGAME && match.getGame().isPlaying(event.getPlayer())) {
             Location to = event.getFrom().clone();
             to.setYaw(event.getTo().getYaw());
             to.setPitch(event.getTo().getPitch());
@@ -159,11 +175,28 @@ public class ProtectionListener implements Listener {
         }
     }
 
+    // Nether and End of the server are shared by all matches, so nobody leaves the world of their match
+    @EventHandler(ignoreCancelled = true)
+    public void on(PlayerPortalEvent event) {
+        if (this.bingo.getMatch(event.getFrom().getWorld()) != null) {
+            event.setCancelled(true);
+            event.getPlayer().sendActionBar(Messages.error(Prefix.BINGO, "Nether und End sind in Bingo nicht erreichbar"));
+        }
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void on(EntityPortalEvent event) {
+        if (this.bingo.getMatch(event.getFrom().getWorld()) != null) {
+            event.setCancelled(true);
+        }
+    }
+
     // players keep everything when they die - Bingo is a race, not a fight
     @EventHandler
     public void on(PlayerDeathEvent event) {
         Player player = event.getEntity();
-        if (this.bingo.getGamestate() == Gamestate.INGAME && this.bingo.getGame().isPlaying(player)) {
+        BingoMatch match = this.bingo.getMatch(player);
+        if (match != null && match.getGamestate() == Gamestate.INGAME && match.getGame().isPlaying(player)) {
             event.setKeepInventory(true);
             event.setKeepLevel(true);
             event.getDrops().clear();
@@ -176,12 +209,17 @@ public class ProtectionListener implements Listener {
 
     @EventHandler
     public void on(PlayerRespawnEvent event) {
-        Player player = event.getPlayer();
-        if (this.bingo.getGamestate().isRunning() && this.bingo.getGameWorld().getWorld() != null
-                && !event.isBedSpawn() && !event.isAnchorSpawn()) {
-            event.setRespawnLocation(this.bingo.getGameWorld().getWorld().getSpawnLocation());
-        } else if (!this.bingo.getGamestate().isRunning() && this.bingo.getWaitingLobby().getSpawn() != null) {
-            event.setRespawnLocation(this.bingo.getWaitingLobby().getSpawn());
+        BingoMatch match = this.bingo.getMatch(event.getPlayer());
+        if (match == null) {
+            return;
+        }
+        Location respawn = match.getRespawnLocation();
+        if (match.getGamestate().isRunning() && respawn != null) {
+            if (!event.isBedSpawn() && !event.isAnchorSpawn()) {
+                event.setRespawnLocation(respawn);
+            }
+        } else {
+            event.setRespawnLocation(match.getLobbySpawn());
         }
     }
 }

@@ -11,6 +11,7 @@ import org.bukkit.WorldType;
 import org.bukkit.block.Block;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.plugin.Plugin;
+import org.bukkit.scheduler.BukkitTask;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
@@ -19,33 +20,48 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
 import java.util.logging.Level;
 import java.util.stream.Stream;
 
 /**
- * The world a round is played in. A new world is created on every server start (the old one is
- * deleted) and the area inside the world border is generated before anybody can join, so nobody
- * waits for chunks during the round.
+ * The world one match is played in. Every match creates its own world, generates the area inside
+ * the world border before the round can start (nobody waits for chunks during the round) and
+ * deletes the folder again once the match is over.
+ * <p>
+ * Generating is expensive, so the {@link WorldGenerationQueue} runs one generation at a time.
  */
 public final class GameWorld {
+
+    /** marker files of worlds whose folder still has to be deleted (survives a crash) */
+    private static final String MARKER_FOLDER = "generated-worlds";
 
     private final Plugin plugin;
     private final String worldName;
     private final int radius;
     private final int biomeScale;
     private final int parallelChunks;
-
+    private final Consumer<World> onCreated;
     private @Nullable World world;
+    private @Nullable BukkitTask generation;
+    private @Nullable CompletableFuture<Void> result;
     private volatile int progress;
+    private boolean discarded;
 
-    public GameWorld(Plugin plugin, ConfigurationSection config) {
+    /**
+     * @param onCreated called on the main thread right after the world exists, before its chunks are generated
+     */
+    public GameWorld(Plugin plugin, ConfigurationSection config, String worldName, Consumer<World> onCreated) {
         this.plugin = plugin;
-        this.worldName = config.getString("name", "bingo");
+        this.worldName = worldName;
         this.radius = Math.max(64, config.getInt("radius", 400));
         this.biomeScale = config.getInt("biome-scale", 4);
         this.parallelChunks = Math.max(1, config.getInt("parallel-chunks", 16));
+        this.onCreated = onCreated;
     }
 
     public @Nullable World getWorld() {
@@ -62,13 +78,14 @@ public final class GameWorld {
     }
 
     /**
-     * Creates the world and generates every chunk inside the border.
+     * Creates the world and generates every chunk inside the border. Main thread only.
      *
      * @return completes on the main thread once all chunks exist
      */
     public CompletableFuture<World> createAndPregenerate() {
-        this.deleteOldWorld();
-
+        if (this.discarded) {
+            return CompletableFuture.failedFuture(new CancellationException("World " + this.worldName + " was discarded"));
+        }
         World created = new WorldCreator(this.worldName)
                 .type(WorldType.NORMAL)
                 .biomeProvider(new ScaledBiomeProvider(this.biomeScale))
@@ -80,6 +97,7 @@ public final class GameWorld {
         this.world = created;
         this.rememberFolder(created);
         this.prepare(created);
+        this.onCreated.accept(created);
         return this.pregenerate(created).thenApply(ignored -> created);
     }
 
@@ -106,67 +124,130 @@ public final class GameWorld {
             }
         }
         chunks.sort(Comparator.comparingInt(chunk -> chunk[0] * chunk[0] + chunk[1] * chunk[1]));
-
         int total = chunks.size();
         AtomicInteger requested = new AtomicInteger();
         AtomicInteger inFlight = new AtomicInteger();
         AtomicInteger done = new AtomicInteger();
-        CompletableFuture<Void> result = new CompletableFuture<>();
+        CompletableFuture<Void> future = new CompletableFuture<>();
+        this.result = future;
         long start = System.currentTimeMillis();
-        this.plugin.getLogger().info("Generating " + total + " chunks...");
-
-        Bukkit.getScheduler().runTaskTimer(this.plugin, task -> {
+        this.plugin.getLogger().info("Generating " + total + " chunks of " + this.worldName + "...");
+        // runs from the next tick on, after the task is stored
+        this.generation = Bukkit.getScheduler().runTaskTimer(this.plugin, () -> {
             while (inFlight.get() < this.parallelChunks && requested.get() < total) {
                 int[] chunk = chunks.get(requested.getAndIncrement());
                 inFlight.incrementAndGet();
                 world.getChunkAtAsync(chunk[0], chunk[1], true).whenComplete((loaded, throwable) -> {
                     inFlight.decrementAndGet();
-                    int finished = done.incrementAndGet();
-                    int percent = finished * 100 / total;
-                    if (percent / 10 != this.progress / 10) {
-                        this.plugin.getLogger().info("World generation " + percent + "%");
-                    }
-                    this.progress = percent;
+                    this.progress = done.incrementAndGet() * 100 / total;
                 });
             }
-            if (done.get() >= total) {
-                task.cancel();
-                this.plugin.getLogger().info("World generated in " + (System.currentTimeMillis() - start) / 1000 + "s");
-                result.complete(null);
+            if (done.get() >= total && this.generation != null) {
+                this.generation.cancel();
+                this.generation = null;
+                this.plugin.getLogger().info("World " + this.worldName + " generated in "
+                        + (System.currentTimeMillis() - start) / 1000 + "s");
+                future.complete(null);
             }
         }, 1L, 1L);
-        return result;
+        return future;
     }
 
-    // The folder layout of worlds changed with Minecraft 26.x, so the folder of the last world is
-    // remembered instead of guessed
-    private void deleteOldWorld() {
-        World loaded = Bukkit.getWorld(this.worldName);
-        if (loaded != null) {
-            Bukkit.unloadWorld(loaded, false);
+    /**
+     * Stops a running generation, unloads the world once nobody is in it any more and deletes its
+     * folder. Safe to call more than once and before the world exists.
+     */
+    public void discard() {
+        if (this.discarded) {
+            return;
         }
-        Path marker = this.plugin.getDataFolder().toPath().resolve(".last-world");
-        try {
-            if (Files.exists(marker)) {
-                Path folder = Path.of(Files.readString(marker).trim());
-                if (Files.isDirectory(folder)) {
-                    try (Stream<Path> files = Files.walk(folder)) {
-                        files.sorted(Comparator.reverseOrder()).forEach(path -> path.toFile().delete());
+        this.discarded = true;
+        if (this.generation != null) {
+            this.generation.cancel();
+            this.generation = null;
+        }
+        if (this.result != null && !this.result.isDone()) {
+            this.result.completeExceptionally(new CancellationException("World " + this.worldName + " was discarded"));
+        }
+        World created = this.world;
+        if (created == null) {
+            return;
+        }
+        UUID worldId = created.getUID();
+        Path folder = created.getWorldFolder().toPath();
+        Path marker = this.marker();
+        AtomicInteger attempts = new AtomicInteger();
+        // the players are moved out after the match closed, so the world is unloaded a bit later
+        Bukkit.getScheduler().runTaskTimer(this.plugin, task -> {
+            World loaded = Bukkit.getWorld(worldId);
+            if (loaded != null && (!loaded.getPlayers().isEmpty() || !Bukkit.unloadWorld(loaded, false))) {
+                if (attempts.incrementAndGet() >= 60) {
+                    task.cancel();
+                    this.plugin.getLogger().warning("World " + this.worldName + " could not be unloaded, its folder is deleted on the next start");
+                }
+                return;
+            }
+            task.cancel();
+            Bukkit.getScheduler().runTaskAsynchronously(this.plugin, () -> {
+                if (deleteFolder(this.plugin, folder)) {
+                    try {
+                        Files.deleteIfExists(marker);
+                    } catch (IOException exception) {
+                        this.plugin.getLogger().log(Level.WARNING, "Could not delete the marker of " + this.worldName, exception);
                     }
+                }
+            });
+        }, 20L, 20L);
+    }
+
+    // ---------------------------------------------------------------- folders
+
+    // The folder layout of worlds changed with Minecraft 26.x, so the folder is remembered instead of guessed
+    private void rememberFolder(World world) {
+        try {
+            Path marker = this.marker();
+            Files.createDirectories(marker.getParent());
+            Files.writeString(marker, world.getWorldFolder().getAbsolutePath());
+        } catch (IOException exception) {
+            this.plugin.getLogger().log(Level.WARNING, "Could not remember the folder of " + this.worldName, exception);
+        }
+    }
+
+    private Path marker() {
+        return this.plugin.getDataFolder().toPath().resolve(MARKER_FOLDER).resolve(this.worldName);
+    }
+
+    /**
+     * Deletes the folders of worlds left over by a crash or a server stop during a match. Call
+     * once on start, before any world is created.
+     */
+    public static void deleteLeftovers(Plugin plugin) {
+        Path markers = plugin.getDataFolder().toPath().resolve(MARKER_FOLDER);
+        if (!Files.isDirectory(markers)) {
+            return;
+        }
+        try (Stream<Path> files = Files.list(markers)) {
+            for (Path marker : files.toList()) {
+                Path folder = Path.of(Files.readString(marker).trim());
+                if (deleteFolder(plugin, folder)) {
+                    Files.deleteIfExists(marker);
                 }
             }
         } catch (IOException exception) {
-            this.plugin.getLogger().log(Level.WARNING, "Could not delete the old world", exception);
+            plugin.getLogger().log(Level.WARNING, "Could not delete old game worlds", exception);
         }
     }
 
-    private void rememberFolder(World world) {
-        try {
-            Files.createDirectories(this.plugin.getDataFolder().toPath());
-            Files.writeString(this.plugin.getDataFolder().toPath().resolve(".last-world"),
-                    world.getWorldFolder().getAbsolutePath());
+    private static boolean deleteFolder(Plugin plugin, Path folder) {
+        if (!Files.isDirectory(folder)) {
+            return true;
+        }
+        try (Stream<Path> files = Files.walk(folder)) {
+            files.sorted(Comparator.reverseOrder()).forEach(path -> path.toFile().delete());
+            return !Files.exists(folder);
         } catch (IOException exception) {
-            this.plugin.getLogger().log(Level.WARNING, "Could not remember the world folder", exception);
+            plugin.getLogger().log(Level.WARNING, "Could not delete the world folder " + folder, exception);
+            return false;
         }
     }
 

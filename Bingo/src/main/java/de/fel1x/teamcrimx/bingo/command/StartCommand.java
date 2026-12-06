@@ -1,18 +1,22 @@
 package de.fel1x.teamcrimx.bingo.command;
 
 import de.fel1x.teamcrimx.bingo.Bingo;
+import de.fel1x.teamcrimx.bingo.BingoMatch;
 import de.fel1x.teamcrimx.bingo.timer.LobbyTimer;
 import de.fel1x.teamcrimx.crimxapi.text.Messages;
 import de.fel1x.teamcrimx.crimxapi.text.Prefix;
 import org.bukkit.command.Command;
-import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
+import org.bukkit.command.TabExecutor;
+import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.List;
+
 /**
- * {@code /start} shortens the countdown to ten seconds.
+ * {@code /start} shortens the countdown of the own match to ten seconds.
  */
-public class StartCommand implements CommandExecutor {
+public class StartCommand implements TabExecutor {
 
     private final Bingo bingo;
 
@@ -22,20 +26,29 @@ public class StartCommand implements CommandExecutor {
 
     @Override
     public boolean onCommand(@NotNull CommandSender sender, @NotNull Command command, @NotNull String label, @NotNull String[] args) {
-        if (!this.bingo.getGamestate().isLobbyPhase() || !this.bingo.isPlayable()) {
+        if (!(sender instanceof Player player)) {
+            return true;
+        }
+        BingoMatch match = this.bingo.getMatch(player);
+        if (match == null || !match.getGamestate().isLobbyPhase() || !match.isPlayable()) {
             sender.sendMessage(Messages.error(Prefix.BINGO, "Das Spiel kann gerade nicht gestartet werden"));
             return true;
         }
-        if (this.bingo.getGame().getPlayers().size() < 2) {
+        if (match.getGame().getPlayers().size() < 2) {
             sender.sendMessage(Messages.error(Prefix.BINGO, "Es werden mindestens zwei Spieler benötigt"));
             return true;
         }
-        if (this.bingo.getLobbyCountdown() <= LobbyTimer.LOCK_SECONDS) {
+        if (match.getLobbyCountdown() <= LobbyTimer.LOCK_SECONDS) {
             sender.sendMessage(Messages.error(Prefix.BINGO, "Der Countdown kann nicht mehr verkürzt werden"));
             return true;
         }
-        this.bingo.forceStart();
+        match.forceStart();
         sender.sendMessage(Messages.info(Prefix.BINGO, "Der Countdown wurde verkürzt"));
         return true;
+    }
+
+    @Override
+    public @NotNull List<String> onTabComplete(@NotNull CommandSender sender, @NotNull Command command, @NotNull String alias, @NotNull String[] args) {
+        return List.of();
     }
 }

@@ -1,6 +1,6 @@
 package de.fel1x.teamcrimx.bingo.scoreboard;
 
-import de.fel1x.teamcrimx.bingo.Bingo;
+import de.fel1x.teamcrimx.bingo.BingoMatch;
 import de.fel1x.teamcrimx.bingo.game.BingoPlayer;
 import de.fel1x.teamcrimx.bingo.item.BingoCard;
 import de.fel1x.teamcrimx.bingo.team.BingoTeam;
@@ -38,14 +38,14 @@ public final class ScoreboardHandler {
     private static final int GAME_TEAMS_START = 5;
     private static final int MAX_TEAMS = 7;
 
-    private final Bingo bingo;
+    private final BingoMatch match;
     private final GameSidebars sidebars = new GameSidebars();
     private final TeamTabList<BingoTeam> tabList = new TeamTabList<>();
     private boolean ingame;
 
-    public ScoreboardHandler(Bingo bingo) {
-        this.bingo = bingo;
-        for (BingoTeam team : bingo.getGame().getTeams()) {
+    public ScoreboardHandler(BingoMatch match) {
+        this.match = match;
+        for (BingoTeam team : match.getGame().getTeams()) {
             this.tabList.addTeam(team, team.getShortName(), team.getColor().getNamedColor());
         }
     }
@@ -88,11 +88,11 @@ public final class ScoreboardHandler {
 
     private void showLobbySidebar(Player player) {
         Sidebar sidebar = this.sidebars.create(player, "Größe:", "Biom:", "Spieler:", "Team:");
-        BingoPlayer bingoPlayer = this.bingo.getPlayer(player);
+        BingoPlayer bingoPlayer = this.match.getPlayer(player);
         BingoTeam team = bingoPlayer != null ? bingoPlayer.getTeam() : null;
 
-        sidebar.line(LOBBY_SIZE, value(Component.text(this.bingo.getSize().getName(), NamedTextColor.AQUA)));
-        sidebar.line(LOBBY_BIOME, value(Component.text(this.bingo.getBiomeName(), NamedTextColor.GOLD)));
+        sidebar.line(LOBBY_SIZE, value(Component.text(this.match.getSize().getName(), NamedTextColor.AQUA)));
+        sidebar.line(LOBBY_BIOME, value(Component.text(this.match.getBiomeName(), NamedTextColor.GOLD)));
         sidebar.line(LOBBY_PLAYERS, this.playersLine());
         sidebar.line(LOBBY_TEAM, value(team != null ? team.getShortName() : Component.text("Kein Team", NamedTextColor.GRAY)));
         sidebar.addPlayer(player);
@@ -106,24 +106,24 @@ public final class ScoreboardHandler {
 
     public void updateLobbyInfo() {
         if (!this.ingame) {
-            this.sidebars.setLine(LOBBY_BIOME, value(Component.text(this.bingo.getBiomeName(), NamedTextColor.GOLD)));
+            this.sidebars.setLine(LOBBY_BIOME, value(Component.text(this.match.getBiomeName(), NamedTextColor.GOLD)));
         }
     }
 
     private Component playersLine() {
         return value(Component.text()
-                .append(Component.text(this.bingo.getGame().getPlayers().size(), NamedTextColor.GREEN))
+                .append(Component.text(this.match.getGame().getPlayers().size(), NamedTextColor.GREEN))
                 .append(Component.text("/", NamedTextColor.DARK_GRAY))
-                .append(Component.text(this.bingo.getSize().getSlots(), NamedTextColor.RED)).build());
+                .append(Component.text(this.match.getSize().getSlots(), NamedTextColor.RED)).build());
     }
 
     // ---------------------------------------------------------------- game
 
     public void startGame() {
         this.ingame = true;
-        for (Player player : Bukkit.getOnlinePlayers()) {
+        for (Player player : this.match.members()) {
             this.showGameSidebar(player);
-            BingoPlayer bingoPlayer = this.bingo.getPlayer(player);
+            BingoPlayer bingoPlayer = this.match.getPlayer(player);
             this.setTeam(player, bingoPlayer != null ? bingoPlayer.getTeam() : null);
         }
     }
@@ -155,8 +155,8 @@ public final class ScoreboardHandler {
 
     // best teams first; the own team is added below if it is not among them
     private void drawTeams(Player player, Sidebar sidebar) {
-        List<BingoTeam> ranking = this.bingo.getGame().getRanking();
-        BingoPlayer bingoPlayer = this.bingo.getPlayer(player);
+        List<BingoTeam> ranking = this.match.getGame().getRanking();
+        BingoPlayer bingoPlayer = this.match.getPlayer(player);
         BingoTeam own = bingoPlayer != null ? bingoPlayer.getTeam() : null;
 
         int line = GAME_TEAMS_START;

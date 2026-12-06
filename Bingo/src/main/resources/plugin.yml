@@ -7,7 +7,6 @@ description: Find the nine items of the bingo card before the other teams
 website: teamcrimx.de
 depend:
   - CrimxAPI
-  - CloudNet-Bridge
 # loads the worlds of /world first (void worlds keep their generator)
 softdepend:
   - CrimxUtils
@@ -27,5 +26,5 @@ commands:
     description: Verkürzt den Countdown
     permission: bingo.start
   setup:
-    description: Richtet die Wartelobby ein
+    description: Richtet die Wartelobby ein (nur auf dem Setup-Server)
     permission: bingo.setup

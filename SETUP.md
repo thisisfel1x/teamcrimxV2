@@ -14,7 +14,7 @@ Gebaut wird mit `./gradlew build`, die Jars liegen danach unter `<Modul>/build/l
 | `Proxy` | Velocity | CloudNet-Bridge (kommt von CloudNet), LuckPerms (Velocity) | 1 |
 | `Lobby` | Paper 26.3 | CloudNet-Bridge, LuckPerms, `CrimxAPI`, `CrimxUtils`, `CrimxLobby` | 1 (oder mehr) |
 | `MlgWars` | AdvancedSlimePaper | + LibsDisguises, FastAsyncWorldEdit, `CrimxAPI`, `CrimxUtils`, `MlgWars` | **0** |
-| `Bingo` | Paper 26.3 | `CrimxAPI`, `CrimxUtils`, `Bingo` | **0** |
+| `Bingo` | AdvancedSlimePaper | `CrimxAPI`, `CrimxUtils`, `Bingo` | **0** |
 | `BedWars` | AdvancedSlimePaper | `CrimxAPI`, `CrimxUtils`, `BedWars` | **0** |
 | `ForceItemBattle` | Paper 26.3 | `CrimxAPI`, `CrimxUtils`, `ForceItemBattle` | **0** |
 | `Keksturm` | AdvancedSlimePaper | `CrimxAPI`, `CrimxUtils`, `Keksturm` | **0** |
@@ -60,8 +60,8 @@ Faustregel: **Alles, was in MongoDB liegt, bleibt. Alles, was ein Server in sein
    - LuckPerms (Bukkit/Paper **und** Velocity)
    - LibsDisguises, FastAsyncWorldEdit (nur MlgWars)
 6. Server-Software:
-   - Paper 26.3 (Lobby, Bingo, ForceItemBattle)
-   - AdvancedSlimePaper, Branch `dev/26.3` (MlgWars, BedWars, Keksturm)
+   - Paper 26.3 (Lobby, ForceItemBattle)
+   - AdvancedSlimePaper, Branch `dev/26.3` (MlgWars, Bingo, BedWars, Keksturm)
 
    *Falls CloudNet eine der beiden Versionen nicht in seiner Versionsliste anbietet, als eigene Version hinterlegen oder die Server-Jar im Template ablegen, so wie es deine CloudNet-Installation vorsieht.*
 
@@ -230,13 +230,17 @@ Für jedes Spiel gilt derselbe Ablauf:
 - Config: `forcemap.allow-smaller-maps`, `map-vote.options`, `default-mode`, `matches`.
 - Map-Änderungen nutzen erst Spielserver, die danach starten (jeder liest die Maps beim ersten Match).
 
-### 7.2 Bingo (Paper)
+### 7.2 Bingo (AdvancedSlimePaper)
 
-- Plugins: `CrimxAPI`, `CrimxUtils`, `Bingo`, LuckPerms.
-- Die Spielwelt wird bei jedem Start neu generiert. Der Server ist erst betretbar, wenn sie fertig ist.
-- Wartelobby: `/setup setlobby`, `/setup settop <1-3>`.
+- Plugins: `CrimxAPI`, `CrimxUtils`, `Bingo`, LuckPerms. **AdvancedSlimePaper** statt Paper, weil die Wartelobby jeder Runde eine Slime-Kopie ist.
+- `/setupserver bingo` startet als Setup-Server (alternativ `setup-server: true`); `/setup` geht nur dort.
+- Wartelobby: `/setup setlobby`, `/setup settop <1-3>` (Top-3-NPCs), danach `/setup lobbyimport` (Bucket `bingo_lobby`; beim ersten Match passiert das automatisch aus dem Ordner aus `spawns.yml`).
+- **Mehrere Runden pro Server** (Match-System, Abschnitt 7.3): Config `matches` (`max: 2`, `recycle-after: 20`, …), `/match`. Die Größe kommt von der QuickJoin (`bingo-<größe>`), `default-size` gilt für direkt verbundene Spieler.
+- Jede Runde erzeugt ihre eigene Welt (`<match>_world`) und generiert sie vor. Es läuft immer nur eine Vorgenerierung, weitere Runden warten (Scoreboard „Warteschlange“). Die Spieler warten so lange in der Wartelobby; der Countdown startet erst, wenn die Welt fertig ist. Nach der Runde wird der Weltordner gelöscht, Reste nach einem Absturz beim nächsten Start.
+- Nether und End sind gesperrt (Portale führen nirgends hin), weil sich alle Runden eines Servers die Dimensionen teilen würden.
+- Wer eine laufende Runde verlässt, kommt mit Team und Inventar zurück.
 - Beim ersten Start lädt Bingo die Item-Texturen nach `plugins/Bingo/textures/<version>/`. **Diesen Ordner ins Template kopieren**, sonst lädt jeder Service sie neu.
-- Config: `default-size` (wenn die Lobby keine Größe mitgibt), `world`, `events`, `coins`.
+- Config: `default-size`, `matches`, `world` (`radius`, `biome-scale`, `parallel-chunks`), `events`, `coins`.
 
 ### 7.3 BedWars (AdvancedSlimePaper)
 
@@ -358,7 +362,8 @@ Für jedes Spiel gilt derselbe Ablauf:
 | Problem | Ursache |
 |---|---|
 | Keine Server starten | Task-Name in `CrimxLobby/config.yml` stimmt nicht, oder der Task ist im Wartungsmodus |
-| Spielserver bleibt „startet“ | MlgWars, BedWars und Keksturm finden keine vollständige Map des Modus. Bingo und FIB generieren noch. Log prüfen |
+| Spielserver bleibt „startet“ | MlgWars, BedWars und Keksturm finden keine vollständige Map des Modus. FIB generiert noch. Log prüfen |
+| Bingo-Runde startet nicht | Die Welt wird noch generiert oder wartet auf eine andere Runde (Scoreboard „Biom“). Bei vielen Wartenden `matches.max` nicht erhöhen, sondern mehr Server zulassen |
 | Wartelobby-Position nach Neustart weg | `spawns.yml` nicht ins Template kopiert |
 | Void-Welt generiert plötzlich Landschaft | Welt ohne CrimxUtils geladen. CrimxUtils fehlt im Template oder die Welt steht nicht in `worlds.yml` |
 | Ränge unterschiedlich | LuckPerms nutzt nicht überall dieselbe Datenbank |

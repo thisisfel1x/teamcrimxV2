@@ -1,13 +1,33 @@
-# Size used when the server was not started with a size by the lobby (2x1, 4x1, 8x1, 16x1, 2x2, 4x2)
+# Runs on AdvancedSlimePaper: the waiting lobby of every match is a copy of the slime world in
+# the GridFS bucket bingo_lobby (/setup lobbyimport on a setup server)
+
+# true: this server plays no rounds and is used to set up the waiting lobby (/setup)
+# (/setupserver bingo in the lobby does the same without changing the config)
+setup-server: false
+
+# Size of a match the lobby did not give a size (direct join, 2x1, 4x1, 8x1, 16x1, 2x2, 4x2)
 default-size: 4x2
+
+# Several rounds per server. Every match generates its own world, one after another, so keep
+# this low
+matches:
+  # matches at the same time (/match max changes it until the restart)
+  max: 2
+  # no new match below this TPS
+  min-tps: 18
+  # the server stops after this many matches (0 = never) ...
+  recycle-after: 20
+  # ... or after this many hours (0 = never), once its last match is over
+  recycle-hours: 12
+  # an empty match is closed after this many seconds
+  empty-close-seconds: 60
 
 # CloudNet task of the lobby servers players are sent to after a round
 lobby-task: Lobby
 
+# Every match creates its own world (<match>_world) and deletes it afterwards
 world:
-  # A new world with this name is created on every start - the old one is deleted
-  name: bingo
-  # Half the size of the playable area in blocks. Everything inside is generated before players can join
+  # Half the size of the playable area in blocks. Everything inside is generated before the round can start
   radius: 400
   # Biomes are this many times smaller than in vanilla (1 = vanilla)
   biome-scale: 4

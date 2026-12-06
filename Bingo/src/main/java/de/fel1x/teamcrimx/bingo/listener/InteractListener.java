@@ -1,6 +1,8 @@
 package de.fel1x.teamcrimx.bingo.listener;
 
 import de.fel1x.teamcrimx.bingo.Bingo;
+import de.fel1x.teamcrimx.bingo.BingoMatch;
+import de.fel1x.teamcrimx.bingo.game.Gamestate;
 import de.fel1x.teamcrimx.crimxapi.text.Messages;
 import de.fel1x.teamcrimx.crimxapi.text.Prefix;
 import org.bukkit.entity.Player;
@@ -24,30 +26,29 @@ public class InteractListener implements Listener {
     @EventHandler(priority = EventPriority.LOWEST)
     public void on(PlayerInteractEvent event) {
         Player player = event.getPlayer();
-        if (this.bingo.isInSetup() || !this.bingo.getGamestate().isLobbyPhase()) {
-            if (this.bingo.getGamestate() == de.fel1x.teamcrimx.bingo.game.Gamestate.PREGAME) {
+        BingoMatch match = this.bingo.getMatch(player);
+        if (match == null || !match.getGamestate().isLobbyPhase()) {
+            if (match == null || match.getGamestate() == Gamestate.PREGAME) {
                 event.setCancelled(true);
             }
             return;
         }
-
         event.setCancelled(true);
         if (!event.getAction().isRightClick() || event.getHand() != EquipmentSlot.HAND || !event.hasItem()) {
             return;
         }
-
         switch (player.getInventory().getHeldItemSlot()) {
-            case ConnectionListener.SLOT_TEAMS -> this.bingo.getInventories().openTeamSelector(player);
-            case ConnectionListener.SLOT_VOTING -> {
-                if (this.bingo.isLocked()) {
+            case BingoMatch.SLOT_TEAMS -> match.getInventories().openTeamSelector(player);
+            case BingoMatch.SLOT_VOTING -> {
+                if (match.isLocked()) {
                     player.sendMessage(Messages.error(Prefix.BINGO, "Du kannst nicht mehr abstimmen"));
                 } else {
-                    this.bingo.getInventories().openVoting(player);
+                    match.getInventories().openVoting(player);
                 }
             }
-            case ConnectionListener.SLOT_SETTINGS -> {
+            case BingoMatch.SLOT_SETTINGS -> {
                 if (player.hasPermission("bingo.settings")) {
-                    this.bingo.getInventories().openSettings(player);
+                    match.getInventories().openSettings(player);
                 }
             }
             default -> {

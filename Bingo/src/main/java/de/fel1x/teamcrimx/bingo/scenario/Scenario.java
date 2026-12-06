@@ -1,6 +1,6 @@
 package de.fel1x.teamcrimx.bingo.scenario;
 
-import de.fel1x.teamcrimx.bingo.Bingo;
+import de.fel1x.teamcrimx.bingo.BingoMatch;
 import org.bukkit.Material;
 
 import java.util.function.Consumer;
@@ -22,9 +22,9 @@ public enum Scenario {
     private final String displayName;
     private final Material icon;
     private final String description;
-    private final Consumer<Bingo> action;
+    private final Consumer<BingoMatch> action;
 
-    Scenario(String displayName, Material icon, String description, Consumer<Bingo> action) {
+    Scenario(String displayName, Material icon, String description, Consumer<BingoMatch> action) {
         this.displayName = displayName;
         this.icon = icon;
         this.description = description;
@@ -43,7 +43,7 @@ public enum Scenario {
         return this.description;
     }
 
-    public void execute(Bingo bingo) {
-        this.action.accept(bingo);
+    public void execute(BingoMatch match) {
+        this.action.accept(match);
     }
 }

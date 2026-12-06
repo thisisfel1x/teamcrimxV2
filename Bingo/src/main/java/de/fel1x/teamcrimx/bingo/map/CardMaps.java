@@ -6,7 +6,6 @@ import de.fel1x.teamcrimx.crimxapi.text.Messages;
 import de.fel1x.teamcrimx.crimxpaper.utils.ItemBuilder;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
-import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.World;
@@ -17,35 +16,44 @@ import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.Plugin;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
- * One map per team which shows the team's bingo card. Players carry it in their hotbar; holding
- * it shows the card without opening an inventory.
+ * One map per team of a match which shows the team's bingo card. Players carry it in their
+ * hotbar; holding it shows the card without opening an inventory. The maps go back to the
+ * {@link MapPool} when the match is closed.
  */
 public final class CardMaps {
 
     private final NamespacedKey key;
     private final ItemTextures textures;
+    private final MapPool pool;
     private final Map<Integer, CardRenderer> renderers = new HashMap<>();
     private final Map<Integer, ItemStack> items = new HashMap<>();
+    private final List<MapView> views = new ArrayList<>();
 
-    public CardMaps(Plugin plugin, ItemTextures textures) {
-        this.key = new NamespacedKey(plugin, "bingo-card");
+    public CardMaps(Plugin plugin, ItemTextures textures, MapPool pool) {
+        this.key = cardKey(plugin);
         this.textures = textures;
+        this.pool = pool;
+    }
+
+    /** @return the key which marks bingo cards in the persistent data container */
+    public static NamespacedKey cardKey(Plugin plugin) {
+        return new NamespacedKey(plugin, "bingo-card");
     }
 
     /**
      * Creates the maps of all teams for the given card.
      */
     public void create(World world, Iterable<BingoTeam> teams, BingoCard card) {
+        this.release();
         for (BingoTeam team : teams) {
-            MapView view = Bukkit.createMap(world);
-            view.getRenderers().forEach(view::removeRenderer);
-            view.setTrackingPosition(false);
-            view.setUnlimitedTracking(false);
-            view.setLocked(true);
+            MapView view = this.pool.acquire(world);
+            this.views.add(view);
 
             CardRenderer renderer = new CardRenderer(team, this.textures);
             renderer.setCard(card);
@@ -86,7 +94,19 @@ public final class CardMaps {
     }
 
     public boolean isCard(@Nullable ItemStack item) {
+        return isCard(this.key, item);
+    }
+
+    public static boolean isCard(NamespacedKey key, @Nullable ItemStack item) {
         return item != null && item.getType() == Material.FILLED_MAP && item.hasItemMeta()
-                && item.getItemMeta().getPersistentDataContainer().has(this.key, PersistentDataType.BYTE);
+                && item.getItemMeta().getPersistentDataContainer().has(key, PersistentDataType.BYTE);
+    }
+
+    /** Gives the maps back to the pool */
+    public void release() {
+        this.views.forEach(this.pool::release);
+        this.views.clear();
+        this.renderers.clear();
+        this.items.clear();
     }
 }
