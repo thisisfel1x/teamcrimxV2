@@ -25,6 +25,7 @@ import de.fel1x.teamcrimx.bingo.settings.Setting;
 import de.fel1x.teamcrimx.bingo.settings.Settings;
 import de.fel1x.teamcrimx.bingo.stats.BingoStats;
 import de.fel1x.teamcrimx.crimxpaper.game.GamePlayers;
+import de.fel1x.teamcrimx.crimxpaper.game.SetupMode;
 import de.fel1x.teamcrimx.crimxpaper.game.chat.GameChatListener;
 import de.fel1x.teamcrimx.crimxpaper.game.stats.StatsRepository;
 import de.fel1x.teamcrimx.crimxpaper.game.timer.EndingTimer;
@@ -93,6 +94,8 @@ public final class Bingo extends JavaPlugin {
     public void onEnable() {
         this.saveDefaultConfig();
 
+        // started by an admin with /setupserver in the lobby: no rounds until /setup switches it off
+        this.inSetup = SetupMode.isRequested();
         this.size = this.chooseSize();
         this.getLogger().info("Size: " + this.size.getName());
 

@@ -6,6 +6,7 @@ import de.fel1x.teamcrimx.crimxapi.text.Messages;
 import de.fel1x.teamcrimx.crimxapi.text.Prefix;
 import de.fel1x.teamcrimx.crimxpaper.CrimxPaper;
 import de.fel1x.teamcrimx.crimxpaper.game.GamePlayers;
+import de.fel1x.teamcrimx.crimxpaper.game.SetupMode;
 import de.fel1x.teamcrimx.crimxpaper.game.WaitingLobby;
 import de.fel1x.teamcrimx.crimxpaper.game.chat.GameChatListener;
 import de.fel1x.teamcrimx.crimxpaper.game.combat.LegacyCombat;
@@ -179,7 +180,8 @@ public final class Keksturm extends JavaPlugin implements Listener {
         this.register("toggledescription", new ToggleCommand(this, false));
         this.register("addcookies", new AddCookiesCommand(this));
 
-        if (this.config.isSetupServer()) {
+        // setup server: by config or started by an admin with /setupserver in the lobby
+        if (this.config.isSetupServer() || SetupMode.isRequested()) {
             this.setupManager = new SetupManager(this);
             Bukkit.getPluginManager().registerEvents(new SetupListener(this.setupManager), this);
             this.loadStructures();

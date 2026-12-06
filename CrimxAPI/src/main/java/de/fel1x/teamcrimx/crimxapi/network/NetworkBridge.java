@@ -72,9 +72,9 @@ public interface NetworkBridge {
      * Creates and starts a new server of a task.
      *
      * @param properties values the new server can read on startup through {@link #getStartProperties()}
-     * @return {@code false} if the task does not exist or the cloud refused to create the server
+     * @return the name of the new server, {@code null} if the task does not exist or the cloud refused to create it
      */
-    boolean startServer(String taskName, Map<String, Object> properties);
+    @Nullable String startServer(String taskName, Map<String, Object> properties);
 
     /**
      * Starts a server which was created but never started ({@link ServerInfo#prepared()}).

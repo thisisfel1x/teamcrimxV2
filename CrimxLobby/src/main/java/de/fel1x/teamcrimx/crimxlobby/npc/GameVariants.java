@@ -18,6 +18,8 @@ public final class GameVariants {
     private final String forceItemBattleTask;
     private final List<QuickJoinVariant> forceItemBattle;
     private final List<QuickJoinVariant> keksturm;
+    /** game name -> task, for servers started in setup mode */
+    private final Map<String, String> tasks;
 
     public GameVariants(FileConfiguration config) {
         String mlgWarsTask = config.getString("mlgwars.task", "MlgWars");
@@ -44,6 +46,8 @@ public final class GameVariants {
 
         String keksturmTask = config.getString("keksturm.task", "Keksturm");
         // Keksturm publishes its variant as "variant" and reads the requested variant from the same key
+        this.tasks = Map.of("mlgwars", mlgWarsTask, "bingo", bingoTask, "bedwars", bedWarsTask,
+                "forceitembattle", this.forceItemBattleTask, "keksturm", keksturmTask);
         this.keksturm = config.getStringList("keksturm.variants").stream()
                 .map(variant -> QuickJoinVariant.byProperty("keksturm-" + variant, keksturmTask, "Keksturm " + variant, "variant", variant))
                 .toList();
@@ -96,5 +100,10 @@ public final class GameVariants {
 
     public List<QuickJoinVariant> keksturm() {
         return this.keksturm;
+    }
+
+    /** @return the tasks of all games by their lower case name */
+    public Map<String, String> tasks() {
+        return this.tasks;
     }
 }

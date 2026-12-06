@@ -3,6 +3,7 @@ package de.fel1x.teamcrimx.bedwars;
 import com.infernalsuite.asp.api.world.SlimeWorld;
 import de.fel1x.teamcrimx.bedwars.arena.ArenaConfig;
 import de.fel1x.teamcrimx.bedwars.arena.ArenaRepository;
+import de.fel1x.teamcrimx.crimxpaper.game.SetupMode;
 import de.fel1x.teamcrimx.crimxpaper.world.BlockPos;
 import de.fel1x.teamcrimx.crimxpaper.world.SlimeMaps;
 import de.fel1x.teamcrimx.crimxpaper.world.Position;
@@ -146,7 +147,8 @@ public final class BedWars extends JavaPlugin implements Listener {
         this.register("start", new StartCommand(this));
         this.register("stats", BedWarsStats.createCommand(this));
 
-        if (this.getConfig().getBoolean("setup-server", false)) {
+        // setup server: by config or started by an admin with /setupserver in the lobby
+        if (this.getConfig().getBoolean("setup-server", false) || SetupMode.isRequested()) {
             this.setupManager = new SetupManager(this);
             Bukkit.getPluginManager().registerEvents(new SetupListener(this, this.setupManager), this);
             this.startTimer(new SetupTimer(this));

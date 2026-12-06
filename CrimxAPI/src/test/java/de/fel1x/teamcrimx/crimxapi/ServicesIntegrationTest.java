@@ -282,8 +282,8 @@ class ServicesIntegrationTest {
         }
 
         @Override
-        public boolean startServer(String taskName, Map<String, Object> properties) {
-            return false;
+        public String startServer(String taskName, Map<String, Object> properties) {
+            return null;
         }
 
         @Override

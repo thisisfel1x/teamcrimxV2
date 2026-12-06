@@ -21,3 +21,6 @@ commands:
     description: Startet einen ForceItemBattle-Server mit eigener Größe
     aliases: [ fib ]
     permission: crimxlobby.forceitembattle.custom
+  setupserver:
+    description: Startet einen Spielserver im Setup-Modus
+    permission: crimxlobby.setupserver

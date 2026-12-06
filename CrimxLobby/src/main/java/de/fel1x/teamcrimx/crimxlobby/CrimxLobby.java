@@ -3,6 +3,7 @@ package de.fel1x.teamcrimx.crimxlobby;
 import de.fel1x.teamcrimx.crimxlobby.command.BuildCommand;
 import de.fel1x.teamcrimx.crimxlobby.command.ConnectFourCommand;
 import de.fel1x.teamcrimx.crimxlobby.command.ForceItemBattleCommand;
+import de.fel1x.teamcrimx.crimxlobby.command.SetupServerCommand;
 import de.fel1x.teamcrimx.crimxlobby.command.SetupCommand;
 import de.fel1x.teamcrimx.crimxlobby.connectfour.ConnectFourManager;
 import de.fel1x.teamcrimx.crimxlobby.inventory.CosmeticInventory;
@@ -86,6 +87,7 @@ public final class CrimxLobby extends JavaPlugin {
         Objects.requireNonNull(this.getCommand("setup")).setExecutor(new SetupCommand(this));
         Objects.requireNonNull(this.getCommand("connectfour")).setExecutor(new ConnectFourCommand(this));
         Objects.requireNonNull(this.getCommand("forceitembattle")).setExecutor(new ForceItemBattleCommand(this));
+        Objects.requireNonNull(this.getCommand("setupserver")).setExecutor(new SetupServerCommand(this));
 
         this.startActionbar();
     }

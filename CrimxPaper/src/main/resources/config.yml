@@ -8,3 +8,6 @@ lobby-tasks:
   - Lobby
   - PremiumLobby
   - SilentLobby
+
+# A game server started in setup mode (/setupserver in the lobby) stops after being empty this many minutes
+setup-idle-minutes: 10

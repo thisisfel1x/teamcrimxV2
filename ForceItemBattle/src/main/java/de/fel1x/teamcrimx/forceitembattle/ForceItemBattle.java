@@ -5,6 +5,7 @@ import de.fel1x.teamcrimx.crimxapi.text.Messages;
 import de.fel1x.teamcrimx.crimxapi.text.Prefix;
 import de.fel1x.teamcrimx.crimxpaper.CrimxPaper;
 import de.fel1x.teamcrimx.crimxpaper.game.GamePlayers;
+import de.fel1x.teamcrimx.crimxpaper.game.SetupMode;
 import de.fel1x.teamcrimx.crimxpaper.game.WaitingLobby;
 import de.fel1x.teamcrimx.crimxpaper.game.chat.GameChatListener;
 import de.fel1x.teamcrimx.crimxpaper.game.stats.StatsRepository;
@@ -108,6 +109,8 @@ public final class ForceItemBattle extends JavaPlugin {
     public void onEnable() {
         this.saveDefaultConfig();
 
+        // started by an admin with /setupserver in the lobby: no rounds until /setup switches it off
+        this.inSetup = SetupMode.isRequested();
         this.size = this.chooseSize();
         this.getLogger().info("Size: " + this.size.getName());
 

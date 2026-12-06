@@ -7,6 +7,7 @@ import com.sk89q.worldedit.extent.clipboard.io.ClipboardReader;
 import de.fel1x.teamcrimx.crimxapi.CrimxAPI;
 import de.fel1x.teamcrimx.crimxapi.text.Messages;
 import de.fel1x.teamcrimx.crimxapi.text.Prefix;
+import de.fel1x.teamcrimx.crimxpaper.game.SetupMode;
 import de.fel1x.teamcrimx.mlgwars.commands.ForceModeCommand;
 import de.fel1x.teamcrimx.mlgwars.commands.ItemMultiplierCommand;
 import de.fel1x.teamcrimx.mlgwars.commands.SetupCommand;
@@ -100,6 +101,8 @@ public final class MlgWars extends JavaPlugin implements Listener {
         instance = this;
         this.saveDefaultConfig();
 
+        // started by an admin with /setupserver in the lobby: no rounds until /setup switches it off
+        this.inSetup = SetupMode.isRequested();
         this.statsService = new StatsService();
         this.inventoryKitManager = new InventoryKitManager();
         this.scoreboardHandler = new ScoreboardHandler(this);

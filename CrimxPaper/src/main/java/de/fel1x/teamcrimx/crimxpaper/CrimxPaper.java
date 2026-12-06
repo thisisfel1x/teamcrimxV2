@@ -4,6 +4,8 @@ import com.github.juliarn.npclib.bukkit.BukkitPlatform;
 import de.fel1x.teamcrimx.crimxapi.CrimxAPI;
 import de.fel1x.teamcrimx.crimxapi.CrimxConfig;
 import de.fel1x.teamcrimx.crimxapi.server.ServerType;
+import de.fel1x.teamcrimx.crimxpaper.game.IdleShutdown;
+import de.fel1x.teamcrimx.crimxpaper.game.SetupMode;
 import de.fel1x.teamcrimx.crimxpaper.command.ClanCommand;
 import de.fel1x.teamcrimx.crimxpaper.command.CoinsCommand;
 import de.fel1x.teamcrimx.crimxpaper.command.CosmeticDebugCommand;
@@ -95,6 +97,12 @@ public final class CrimxPaper extends JavaPlugin {
 
         Bukkit.getPluginManager().registerEvents(new PlayerConnectionListener(this), this);
         this.cloudNetListener = new CloudNetListener(this);
+
+        // a setup server started from the lobby stops once the admin has left for a while
+        if (SetupMode.isRequested()) {
+            this.getLogger().info("Started in setup mode");
+            IdleShutdown.start(this, this.getConfig().getInt("setup-idle-minutes", 10), () -> true);
+        }
 
         this.register("coins", new CoinsCommand());
         this.register("joinme", new JoinMeCommand(this));

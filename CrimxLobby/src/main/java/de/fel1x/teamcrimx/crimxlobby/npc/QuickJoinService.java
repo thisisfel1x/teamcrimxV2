@@ -6,6 +6,7 @@ import de.fel1x.teamcrimx.crimxapi.text.Messages;
 import de.fel1x.teamcrimx.crimxapi.text.Prefix;
 import de.fel1x.teamcrimx.crimxlobby.CrimxLobby;
 import de.fel1x.teamcrimx.crimxlobby.util.ServiceCache;
+import de.fel1x.teamcrimx.crimxpaper.game.SetupMode;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
@@ -35,7 +36,7 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class QuickJoinService {
 
-    private static final Component PREFIX = Prefix.of("Cloud", NamedTextColor.AQUA);
+    public static final Component PREFIX = Prefix.of("Cloud", NamedTextColor.AQUA);
     private static final long REQUEST_COOLDOWN_MILLIS = 3_000L;
 
     private final CrimxLobby plugin;
@@ -136,7 +137,7 @@ public final class QuickJoinService {
 
             synchronized (this.waiting) {
                 Map<UUID, Long> queue = this.waiting.get(variant);
-                target = this.findJoinable(all.stream().filter(variant.matches()).toList(), variant);
+                target = this.findJoinable(all.stream().filter(variant.matches()).filter(QuickJoinService::isGameServer).toList(), variant);
                 int freeSlots = target != null ? target.freeSlots() : 0;
 
                 Iterator<Map.Entry<UUID, Long>> iterator = queue.entrySet().iterator();
@@ -165,7 +166,12 @@ public final class QuickJoinService {
     }
 
     private List<ServerInfo> fetchServices(QuickJoinVariant variant) {
-        return this.serviceCache.refresh().stream().filter(variant.matches()).toList();
+        return this.serviceCache.refresh().stream().filter(variant.matches()).filter(QuickJoinService::isGameServer).toList();
+    }
+
+    // servers an admin started for setting up never take part in the quick join
+    private static boolean isGameServer(ServerInfo service) {
+        return !service.booleanProperty(SetupMode.PROPERTY, false);
     }
 
     /**
@@ -198,7 +204,7 @@ public final class QuickJoinService {
             return true;
         }
 
-        if (!CrimxAPI.get().network().startServer(variant.task(), variant.startProperties())) {
+        if (CrimxAPI.get().network().startServer(variant.task(), variant.startProperties()) == null) {
             this.plugin.getLogger().warning("Could not start a server of task '" + variant.task() + "'");
             return false;
         }

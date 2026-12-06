@@ -65,7 +65,7 @@ Package-Basis: `de.fel1x.teamcrimx.<modul>`.
 | `event` | Bukkit-Events: `PlayerCoinsChangeEvent`, `FriendStatusEvent`, `ClanUpdateEvent` |
 | `listener` | Join/Quit, Netzwerk-Events |
 | `network` | `PaperNetworkBridge` (lokale Abkürzungen über der CloudNetBridge) |
-| `game` | Gemeinsames Spiel-Gerüst: `WaitingLobby` (Wartelobby mit Top-3-NPCs), `GamePlayers` (Join-/Quit-Meldung, Reset), `LobbyTransfer` |
+| `game` | Gemeinsames Spiel-Gerüst: `WaitingLobby` (Wartelobby mit Top-3-NPCs), `GamePlayers` (Join-/Quit-Meldung, Reset), `LobbyTransfer`, `SetupMode` (Start-Property `setup`), `IdleShutdown` (leere Server beenden) |
 | `game.timer` | `GameTimer<Plugin, State>` (eine Phase), `GameTimers` (aktive Phase), `EndingTimer` (Countdown, Lobby-Transfer, Shutdown) |
 | `game.chat` | `GameChatListener` + `GameChatRules`: Spectator-Chat, Team-Chat mit `@a`, gg/bg-Coins |
 | `game.stats` | `StatsRepository` (Zähler per `$inc`, Ranking mit Index, Top-Spieler), `PlayerStats`, generischer `StatsCommand` |
@@ -81,7 +81,7 @@ Package-Basis: `de.fel1x.teamcrimx.<modul>`.
 
 ### CrimxLobby (`crimxlobby`)
 
-`player` (Spielerzustand, Hotbar, Player-Hider, Baumodus), `inventory` (Navigator, Lobby-Switcher, Profil, Cosmetics/Coinshop), `npc` (NPCs, `QuickJoinService` mit `QuickJoinVariant`s aus `GameVariants`), `scoreboard`, `spawn` (`spawns.yml`), `connectfour`, `listener`, `command` (u. a. `/forceitembattle <Teams> <Spieler>` für eigene FIB-Größen), `util` (`ServiceCache`, Texturen).
+`player` (Spielerzustand, Hotbar, Player-Hider, Baumodus), `inventory` (Navigator, Lobby-Switcher, Profil, Cosmetics/Coinshop), `npc` (NPCs, `QuickJoinService` mit `QuickJoinVariant`s aus `GameVariants`), `scoreboard`, `spawn` (`spawns.yml`), `connectfour`, `listener`, `command` (u. a. `/forceitembattle <Teams> <Spieler>` für eigene FIB-Größen, `/setupserver <spiel>` startet einen Spielserver im Setup-Modus), `util` (`ServiceCache`, Texturen).
 
 ### MlgWars (`mlgwars`)
 
@@ -224,6 +224,7 @@ Strings werden in der Grundfarbe gesetzt, Components behalten ihre eigene Farbe.
 - Keksturm: **AdvancedSlimePaper**, dazu `Keksturm-*.jar`; ein Setup-Server (`setup-server: true` in `plugins/Keksturm/config.yml`) für Maps und Maschinen. Wartelobby: `/kt setup lobby`, `/kt setup top <1-3>`.
 - Datenbank: `plugins/CrimxAPI/config.yml` (`mongodb.uri`, `mongodb.database`, `lobby-tasks`).
 - Lobby-Positionen: `/setup <POSITION>` in der Lobby.
+- Setup ohne Config-Änderung: `/setupserver <mlgwars|bingo|bedwars|forceitembattle|keksturm>` in der Lobby (Permission `crimxlobby.setupserver`) startet einen Server mit der Start-Property `setup: true`. Er spielt keine Runden, die QuickJoin nutzt ihn nie, der Admin wird verbunden, sobald er läuft; leer beendet er sich nach `setup-idle-minutes` (CrimxAPI-Config). BedWars/Keksturm laufen dann als Setup-Server, MlgWars/Bingo/ForceItemBattle starten mit aktivem `/setup`-Modus.
 
 ## MongoDB-Collections
 

@@ -166,20 +166,20 @@ public class CloudNetBridge implements NetworkBridge {
     }
 
     @Override
-    public boolean startServer(String taskName, Map<String, Object> properties) {
+    public @Nullable String startServer(String taskName, Map<String, Object> properties) {
         ServiceTask task = this.taskProvider.serviceTask(taskName);
         if (task == null) {
-            return false;
+            return null;
         }
 
         ServiceCreateResult result = ServiceConfiguration.builder(task)
                 .properties(toDocument(properties))
                 .build().createNewService();
         if (result.state() != ServiceCreateResult.State.CREATED) {
-            return false;
+            return null;
         }
         result.serviceInfo().provider().start();
-        return true;
+        return result.serviceInfo().name();
     }
 
     @Override
