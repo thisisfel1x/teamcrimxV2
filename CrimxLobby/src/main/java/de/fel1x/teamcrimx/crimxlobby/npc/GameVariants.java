@@ -15,6 +15,9 @@ public final class GameVariants {
     private final QuickJoinVariant mlgWarsTeam;
     private final List<QuickJoinVariant> bingo;
     private final List<QuickJoinVariant> bedWars;
+    private final String forceItemBattleTask;
+    private final List<QuickJoinVariant> forceItemBattle;
+    private final List<QuickJoinVariant> keksturm;
 
     public GameVariants(FileConfiguration config) {
         String mlgWarsTask = config.getString("mlgwars.task", "MlgWars");
@@ -32,6 +35,27 @@ public final class GameVariants {
         this.bedWars = config.getStringList("bedwars.modes").stream()
                 .map(mode -> QuickJoinVariant.byProperty("bedwars-" + mode, bedWarsTask, "BedWars " + mode, "mode", mode))
                 .toList();
+
+        this.forceItemBattleTask = config.getString("forceitembattle.task", "ForceItemBattle");
+        // ForceItemBattle publishes its size as "size" and reads the requested size from the same key
+        this.forceItemBattle = config.getStringList("forceitembattle.sizes").stream()
+                .map(this::forceItemBattle)
+                .toList();
+
+        String keksturmTask = config.getString("keksturm.task", "Keksturm");
+        // Keksturm publishes its variant as "variant" and reads the requested variant from the same key
+        this.keksturm = config.getStringList("keksturm.variants").stream()
+                .map(variant -> QuickJoinVariant.byProperty("keksturm-" + variant, keksturmTask, "Keksturm " + variant, "variant", variant))
+                .toList();
+    }
+
+    /**
+     * A ForceItemBattle variant of any size, also custom sizes admins start with {@code /forceitembattle}.
+     *
+     * @param size {@code <teams>x<players per team>}
+     */
+    public QuickJoinVariant forceItemBattle(String size) {
+        return QuickJoinVariant.byProperty("forceitembattle-" + size, this.forceItemBattleTask, "ForceItemBattle " + size, "size", size);
     }
 
     /**
@@ -64,5 +88,13 @@ public final class GameVariants {
 
     public List<QuickJoinVariant> bedWars() {
         return this.bedWars;
+    }
+
+    public List<QuickJoinVariant> forceItemBattle() {
+        return this.forceItemBattle;
+    }
+
+    public List<QuickJoinVariant> keksturm() {
+        return this.keksturm;
     }
 }

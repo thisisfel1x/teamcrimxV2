@@ -74,6 +74,12 @@ public final class StatsRepository {
         this.mongoDB.increment(uniqueId, this.collection, counter, 1);
     }
 
+    public void increment(UUID uniqueId, String counter, int amount) {
+        if (amount != 0) {
+            this.mongoDB.increment(uniqueId, this.collection, counter, amount);
+        }
+    }
+
     /** @return unique ids of the best players */
     public List<UUID> getTop(int limit) {
         return this.mongoDB.collection(this.collection).find().sort(Sorts.descending(this.rankingField)).limit(limit)

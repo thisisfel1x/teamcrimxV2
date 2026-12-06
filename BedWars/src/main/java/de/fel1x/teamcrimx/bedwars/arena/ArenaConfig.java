@@ -1,5 +1,6 @@
 package de.fel1x.teamcrimx.bedwars.arena;
 
+import de.fel1x.teamcrimx.crimxpaper.world.BlockPos;
 import de.fel1x.teamcrimx.crimxpaper.world.Position;
 import de.fel1x.teamcrimx.bedwars.BedWars;
 import de.fel1x.teamcrimx.bedwars.game.GameMode;

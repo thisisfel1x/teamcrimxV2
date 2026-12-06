@@ -3,7 +3,7 @@ package de.fel1x.teamcrimx.bedwars;
 import com.infernalsuite.asp.api.world.SlimeWorld;
 import de.fel1x.teamcrimx.bedwars.arena.ArenaConfig;
 import de.fel1x.teamcrimx.bedwars.arena.ArenaRepository;
-import de.fel1x.teamcrimx.bedwars.arena.BlockPos;
+import de.fel1x.teamcrimx.crimxpaper.world.BlockPos;
 import de.fel1x.teamcrimx.crimxpaper.world.SlimeMaps;
 import de.fel1x.teamcrimx.crimxpaper.world.Position;
 import de.fel1x.teamcrimx.bedwars.command.BedWarsCommand;
@@ -15,7 +15,6 @@ import de.fel1x.teamcrimx.bedwars.game.GameMode;
 import de.fel1x.teamcrimx.bedwars.game.Gamestate;
 import de.fel1x.teamcrimx.bedwars.inventory.ForcemapInventory;
 import de.fel1x.teamcrimx.bedwars.game.ForceResult;
-import de.fel1x.teamcrimx.bedwars.game.PartyTeams;
 import de.fel1x.teamcrimx.bedwars.listener.BlockListener;
 import de.fel1x.teamcrimx.bedwars.listener.BedWarsChatRules;
 import de.fel1x.teamcrimx.bedwars.listener.CombatListener;
@@ -35,6 +34,7 @@ import de.fel1x.teamcrimx.bedwars.stats.BedWarsStats;
 import de.fel1x.teamcrimx.crimxpaper.game.GamePlayers;
 import de.fel1x.teamcrimx.crimxpaper.game.chat.GameChatListener;
 import de.fel1x.teamcrimx.crimxpaper.game.stats.StatsRepository;
+import de.fel1x.teamcrimx.crimxpaper.game.team.PartyTeams;
 import de.fel1x.teamcrimx.crimxpaper.game.team.TeamSelectorGui;
 import de.fel1x.teamcrimx.crimxpaper.game.timer.EndingTimer;
 import de.fel1x.teamcrimx.crimxpaper.game.timer.GameTimer;
@@ -114,7 +114,7 @@ public final class BedWars extends JavaPlugin implements Listener {
     private TeamSelectorGui<BedWarsTeam> teamSelector;
     private ShopGui shopGui;
     private ForcemapInventory forcemapInventory;
-    private PartyTeams partyTeams;
+    private PartyTeams<BedWarsTeam> partyTeams;
     private List<ArenaConfig> maps = List.of();
     private boolean mapLoading;
     private SpawnerTask spawnerTask;
@@ -239,7 +239,7 @@ public final class BedWars extends JavaPlugin implements Listener {
             this.shopGui = new ShopGui();
             this.maps = loaded.maps();
             this.forcemapInventory = new ForcemapInventory(this, this.maps);
-            this.partyTeams = new PartyTeams(this);
+            this.partyTeams = this.createPartyTeams();
             this.registerGameListeners();
             this.getLogger().info("Map " + loaded.arena().getName() + " loaded");
             this.startTimer(new IdleTimer(this));
@@ -369,6 +369,39 @@ public final class BedWars extends JavaPlugin implements Listener {
                 scoreboardHandler.setTeam(player, team);
             }
         }, this.getGame().getTeams());
+    }
+
+    // the game is replaced by a forcemap, so every call asks for the current one
+    private PartyTeams<BedWarsTeam> createPartyTeams() {
+        return new PartyTeams<>(new PartyTeams.Handler<>() {
+            @Override
+            public @Nullable BedWarsTeam getTeam(Player player) {
+                BedWarsPlayer bedWarsPlayer = getGame().get(player);
+                return bedWarsPlayer != null ? bedWarsPlayer.getTeam() : null;
+            }
+
+            @Override
+            public boolean isKnown(Player player) {
+                return getGame().get(player) != null;
+            }
+
+            @Override
+            public boolean isLocked() {
+                return BedWars.this.isLocked();
+            }
+
+            @Override
+            public List<BedWarsTeam> getTeams() {
+                return getGame().getTeams();
+            }
+
+            @Override
+            public void setTeam(Player player, BedWarsTeam team) {
+                Objects.requireNonNull(getGame().get(player)).setTeam(team);
+                teamSelector.update(team);
+                scoreboardHandler.setTeam(player, team);
+            }
+        }, this.mode.getTeamSize());
     }
 
     public Gamestate getGamestate() {
@@ -759,7 +792,7 @@ public final class BedWars extends JavaPlugin implements Listener {
         return this.forcemapInventory;
     }
 
-    public PartyTeams getPartyTeams() {
+    public PartyTeams<BedWarsTeam> getPartyTeams() {
         return this.partyTeams;
     }
 

@@ -29,7 +29,8 @@ teamcrimxV2/
 ├── MlgWars/           MlgWars-Minispiel
 ├── Bingo/             Bingo-Minispiel
 ├── BedWars/           Klassisches BedWars (Bronze/Eisen/Gold) auf AdvancedSlimePaper
-├── ForceItemBattle/   Git-Submodul (eigenes Repo, Branch version/1.1), Composite Build
+├── ForceItemBattle/   ForceItemBattle (Paper-Plugin mit Bootstrapper), übernommen aus dem eigenen Repo
+├── Keksturm/          Team-Strategiespiel (Cookies, Maschinen, Turm) auf AdvancedSlimePaper
 ├── CaptureTheFlag/, FloorIsLava2/   Alter 1.19-Code, NICHT im Build, noch nicht migriert
 ├── gradle/libs.versions.toml   Alle Versionen
 ├── build.gradle.kts / settings.gradle.kts
@@ -69,8 +70,10 @@ Package-Basis: `de.fel1x.teamcrimx.<modul>`.
 | `game.chat` | `GameChatListener` + `GameChatRules`: Spectator-Chat, Team-Chat mit `@a`, gg/bg-Coins |
 | `game.stats` | `StatsRepository` (Zähler per `$inc`, Ranking mit Index, Top-Spieler), `PlayerStats`, generischer `StatsCommand` |
 | `game.scoreboard` | `GameSidebars` (Sidebar-Layout Titel/Wert, Tab-Header), `TeamTabList` (Team-Präfixe in Tab und Nametag) |
-| `game.team` | `TeamSelectorGui` + `SelectableTeam` (Teamauswahl, nur geänderte Slots neu) |
-| `world` | `SlimeMaps` (Maps als Slime-Welten in GridFS: Import, schreibgeschützt laden, speichern; nur auf AdvancedSlimePaper), `Position` |
+| `game.team` | `TeamSelectorGui` + `SelectableTeam` (Teamauswahl, nur geänderte Slots neu), `PartyTeams` (Party-Mitglieder ins selbe Team) |
+| `game.vote` | `Voting<T>` (Abstimmung der Wartelobby mit erzwingbarer Option) |
+| `game.combat` | `LegacyCombat` (1.8-Kampf: kein Angriffs-Cooldown, kein Sweep) |
+| `world` | `SlimeMaps` (Maps als Slime-Welten in GridFS: Import, schreibgeschützt laden, speichern; nur auf AdvancedSlimePaper), `Position`, `BlockPos`, `Region` (Quader), `SetupMarkers` (schwebende Beschriftungen beim Map-Setup) |
 | `npc` | `NpcFactory` (npc-lib v3) |
 | `rank` | `RankService` (LuckPerms: Prefix, Tab, Nametags) |
 | `util` | `Tasks` (async/sync-Brücke) |
@@ -78,7 +81,7 @@ Package-Basis: `de.fel1x.teamcrimx.<modul>`.
 
 ### CrimxLobby (`crimxlobby`)
 
-`player` (Spielerzustand, Hotbar, Player-Hider, Baumodus), `inventory` (Navigator, Lobby-Switcher, Profil, Cosmetics/Coinshop), `npc` (NPCs, `QuickJoinService` mit `QuickJoinVariant`s aus `GameVariants`), `scoreboard`, `spawn` (`spawns.yml`), `connectfour`, `listener`, `command`, `util` (`ServiceCache`, Texturen).
+`player` (Spielerzustand, Hotbar, Player-Hider, Baumodus), `inventory` (Navigator, Lobby-Switcher, Profil, Cosmetics/Coinshop), `npc` (NPCs, `QuickJoinService` mit `QuickJoinVariant`s aus `GameVariants`), `scoreboard`, `spawn` (`spawns.yml`), `connectfour`, `listener`, `command` (u. a. `/forceitembattle <Teams> <Spieler>` für eigene FIB-Größen), `util` (`ServiceCache`, Texturen).
 
 ### MlgWars (`mlgwars`)
 
@@ -102,6 +105,34 @@ Läuft auf **AdvancedSlimePaper** (Paper-Fork, Branch `dev/26.3`, API `com.infer
 - Forcemap (Permission `bedwars.forcemap`) tauscht vor der Runde die Map gegen eine andere desselben Modus; die Teams bleiben.
 - Parties: CrimxAPI zieht die Mitglieder dem Leader nach, `PartyTeams` setzt sie ins Team der Party (bzw. in ein Team mit genug Platz) oder meldet, dass kein Platz frei ist.
 - Maps einrichten nur auf einem Server mit `setup-server: true`: `/bw setup import <ordner> <map>`, `/bw setup create <map> <modus>`, Werkzeuge der Hotbar, `/bw setup save`. Nur vollständige Maps werden für Spielserver freigegeben.
+
+### ForceItemBattle (`forceitembattle`)
+
+Jedes Team bekommt eine eigene zufällige Reihenfolge aller Items aus dem `ItemPool` und muss in der Spielzeit so viele wie möglich finden; Joker (Barriere) überspringen ein Item. Gespielt wird in der **Hauptwelt** des Servers (mit Nether und End), die Wartelobby liegt in einer eigenen Welt (`spawns.yml`, `/setup setlobby`).
+
+`ForceItemBattle` (Hauptklasse, Spielablauf, Coins am Ende), `ForceItemBattleBootstrap` (registriert vor dem Laden der Welten das Datapack für kleinere Biome, `world`), `game` (`FibGame`, `FibPlayer` per UUID für Rejoin, `GameSize` bis 18x16, `ItemTracker` prüft Inventare und verarbeitet Joker), `team` (`FibTeam`, 18 `TeamColor`s), `item` (`ItemPool`, `IconManager` und `ResourcePack` für die Item-Icons in der Bossbar), `settings`, `timer` (Idle → Lobby → PreGame → InGame → Results → Ending), `listener`, `scoreboard`, `inventory`, `stats`, `command`.
+
+- **Paper-Plugin** (`paper-plugin.yml`), weil nur ein Bootstrapper die Weltgenerierung ändern kann. Commands stehen deshalb nicht im YAML, sondern werden als `TabExecutor` über `ExecutorCommand` registriert. Der Bootstrapper darf nichts aus CrimxAPI anfassen.
+- Größe aus der Start-Property `size` (NPC der Lobby oder `/forceitembattle <Teams> <Spieler>`), sonst `default-size`.
+- Spielzeit per Voting in der Wartelobby (`duration.options`), `forceitembattle.force` legt sie fest; Joker fest aus der Config.
+- Am Ende Showcase aller Teams (`ResultsTimer`), danach Rangliste, Coin-Meldungen und der normale `EndingTimer`. Coins und Stats werden schon beim Rundenende geschrieben, die Meldungen kommen erst nach dem Showcase.
+- Das Resourcepack mit den Icons liegt beim GitHub-Release 1.2.0 des alten Repos (`resource-pack.url`/`sha1`); `resourcepack/icons.txt` ist die Icon-Liste genau dieses Packs.
+
+### Keksturm (`keksturm`)
+
+Läuft auf **AdvancedSlimePaper**. Teams sammeln Cookies (Goldblöcke der Mitte, Maschinen, Cookie-Blöcke, Cookie-Regen) und bezahlen damit beim Baumeister Turmblöcke, die ihr Lehrling Block für Block setzt. Wer den Turm als Erstes füllt, gewinnt; nach `max-game-minutes` endet die Runde unentschieden. Spielmodus und Mechaniken sind an ein bekanntes Spielprinzip angelehnt, Namen und Texte sind eigene (NPC-Namen über `names.builder`/`names.apprentice`).
+
+`Keksturm` (Hauptklasse, Spielablauf), `arena` (`ArenaConfig`/`TeamConfig` in `keksturm_arenas`, `Variant` 6x1/4x2/4x3, `NpcType`, `MachineStructures`), `game` (`KtGame` mit gesetzten Blöcken, Cookie-Blöcken, Minen, Fallen, Maschinen; `KtTeam` mit Teamkonto und Upgrades; `KtPlayer` per UUID für Rejoin), `economy` (`CookieItems` per PDC, `Payment`: Inventar oder Teamkonto, nie gemischt, `GoldBlocks`, `CookieBlocks`), `tower` (`Tower`, `TowerBuilder` mit dem Lehrling), `machine` (`MachineManager`, `PlacedMachine`, `MachineType`), `upgrade` (`Upgrade` mit drei Kategorien, `UpgradeEffects`), `shop` (Händler, Hexe, Bankier, Baumeister als Villager/Hexe, GUIs je Spieler gecacht), `item` (`SpecialItem` + Listener), `event` (`CookieRain`, `ProgressTracker`, `LobbyTips`), `setup`, `listener`, `scoreboard`, `timer` (Preparing → Idle → Lobby → InGame → Ending, `GameLoop` für jeden Tick), `stats`, `inventory`, `command`.
+
+- Variante aus der Start-Property `variant` (QuickJoin der Lobby), sonst `default-variant`; zufällige spielbare Map dieser Variante, Start-Property `map` erzwingt eine. Forcemap wie bei BedWars (`keksturm.forcemap`).
+- Alle Zahlen (Preise, Maschinen, Upgrades, Fortschritte, Tipps, Regen) stehen in der `config.yml`; Werte, die als Annahme markiert sind, sind noch zu prüfen.
+- 1.8-Kampf über `LegacyCombat` (`legacy-combat`), kein Hunger, Inventar bleibt beim Tod, nur ein Teil der getragenen Cookies fällt.
+- Maps einrichten nur auf einem Server mit `setup-server: true`:
+  - `/kt setup import <ordner> <map>`, `/kt setup create <map> <variante>`, `/kt setup edit <map>`
+  - Hotbar: Auswahl (Ecken, Sneak-Rechtsklick: als Spielbereich, Mitte, Regenbereich, Maschinenfläche oder Maschine verwenden), Spawn, NPC, Lehrling, Turm, Spectator, Anzeige, Team wechseln
+  - Turm: Blöcke mit dem Markierungsblock (`setup.tower-marker`) bauen und einen davon mit dem Turm-Werkzeug abbauen; alle verbundenen werden übernommen (von unten nach oben, je Ebene ab dem Lehrling). Beim Speichern werden die Markierungen zu Luft. Alle Türme brauchen gleich viele Blöcke.
+  - Maschinen einmalig auf einer beliebigen Map bauen, auswählen und mit `/kt setup machine <typ>` speichern; ohne Struktur ist eine Maschine ein einzelner Block
+  - `/kt setup undo`, `/kt setup info`, `/kt setup save` (nur vollständige Maps werden freigegeben)
 
 ## Architektur-Regeln
 
@@ -131,7 +162,7 @@ Coins ● Du besitzt momentan 500 Coins
 
 Regeln:
 
-- Jede Chat-Nachricht beginnt mit einem Prefix aus `Prefix` (`NETWORK`, `COINS`, `FRIENDS`, `PARTY`, `CLAN`, `GADGETS`, `LOBBY`, `MLGWARS`, `BINGO`, `BEDWARS`, `JOIN_ME`). Neue Prefixe über `Prefix.of("Name", Farbe)`.
+- Jede Chat-Nachricht beginnt mit einem Prefix aus `Prefix` (`NETWORK`, `COINS`, `FRIENDS`, `PARTY`, `CLAN`, `GADGETS`, `LOBBY`, `MLGWARS`, `BINGO`, `BEDWARS`, `FORCE_ITEM_BATTLE`, `KEKSTURM`, `JOIN_ME`). Neue Prefixe über `Prefix.of("Name", Farbe)`.
 - Der Trenner ist immer `Prefix.SEPARATOR` (` ● ` in Dunkelgrau). Nie selbst zusammenbauen.
 - **Kein Punkt am Ende** einer Nachricht.
 - **Kein Fett, kein Kursiv.** Simpel und schlicht.
@@ -175,15 +206,13 @@ Strings werden in der Grundfarbe gesetzt, Components behalten ihre eigene Farbe.
 |---|---|
 | Alles bauen | `./gradlew build` |
 | Ein Modul kompilieren | `./gradlew :MlgWars:compileJava` |
-| Submodul nach dem Klonen | `git submodule update --init` |
 | Versionen | `gradle/libs.versions.toml` (neue Abhängigkeiten immer dort eintragen) |
-| Jars | `CrimxPaper/build/libs/CrimxAPI-*.jar`, `CrimxLobby/build/libs`, `MlgWars/build/libs`, `Bingo/build/libs`, `BedWars/build/libs`, `ForceItemBattle/build/libs` |
+| Jars | `CrimxPaper/build/libs/CrimxAPI-*.jar`, `CrimxLobby/build/libs`, `MlgWars/build/libs`, `Bingo/build/libs`, `BedWars/build/libs`, `ForceItemBattle/build/libs`, `Keksturm/build/libs` |
 | Integrationstests | `CRIMX_TEST_MONGO_URI=mongodb://… ./gradlew :CrimxAPI:test` (ohne Variable übersprungen) |
 
 - Gradle 9.7.1 mit Kotlin-DSL, Toolchain Java 25.
 - `CrimxPaper` wird mit Shadow gebaut und bündelt `CrimxAPI`, MongoDB-Treiber, triumph-gui, npc-lib (inkl. relocated PacketEvents), scoreboard-library und den Slime-Loader für MongoDB (die ASP-API liefert der AdvancedSlimePaper-Server). Adventure, Gson und Annotations liefert Paper.
-- `CrimxLobby`, `MlgWars`, `Bingo` und `BedWars` nutzen `CrimxPaper` nur `compileOnly` – zur Laufzeit kommt alles aus dem CrimxAPI-Plugin.
-- `ForceItemBattle` ist ein eigenständiges Repo mit eigenem Build; Änderungen dort gehören in dessen Repo.
+- `CrimxLobby`, `MlgWars`, `Bingo`, `BedWars`, `ForceItemBattle` und `Keksturm` nutzen `CrimxPaper` nur `compileOnly` – zur Laufzeit kommt alles aus dem CrimxAPI-Plugin.
 
 ## Server-Setup (Kurzfassung)
 
@@ -191,6 +220,8 @@ Strings werden in der Grundfarbe gesetzt, Components behalten ihre eigene Farbe.
 - MlgWars: **AdvancedSlimePaper** statt Paper, dazu LibsDisguises und FastAsyncWorldEdit. Maps: `/setup`, dann `/setup import <ordner> <map> <größe>` oder `/setup migrate` (übernimmt die alten `plugins/MlgWars/maps/*.yml` samt Weltordnern), Positionen mit `/setup edit <map>` und `setspawn`/`setspectator`/`setloc`/`setmiddle`.
 - BedWars: **AdvancedSlimePaper** statt Paper (CrimxAPI-Plugin läuft dort unverändert), dazu `BedWars-*.jar`. Ein eigener Setup-Server (`setup-server: true` in `plugins/BedWars/config.yml`) zum Einrichten der Maps.
 - Bingo: lädt die Item-Texturen für die Karte einmalig von Mojang nach `plugins/Bingo/textures/<version>/` – den Ordner ins CloudNet-Template legen.
+- ForceItemBattle: `ForceItemBattle-*.jar` neben `CrimxAPI-*.jar`. Das Template enthält die Wartelobby-Welt, aber **nicht** die Spielwelt (`world`, `world_nether`, `world_the_end`) – sie wird bei jedem Start neu generiert, mit kleineren Biomen (`world.biome-size`). Wartelobby: `/setup`, `/setup setlobby`, `/setup settop <1-3>`.
+- Keksturm: **AdvancedSlimePaper**, dazu `Keksturm-*.jar`; ein Setup-Server (`setup-server: true` in `plugins/Keksturm/config.yml`) für Maps und Maschinen. Wartelobby: `/kt setup lobby`, `/kt setup top <1-3>`.
 - Datenbank: `plugins/CrimxAPI/config.yml` (`mongodb.uri`, `mongodb.database`, `lobby-tasks`).
 - Lobby-Positionen: `/setup <POSITION>` in der Lobby.
 
@@ -207,10 +238,15 @@ Strings werden in der Grundfarbe gesetzt, Components behalten ihre eigene Farbe.
 | `mlgwars` / `mlgwars_tournament` | Stats, gekaufte Kits, gewähltes Kit / Turnierpunkte |
 | `bingo` | Items aufgesammelt/gecraftet, Spiele, Siege |
 | `bedwars` | Kills, Tode, zerstörte Betten, Spiele, Siege |
+| `forceitembattle` | Gefundene Items, eingesetzte Joker, Spiele, Siege |
+| `keksturm` | Gesammelte Cookies, Spiele, Siege |
 | `bedwars_arenas` | Map-Konfiguration (Modus, Spielbereich, Spawns, Betten, Shops, Spawner, `enabled`) |
 | `bedwars_maps.*` | GridFS-Bucket mit den Slime-Welten der BedWars-Maps |
 | `mlgwars_maps` | Map-Konfiguration von MlgWars (Größe, Erbauer, Positionen) |
 | `mlgwars_worlds.*` | GridFS-Bucket mit den Slime-Welten der MlgWars-Maps |
+| `keksturm_arenas` | Map-Konfiguration von Keksturm (Variante, Spielbereich, Mitte, Regen, pro Team Spawn, NPCs, Lehrling, Turmblöcke, Maschinenflächen, `enabled`) |
+| `keksturm_maps.*` | GridFS-Bucket mit den Slime-Welten der Keksturm-Maps |
+| `keksturm_machines` | Gebaute Maschinen als Minecraft-Strukturen (`_id` = Maschinentyp) |
 | `claims` | Kurzlebige Sperren für „nur einmal im Netzwerk“ |
 
 ## Offene Punkte

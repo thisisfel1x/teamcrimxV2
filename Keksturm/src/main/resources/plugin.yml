@@ -1,0 +1,37 @@
+name: Keksturm
+version: ${version}
+main: de.fel1x.teamcrimx.keksturm.Keksturm
+api-version: '26.3'
+authors: [ fel1x ]
+description: Teams collect cookies, build machines and fill their tower first
+website: teamcrimx.de
+depend:
+  - CrimxAPI
+  - CloudNet-Bridge
+
+commands:
+  keksturm:
+    description: Map- und Lobby-Setup
+    aliases: [ kt ]
+  start:
+    description: Verkürzt den Countdown
+    permission: keksturm.start
+  stats:
+    description: Zeigt Statistiken
+  toggleparticle:
+    description: Blendet Partikel ein oder aus
+  toggledescription:
+    description: Blendet Item-Beschreibungen in den Shops ein oder aus
+  addcookies:
+    description: Gibt dir Cookies (nur zum Testen)
+    permission: keksturm.addcookies
+
+permissions:
+  keksturm.start:
+    default: op
+  keksturm.setup:
+    default: op
+  keksturm.forcemap:
+    default: op
+  keksturm.addcookies:
+    default: op

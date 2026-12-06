@@ -122,11 +122,16 @@ public final class NavigatorInventory {
                 line("zu erobern und zu sichern!"),
                 Component.empty(), LEGACY_NOTE
         }, "CTF"),
-        FORCE_ITEM_BATTLE("ForceItemBattle", NamedTextColor.LIGHT_PURPLE, 3, 5, Spawn.FORCE_ITEM_BATTLE, Material.ITEM_FRAME, new Component[]{
+        FORCE_ITEM_BATTLE("ForceItemBattle", TextColor.color(0xF9A03F), 3, 5, Spawn.FORCE_ITEM_BATTLE, Material.ITEM_FRAME, new Component[]{
                 line("Finde mit deinem Team so viele"),
                 line("der ", Messages.hl("zufällig vorgegebenen Items"), " wie möglich."),
                 line("Wer am Ende die ", Messages.hl("meisten Items"), " hat, gewinnt!")
-        }, "ForceItemBattle");
+        }, "ForceItemBattle"),
+        KEKSTURM("Keksturm", TextColor.color(0xC68642), 4, 3, Spawn.KEKSTURM, Material.BRICKS, new Component[]{
+                line("Sammle mit deinem Team ", Messages.hl("Cookies"), ","),
+                line("baue ", Messages.hl("Maschinen"), " und lass euren"),
+                line(Messages.hl("Turm"), " als Erstes fertig bauen")
+        }, "Keksturm");
 
         private final String displayName;
         private final TextColor color;

@@ -17,3 +17,7 @@ commands:
     permission: crimxlobby.setup
   connectfour:
     description: Nimmt eine VierGewinnt-Einladung an
+  forceitembattle:
+    description: Startet einen ForceItemBattle-Server mit eigener Größe
+    aliases: [ fib ]
+    permission: crimxlobby.forceitembattle.custom

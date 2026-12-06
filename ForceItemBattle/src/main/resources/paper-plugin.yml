@@ -1,0 +1,35 @@
+name: ForceItemBattle
+version: '${version}'
+main: de.fel1x.teamcrimx.forceitembattle.ForceItemBattle
+# Runs before the worlds are loaded: registers the data pack for the biome size (world.biome-size)
+bootstrapper: de.fel1x.teamcrimx.forceitembattle.ForceItemBattleBootstrap
+api-version: '26.3'
+authors: [ fel1x ]
+description: Find as many randomly chosen items as possible before the time runs out
+website: teamcrimx.de
+
+dependencies:
+  server:
+    CrimxAPI:
+      load: BEFORE
+      required: true
+      join-classpath: true
+    CloudNet-Bridge:
+      load: BEFORE
+      required: true
+      join-classpath: false
+
+# Commands are registered in code (Paper plugins have no commands section)
+permissions:
+  forceitembattle.start:
+    description: Shortens the lobby countdown with /start
+    default: op
+  forceitembattle.settings:
+    description: Changes the game settings in the waiting lobby
+    default: op
+  forceitembattle.force:
+    description: Forces the game duration instead of the voting
+    default: op
+  forceitembattle.setup:
+    description: Sets up the waiting lobby with /setup
+    default: op

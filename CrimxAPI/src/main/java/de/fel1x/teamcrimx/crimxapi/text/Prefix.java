@@ -35,6 +35,8 @@ public final class Prefix {
     public static final Component MLGWARS = of("MlgWars", NamedTextColor.YELLOW);
     public static final Component BINGO = of("Bingo", NamedTextColor.GREEN);
     public static final Component BEDWARS = of("BedWars", NamedTextColor.RED);
+    public static final Component FORCE_ITEM_BATTLE = of("ForceItemBattle", TextColor.color(0xF9A03F));
+    public static final Component KEKSTURM = of("Keksturm", TextColor.color(0xC68642));
     public static final Component JOIN_ME = of("JoinMe", NamedTextColor.LIGHT_PURPLE);
 
     private Prefix() {

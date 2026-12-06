@@ -1,0 +1,57 @@
+# Size used when the server was not started with a size by the lobby (<teams>x<players per team>,
+# at most 18 teams with 16 players each)
+default-size: 8x2
+
+# CloudNet task of the lobby servers players are sent to after a round
+lobby-task: Lobby
+
+# Seconds of the countdown once enough players are online (teams, votes and settings lock 10 seconds before the start)
+lobby-countdown: 60
+
+duration:
+  # Game durations in minutes players can vote for in the waiting lobby
+  options: [ 30, 60, 90 ]
+  # Used when nobody voted
+  default: 60
+
+jokers:
+  # Jokers per round
+  amount: 3
+  # true:  the amount is given once per team and spread across its members (fair for mixed team sizes)
+  # false: every team member receives the full amount
+  per-team: true
+
+scoreboard:
+  # Show the live team ranking in the sidebar while the round is running. Off by default: the ranking
+  # is revealed at the end of the round
+  show-ranking-ingame: false
+
+world:
+  # Size of the biomes: NORMAL (vanilla), SMALL (half as wide), TINY (a quarter as wide).
+  # Smaller biomes put the biome specific items (cactus, cocoa beans, terracotta, ...) closer together.
+  # Oceans and continents shrink along with the biomes, mountains and rivers stay like in vanilla.
+  # Read before the worlds are loaded and only applies to newly generated chunks: the template must not
+  # contain the game world (world, world_nether, world_the_end)
+  biome-size: SMALL
+
+resource-pack:
+  # Sends the resource pack with the item icons (boss bar) on join. Without the pack items are shown by name only
+  enabled: true
+  # Direct download link of the pack zip and its SHA-1 (40 hex characters). The default is the pack of the
+  # ForceItemBattle 1.2.0 release, which matches the bundled icon list (resourcepack/icons.txt)
+  url: "https://github.com/thisisfel1x/forceitem-battle/releases/download/v1.2.0/forceitem-battle-pack-1.2.0.zip"
+  sha1: "d75ab3940646e5ba013bb002f91995b4030e6324"
+  # Players who decline the pack are disconnected
+  required: true
+
+items:
+  # Additional material names that should never be chosen, e.g. [ ENDER_CHEST, SPORE_BLOSSOM ]
+  additional-banned: [ ]
+
+coins:
+  # Per item a team found (jokers do not count), for every member of the team
+  per-item: 2
+  # Place 1, 2 and 3 of the ranking, for every member of the team (only teams that found at least one item)
+  placement: [ 100, 50, 25 ]
+  # "gg" after the round
+  gg: 10

@@ -25,6 +25,27 @@ bingo:
     texture: ""
     signature: ""
 
+forceitembattle:
+  # CloudNet task which runs ForceItemBattle
+  task: ForceItemBattle
+  # Sizes offered by the ForceItemBattle NPC (<teams>x<players per team>). Admins start other sizes with
+  # /forceitembattle <teams> <players per team> (permission crimxlobby.forceitembattle.custom)
+  sizes: [ "8x1", "4x2", "8x2" ]
+  # Optional skin of the ForceItemBattle NPC (texture value + signature). Empty: the MlgWars skin is used
+  npc-skin:
+    texture: ""
+    signature: ""
+
+keksturm:
+  # CloudNet task which runs Keksturm (on AdvancedSlimePaper)
+  task: Keksturm
+  # Variants offered by the Keksturm NPC (<teams>x<players per team>); a variant needs at least one playable map
+  variants: [ "6x1", "4x2", "4x3" ]
+  # Optional skin of the Keksturm NPC (texture value + signature). Empty: the MlgWars skin is used
+  npc-skin:
+    texture: ""
+    signature: ""
+
 bedwars:
   # CloudNet task which runs BedWars (on AdvancedSlimePaper)
   task: BedWars

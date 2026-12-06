@@ -1,7 +1,7 @@
 package de.fel1x.teamcrimx.bedwars.setup;
 
 import de.fel1x.teamcrimx.bedwars.arena.ArenaConfig;
-import de.fel1x.teamcrimx.bedwars.arena.BlockPos;
+import de.fel1x.teamcrimx.crimxpaper.world.BlockPos;
 import de.fel1x.teamcrimx.crimxpaper.world.Position;
 import de.fel1x.teamcrimx.bedwars.arena.SpawnerData;
 import de.fel1x.teamcrimx.bedwars.arena.TeamConfig;

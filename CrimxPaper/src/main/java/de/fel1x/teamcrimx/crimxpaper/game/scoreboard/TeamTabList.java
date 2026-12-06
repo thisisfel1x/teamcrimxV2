@@ -56,6 +56,14 @@ public final class TeamTabList<K> {
         }
     }
 
+    /** Text behind the player names of a team (e.g. the item the team searches), {@code null} removes it */
+    public void setSuffix(K key, @Nullable Component suffix) {
+        ScoreboardTeam team = this.teams.get(key);
+        if (team != null) {
+            team.defaultDisplay().suffix(suffix != null ? suffix : Component.empty());
+        }
+    }
+
     public void close() {
         this.teamManager.close();
     }

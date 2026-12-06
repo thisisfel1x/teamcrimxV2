@@ -1,0 +1,224 @@
+# Keksturm: teams collect cookies, buy machines and upgrades and let their apprentice fill their tower.
+# The team whose tower is full first wins. Values marked "assumption" are not documented anywhere and
+# should be checked in play tests.
+
+# true: this server plays no rounds and is only used to set up maps (/kt setup)
+setup-server: false
+
+# Variant used when the server was not started with one by the lobby (6x1, 4x2, 4x3)
+# A random playable map of this variant is loaded from the database
+default-variant: 4x2
+
+# CloudNet task of the lobby servers players are sent to after a round
+lobby-task: Lobby
+
+# Seconds of the countdown once enough players are online (10 seconds when the server is full)
+lobby-countdown: 60
+
+# The round ends as a draw after this many minutes
+max-game-minutes: 45
+
+# Seconds without damage after (re)spawning
+spawn-protection-seconds: 2
+
+# No blocks can be placed this close (in blocks) to a team spawn or an NPC
+protected-radius: 2
+
+# Combat like in 1.8: no attack cooldown, no sweep attacks
+legacy-combat: true
+
+# Names of the two NPCs who build the tower
+names:
+  builder: Baumeister
+  apprentice: Lehrling
+
+coins:
+  win: 100
+  gg: 10
+
+# Block of the towers and of placeable cookie blocks
+cookie-block: BRICKS
+
+setup:
+  # The map builder fills the inside of every tower with this block; the tower tool turns it into the tower
+  tower-marker: MAGENTA_GLAZED_TERRACOTTA
+  # Upper limit of blocks of one tower
+  max-tower-blocks: 2000
+
+tower:
+  # Cookies a complete tower costs; one block costs cost / blocks of the tower (assumption for 4x3)
+  cost:
+    6x1: 500
+    4x2: 750
+    4x3: 875
+  # Recommended number of blocks per tower, only a warning in the setup (assumption)
+  recommended-blocks:
+    6x1: 100
+    4x2: 150
+    4x3: 175
+  # Ticks the apprentice needs for one block, shortened by the upgrade "Geschwindigkeit" (assumption)
+  build-ticks: 20
+  # Blocks around the tower which count as tower area for the guard and the resistance (assumption)
+  area-radius: 8
+
+gold:
+  # Blocks inside the middle areas which give cookies
+  material: GOLD_BLOCK
+  # Cookies per mined block (assumption)
+  cookies-min: 1
+  cookies-max: 3
+  # Seconds until a mined block is back (assumption)
+  respawn-seconds: 2
+
+# Share of the cookies in the inventory dropped on death; without cookies one cookie drops (assumption)
+death-drop-percent: 50
+
+cookie-blocks:
+  # Seconds between two drops of a placed cookie block, shortened by "Quick Spawn" (assumption)
+  grow-seconds: 30
+  # Cookies per drop
+  cookies: 1
+  # Chance in percent that a new cookie block drops instead of cookies (assumption)
+  block-chance: 10
+  # Cookies when the own team breaks the block
+  break-cookies: 1
+  # Cookies a block is worth at the trader or banker
+  value: 2
+  # Chance in percent that the cookie breaker gives cookies
+  breaker-chance: 25
+  # Uses of one cookie breaker
+  breaker-uses: 20
+
+rain:
+  # Seconds between two rains (assumption)
+  min-interval-seconds: 180
+  max-interval-seconds: 360
+  # Seconds one rain lasts (assumption)
+  duration-seconds: 10
+  # Height above the ground the cookies fall from
+  height: 12
+  # Cookies of one rain per variant: [min, max] (assumption for 4x3)
+  amount:
+    6x1: [ 100, 150 ]
+    4x2: [ 150, 250 ]
+    4x3: [ 150, 300 ]
+
+radius:
+  # Base upgrades work this close to the own spawn (assumption)
+  base: 12
+  # "Sicherheit" works this close to own machines (assumption)
+  machine: 5
+
+# Production of the machines of a team without online players, in percent
+abandoned-production: 50
+
+items:
+  tnt-fuse-ticks: 40
+  cobweb-seconds: 5
+  # The cloud block disappears after this many seconds (assumption)
+  cloud-seconds: 8
+  teleporter-seconds: 3
+  invisibility-seconds: 30
+  spectral-glowing-seconds: 5
+  trap-seconds: 9
+  tower-height: 4
+
+# Prices at the trader in cookies
+trader:
+  STONE_SWORD: 40
+  IRON_SWORD: 75
+  BOW: 30
+  ARROW: 2
+  SPECTRAL_ARROW: 10
+  CHAINMAIL: 40
+  GOLDEN_APPLE: 30
+  GOLDEN_AXE: 25
+  JUMP_POTION: 30
+  INVISIBILITY: 95
+  TOWER: 50
+  TELEPORTER: 20
+  COOKIE_BREAKER: 30
+  COBWEB: 15
+  SANDSTONE: 2
+  CLOUD_BLOCK: 3
+  TNT: 50
+  MINE: 30
+  TRAP: 15
+
+# Machines: price, limit per team, seconds to build, seconds between two drops, cookies per drop and the
+# chance in percent that a cookie block drops instead (production values are assumptions: every machine
+# pays off after about five minutes, the shrine a bit faster). The fence generator drops fences.
+machines:
+  PLANT: { price: 30, limit: 15, build-seconds: 10, interval-seconds: 10, cookies: 1, block-chance: 2 }
+  WELL: { price: 50, limit: 10, build-seconds: 12, interval-seconds: 6, cookies: 1, block-chance: 3 }
+  FACTORY: { price: 80, limit: 10, build-seconds: 15, interval-seconds: 4, cookies: 1, block-chance: 4 }
+  FENCE_GENERATOR: { price: 75, limit: 5, build-seconds: 25, interval-seconds: 15, cookies: 1, block-chance: 0 }
+  COOKIE_TREE: { price: 100, limit: 8, build-seconds: 18, interval-seconds: 6, cookies: 2, block-chance: 5 }
+  DRILL: { price: 150, limit: 8, build-seconds: 22, interval-seconds: 4, cookies: 2, block-chance: 5 }
+  SHRINE: { price: 300, limit: 6, build-seconds: 30, interval-seconds: 4, cookies: 5, block-chance: 8 }
+
+# Upgrades of the witch: price per level. per-player is added for every further player of the team who
+# is online, max limits the price per level
+witch:
+  EFFICIENCY: { prices: [ 15, 50, 150 ] }
+  SPEED: { prices: [ 150, 350 ] }
+  ARMOR: { prices: [ 150 ] }
+  DROP_BONUS: { prices: [ 50, 85, 160 ] }
+  QUICK_SPAWN: { prices: [ 75, 125 ] }
+  DISCOUNT: { prices: [ 150, 200 ], per-player: 100 }
+  SPY: { prices: [ 200 ] }
+  EASY_DEPOSIT: { prices: [ 60 ] }
+  THRIFT: { prices: [ 30, 75, 120 ] }
+  BUILD_SPEED: { prices: [ 20, 50, 100, 150 ] }
+  RESISTANCE: { prices: [ 200, 350 ], per-player: 50, max: [ 300, 450 ] }
+  GUARD: { prices: [ 150, 250 ] }
+  TOWER_TELEPORT: { prices: [ 75, 100, 120 ] }
+  HEALING: { prices: [ 120 ] }
+  STRENGTH: { prices: [ 200 ] }
+  SLOWNESS: { prices: [ 120 ] }
+  WEAKNESS: { prices: [ 120 ] }
+  SECURITY: { prices: [ 120 ] }
+
+# Effects of the upgrades per level
+upgrade-effects:
+  drop-bonus-chance: [ 10, 15, 20 ]
+  quick-spawn-percent: [ 20, 30 ]
+  discount-percent: 30
+  thrift-chance: [ 10, 20, 30 ]
+  build-speed-percent: [ 10, 20, 30, 40 ]
+  resistance-tnt-percent: [ 25, 50 ]
+  # Cooldown of the tower teleport in seconds (assumption for level I)
+  tower-teleport-cooldown: [ 30, 20, 10 ]
+  healing-seconds: 4
+  strength-bonus-percent: 50
+
+# Progress of a round (nether star). type: what is counted, target: how often, reward: cookies,
+# team: true pays to the team account, false into the inventory. Everybody completes them on their own.
+# Types: GOLD_MINED, WALK, BLOCKS_PLACED, KILL, DEPOSIT, TOWER_PAID, UPGRADE_BOUGHT, ITEM_BOUGHT,
+# MACHINE_PLACED, RAIN_COOKIES, COOKIE_BLOCK_PLACED, TOWER_BLOCK_BROKEN
+progress:
+  - { id: miner, name: "Goldgräber", description: "Baue 20 Goldblöcke ab", type: GOLD_MINED, target: 20, reward: 15, team: false }
+  - { id: walker, name: "Wanderer", description: "Laufe 100 Blöcke", type: WALK, target: 100, reward: 10, team: false }
+  - { id: crafter, name: "Handwerker", description: "Platziere 3 Blöcke", type: BLOCKS_PLACED, target: 3, reward: 5, team: false }
+  - { id: fighter, name: "Kämpfer", description: "Töte einen Gegner", type: KILL, target: 1, reward: 25, team: false }
+  - { id: banker, name: "Bänker", description: "Zahle 100 Cookies beim Bankier ein", type: DEPOSIT, target: 100, reward: 20, team: true }
+  - { id: tower, name: "Turmbauer", description: "Bezahle 10 Turmblöcke", type: TOWER_PAID, target: 10, reward: 25, team: true }
+  - { id: witchcraft, name: "Hexerei", description: "Kaufe ein Upgrade bei der Hexe", type: UPGRADE_BOUGHT, target: 1, reward: 20, team: true }
+  - { id: customer, name: "Kunde", description: "Kaufe ein Item beim Händler", type: ITEM_BOUGHT, target: 1, reward: 15, team: false }
+  - { id: machine, name: "Fabrikant", description: "Platziere eine Maschine", type: MACHINE_PLACED, target: 1, reward: 15, team: false }
+  - { id: machines, name: "Unternehmer", description: "Platziere 5 Maschinen", type: MACHINE_PLACED, target: 5, reward: 30, team: false }
+  - { id: rain, name: "Regentänzer", description: "Sammle 20 Cookies aus einem Cookie-Regen", type: RAIN_COOKIES, target: 20, reward: 15, team: false }
+  - { id: baker, name: "Keksbäcker", description: "Platziere einen Cookie-Block", type: COOKIE_BLOCK_PLACED, target: 1, reward: 10, team: false }
+  - { id: saboteur, name: "Saboteur", description: "Baue 5 Blöcke eines gegnerischen Turms ab", type: TOWER_BLOCK_BROKEN, target: 5, reward: 25, team: false }
+
+# Tips in the waiting lobby, every player gets one now and then; min-wins: shown from this number of wins on
+tips-interval-seconds: 30
+tips:
+  - { min-wins: 0, text: "Baue in der Mitte Goldblöcke ab, um deine ersten Cookies zu bekommen" }
+  - { min-wins: 0, text: "Zahle Cookies beim Bankier ein, dann verlierst du sie beim Tod nicht" }
+  - { min-wins: 0, text: "Gib dem Baumeister Cookies, damit der Lehrling euren Turm füllt" }
+  - { min-wins: 0, text: "Mit dem Netherstern siehst du deine Fortschritte, sie bringen zusätzliche Cookies" }
+  - { min-wins: 3, text: "Maschinen produzieren dauerhaft Cookies, die Pflanze ist der günstigste Einstieg" }
+  - { min-wins: 5, text: "Mit dem Upgrade Spion siehst du, wie weit die anderen Türme sind" }
+  - { min-wins: 10, text: "TNT darf direkt am gegnerischen Turm platziert werden, von oben richtet es mehr Schaden an" }
+  - { min-wins: 20, text: "Zäune um den Turm fangen TNT ab und müssen danach neu gesetzt werden" }

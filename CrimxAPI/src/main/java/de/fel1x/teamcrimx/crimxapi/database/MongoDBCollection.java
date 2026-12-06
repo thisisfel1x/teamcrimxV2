@@ -9,10 +9,16 @@ public enum MongoDBCollection {
     CAPTURE_THE_FLAG("capturetheflag"),
     BINGO("bingo"),
     BEDWARS("bedwars"),
+    FORCE_ITEM_BATTLE("forceitembattle"),
+    KEKSTURM("keksturm"),
     /** Map configurations of MlgWars (size, positions); the worlds themselves live in GridFS */
     MLGWARS_MAPS("mlgwars_maps"),
     /** Map configurations of BedWars (spawns, beds, spawners); the worlds themselves live in GridFS */
     BEDWARS_ARENAS("bedwars_arenas"),
+    /** Map configurations of Keksturm (spawns, NPCs, towers, machine areas); the worlds themselves live in GridFS */
+    KEKSTURM_ARENAS("keksturm_arenas"),
+    /** Structures of the Keksturm machines (NBT), saved on the setup server */
+    KEKSTURM_MACHINES("keksturm_machines"),
     FLOOR_IS_LAVA("floorislava"),
     SUGGESTIONS("suggestions"),
     BUGS("bugs"),

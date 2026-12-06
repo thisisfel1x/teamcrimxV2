@@ -30,23 +30,31 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The NPCs of the lobby: coin shop, quick join of MlgWars, Bingo and BedWars and the "Selbsthilfezentrale" trader.
+ * The NPCs of the lobby: coin shop, quick join of MlgWars, Bingo, BedWars, ForceItemBattle and Keksturm and the "Selbsthilfezentrale" trader.
  */
 public final class LobbyNpcs {
 
     private static final TextColor QUICK_JOIN_COLOR = TextColor.color(0x6D66F8);
     private static final TextColor SERVER_COLOR = TextColor.color(0x4995FB);
+    /** the color of the ForceItemBattle prefix */
+    private static final TextColor FORCE_ITEM_BATTLE_COLOR = TextColor.color(0xF9A03F);
+    /** the color of the Keksturm prefix */
+    private static final TextColor KEKSTURM_COLOR = TextColor.color(0xC68642);
 
     private final CrimxLobby plugin;
     private final List<Entity> entities = new ArrayList<>();
     private final Gui mlgWarsGui;
     private final Gui bingoGui;
     private final Gui bedWarsGui;
+    private final Gui forceItemBattleGui;
+    private final Gui keksturmGui;
 
     private @Nullable Npc<World, Player, ItemStack, Plugin> shopNpc;
     private @Nullable Npc<World, Player, ItemStack, Plugin> mlgWarsNpc;
     private @Nullable Npc<World, Player, ItemStack, Plugin> bingoNpc;
     private @Nullable Npc<World, Player, ItemStack, Plugin> bedWarsNpc;
+    private @Nullable Npc<World, Player, ItemStack, Plugin> forceItemBattleNpc;
+    private @Nullable Npc<World, Player, ItemStack, Plugin> keksturmNpc;
     private @Nullable Entity dealer;
 
     public LobbyNpcs(CrimxLobby plugin) {
@@ -56,6 +64,10 @@ public final class LobbyNpcs {
                 org.bukkit.Material.MAP, org.bukkit.Material.FILLED_MAP);
         this.bedWarsGui = this.createSizeGui("BedWars", this.plugin.getGameVariants().bedWars(), "mode",
                 org.bukkit.Material.RED_BED, org.bukkit.Material.SANDSTONE);
+        this.forceItemBattleGui = this.createSizeGui("ForceItemBattle", this.plugin.getGameVariants().forceItemBattle(), "size",
+                org.bukkit.Material.ITEM_FRAME, org.bukkit.Material.GLOW_ITEM_FRAME);
+        this.keksturmGui = this.createSizeGui("Keksturm", this.plugin.getGameVariants().keksturm(), "variant",
+                org.bukkit.Material.COOKIE, org.bukkit.Material.BRICKS);
     }
 
     public void spawn() {
@@ -89,6 +101,17 @@ public final class LobbyNpcs {
         Location bedWars = this.plugin.getSpawnManager().get(Spawn.BEDWARS_NPC);
         if (bedWars != null) {
             this.bedWarsNpc = this.spawnGameNpc(factory, bedWars, "bedwars", Component.text("BedWars", NamedTextColor.RED));
+        }
+
+        Location forceItemBattle = this.plugin.getSpawnManager().get(Spawn.FORCE_ITEM_BATTLE_NPC);
+        if (forceItemBattle != null) {
+            this.forceItemBattleNpc = this.spawnGameNpc(factory, forceItemBattle, "forceitembattle",
+                    Component.text("ForceItemBattle", FORCE_ITEM_BATTLE_COLOR));
+        }
+
+        Location keksturm = this.plugin.getSpawnManager().get(Spawn.KEKSTURM_NPC);
+        if (keksturm != null) {
+            this.keksturmNpc = this.spawnGameNpc(factory, keksturm, "keksturm", Component.text("Keksturm", KEKSTURM_COLOR));
         }
 
         Location profile = this.plugin.getSpawnManager().get(Spawn.PROFILE_NPC);
@@ -128,6 +151,12 @@ public final class LobbyNpcs {
         if (this.bedWarsNpc != null) {
             this.bedWarsNpc.unlink();
         }
+        if (this.forceItemBattleNpc != null) {
+            this.forceItemBattleNpc.unlink();
+        }
+        if (this.keksturmNpc != null) {
+            this.keksturmNpc.unlink();
+        }
         this.entities.forEach(Entity::remove);
         this.entities.clear();
     }
@@ -148,6 +177,10 @@ public final class LobbyNpcs {
             this.bingoGui.open(player);
         } else if (this.bedWarsNpc != null && npc.entityId() == this.bedWarsNpc.entityId()) {
             this.bedWarsGui.open(player);
+        } else if (this.forceItemBattleNpc != null && npc.entityId() == this.forceItemBattleNpc.entityId()) {
+            this.forceItemBattleGui.open(player);
+        } else if (this.keksturmNpc != null && npc.entityId() == this.keksturmNpc.entityId()) {
+            this.keksturmGui.open(player);
         }
     }
 

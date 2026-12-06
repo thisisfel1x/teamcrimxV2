@@ -8,12 +8,12 @@ Minecraft-Minigames-Netzwerk für Paper 26.3 (Java 25) auf CloudNet v4 (4.0.0-RC
 |---|---|
 | `CrimxAPI` | Plattformunabhängig: MongoDB-Zugriff, Coins, Freunde, Party, Clans, Cosmetic-Daten. Keine Paper-Abhängigkeit. |
 | `CrimxPaper` | Das Plugin `CrimxAPI` für alle Paper-Server: Commands, Cosmetics, NPCs, Scoreboards, Utilities. Enthält `CrimxAPI` und alle geteilten Bibliotheken. |
-| `CrimxLobby` | Lobby: Navigator, Profil, Cosmetics, Coinshop, MlgWars-QuickJoin. |
+| `CrimxLobby` | Lobby: Navigator, Profil, Cosmetics, Coinshop, QuickJoin der Spiele. |
 | `MlgWars` | Das MlgWars-Minispiel. |
 | `Bingo` | Das Bingo-Minispiel. |
 | `BedWars` | Klassisches BedWars (Bronze, Eisen, Gold) auf AdvancedSlimePaper, Maps als Slime-Welten in MongoDB. |
-
-`ForceItemBattle` ist ein eigenständiges Plugin und als Git-Submodul eingebunden (Branch `version/1.1`). Es behält sein eigenes Gradle-Projekt und wird als Composite Build mitgebaut. Nach dem Klonen: `git submodule update --init`.
+| `ForceItemBattle` | Teams suchen zufällige Items gegen die Zeit, Auflösung am Ende Team für Team. Übernommen aus dem eigenständigen Repo `thisisfel1x/forceitem-battle` (Stand 1.2.0). |
+| `Keksturm` | Team-Strategiespiel auf AdvancedSlimePaper: Cookies sammeln, Maschinen und Upgrades kaufen, den eigenen Turm als Erstes füllen. Maps als Slime-Welten in MongoDB. |
 
 `CaptureTheFlag` und `FloorIsLava2` enthalten noch den alten 1.19-Stand und sind nicht Teil des Builds.
 
@@ -23,7 +23,7 @@ Minecraft-Minigames-Netzwerk für Paper 26.3 (Java 25) auf CloudNet v4 (4.0.0-RC
 ./gradlew build
 ```
 
-Die Plugins liegen danach in `CrimxPaper/build/libs/CrimxAPI-*.jar`, `CrimxLobby/build/libs`, `MlgWars/build/libs`, `Bingo/build/libs` und `BedWars/build/libs`.
+Die Plugins liegen danach in `CrimxPaper/build/libs/CrimxAPI-*.jar`, `CrimxLobby/build/libs`, `MlgWars/build/libs`, `Bingo/build/libs`, `BedWars/build/libs`, `ForceItemBattle/build/libs` und `Keksturm/build/libs`.
 
 ## Server
 

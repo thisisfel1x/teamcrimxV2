@@ -1,4 +1,4 @@
-package de.fel1x.teamcrimx.bedwars.arena;
+package de.fel1x.teamcrimx.crimxpaper.world;
 
 import org.bson.Document;
 import org.bukkit.Location;
@@ -6,7 +6,7 @@ import org.bukkit.World;
 import org.bukkit.block.Block;
 
 /**
- * A block position without world (the world is the arena world at runtime).
+ * A block position without world (the world is the map world at runtime).
  */
 public record BlockPos(int x, int y, int z) {
 

@@ -12,6 +12,8 @@ public enum Spawn {
     MLGWARS_NPC,
     BINGO_NPC,
     BEDWARS_NPC,
+    FORCE_ITEM_BATTLE_NPC,
+    KEKSTURM_NPC,
 
     // MINIGAMES
     MLGWARS,
@@ -19,5 +21,6 @@ public enum Spawn {
     BINGO,
     BEDWARS,
     CAPTURE_THE_FLAG,
-    FORCE_ITEM_BATTLE
+    FORCE_ITEM_BATTLE,
+    KEKSTURM
 }
