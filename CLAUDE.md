@@ -102,6 +102,18 @@ Package-Basis: `de.fel1x.teamcrimx.<modul>`.
 - Ein NPC öffnet das `GameMenu` des Spiels: pro Variante Wartende und laufende/offene Runden. Linksklick setzt den Spieler in die Warteschlange (`queue` in MongoDB) der `QuickJoinVariant`, Rechtsklick öffnet das `ServerMenu` (offene Runden beitreten, laufende zuschauen, Map, Spieler, MOTD aus `ServerInfo#motd`). Die Actionbar zeigt den Status, Hotbar-Slot 6 (Barriere) verlässt die Warteschlange. Von einer Party wartet nur der Leader (mit der Partygröße), die Mitglieder ziehen beim Verbinden nach.
 - Alle 2 s versucht jede Lobby, pro Variante `queue-handling:<id>` zu claimen. Die Gewinner-Lobby verteilt die freien Plätze joinbarer Server (vollster zuerst, längste Wartezeit zuerst) an Spieler aller Lobbys. Für übrige Spieler startet sie einen Server, wenn keiner hochfährt, abgesichert mit `queue-start:<id>` (`quickjoin.start-grace`). Nach `quickjoin.queue-timeout` fliegt ein Eintrag raus.
 - Ein Spielserver, der wartet und `game-idle-minutes` (CrimxAPI-Config) leer bleibt, beendet sich wieder (`IdleShutdown`, nur solange er sich als joinbar meldet).
+- Match-Server (Property `matches`, siehe unten): Die QuickJoin füllt zuerst offene Matches aller Server, legt dann auf Servern mit `match-capacity` > 0 neue Matches an (`MatchIds`, `MatchRouter#sendTo`) und startet erst danach einen neuen Server. Menüs zeigen Matches statt Server.
+
+### Match-System (mehrere Runden pro Server)
+
+Pilot ist BedWars; Keksturm, MlgWars und Bingo folgen (Pakete in `docs/roadmap/`).
+
+- **CrimxAPI `match`:** `MatchService` (Registry `matches`, Heartbeat 10 s, nach 30 s veraltet), `MatchAssignmentService` (`match_assignments`: Zuweisung vor dem Verbinden, 30 s), `MatchIds` (`counters`), `MatchRouter` (einziger Weg in ein Match; liegt der Spieler schon auf dem Server, geht eine Server-Nachricht `crimx:match-assign` über `NetworkBridge#sendServerMessage` raus), `MatchInfo#ofServer` für Server ohne Matches. Freunde, Party, JoinMe und Lobby-Menüs arbeiten mit Match-IDs.
+- **CrimxPaper `game.match`:** Ein Spiel implementiert `MatchGame<M>` und erzeugt `GameMatch`-Unterklassen; der `MatchManager` (einer pro Server) nimmt Spieler an (Zuweisung → Rejoin → offenes Match → neues Match der `defaultSpec` → Lobby), versteckt Spieler anderer Matches, leitet Chat und Todesmeldungen ins Match, schließt leere Matches, recycelt den Server nach `matches.recycle-after` Matches und veröffentlicht `matches`, `match-capacity`, `match-count`.
+- Spieler ohne Match stehen unsichtbar am Spawn der Hauptwelt (Weg zur Lobby, Kick nach 15 s).
+- In Match-Code nie `Bukkit.broadcast`, `getOnlinePlayers()` oder den Bukkit-Scheduler: `match.audience()`, `members()`, `tasks()`; Timer erben von `MatchTimer`, das Ende ist `MatchEndingTimer` (schließt das Match statt den Server). Quit-Meldungen schickt das Spiel selbst in `onQuit`.
+- Jede Runde hat eigene Welten: Kopie der Wartelobby (`MatchLobbies`, Slime-Welt `lobby` im Bucket `<spiel>_lobby`, beim ersten Mal aus dem Ordner aus `spawns.yml` übernommen) und Kopie der Map; Weltnamen `MatchLobbies.worldName(match, "lobby"|"map")`.
+- `/match list|tp|max|drain|lobby import` (`crimxapi.match.admin`).
 
 ### Map-Voting
 
@@ -121,14 +133,15 @@ Die Größe kommt beim Start aus der Start-Property `size` (QuickJoin der Lobby)
 
 ### BedWars (`bedwars`)
 
-Läuft auf **AdvancedSlimePaper** (Paper-Fork, Branch `dev/26.3`, API `com.infernalsuite.asp:api`). Maps sind Slime-Welten im GridFS-Bucket `bedwars_maps` derselben MongoDB; Spielserver laden sie schreibgeschützt, eine neue Runde beginnt also immer mit der Originalmap.
+Läuft auf **AdvancedSlimePaper** (Paper-Fork, Branch `dev/26.3`, API `com.infernalsuite.asp:api`). Maps sind Slime-Welten im GridFS-Bucket `bedwars_maps` derselben MongoDB; der Server liest jede Map einmal und lädt pro Runde eine Kopie, eine neue Runde beginnt also immer mit der Originalmap. Ein Server spielt bis zu `matches.max` Runden gleichzeitig (Match-System).
 
-`BedWars` (Hauptklasse, Spielablauf), `arena` (`ArenaConfig`/`TeamConfig` als Dokumente in `bedwars_arenas`, `MapWorlds` für Slime-Welten, `ArenaRepository`), `game` (`GameMode` 4x1 bis 16x2, 16 `TeamColor`s, `BedWarsGame` mit gesetzten Blöcken, `BedWarsTeam`, `BedWarsPlayer` mit Kampf-Markierung), `spawner` (`SpawnerTask`: Bronze 0,5 s, Eisen 10 s, Gold 30 s, mit Obergrenze), `shop` (`ShopCatalog` klassischer Gomme-Shop, `ShopGui`, `Currency` per PDC), `special` (Rettungsplattform, Warp-Pulver, Fallschirm, TNT-Schaf, Unsichtbarkeit), `setup` (Setup-Server: Import, Hotbar-Werkzeuge, Speichern), `listener`, `scoreboard`, `timer`, `stats`, `inventory`, `command`.
+`BedWars` (Hauptklasse: Repositories, Map-Cache, `MatchManager`, Listener, die über `getMatch(player|world|entity)` das Match finden), `BedWarsMatch` (eine Runde: Map, Wartelobby, Teams, Timer, Voting, Forcemap, Betten, Tode, Sieg, Rejoin solange das Bett steht), `arena` (`ArenaConfig`/`TeamConfig` als Dokumente in `bedwars_arenas`, `MapWorlds` für Slime-Welten, `ArenaRepository`), `game` (`GameMode` 4x1 bis 16x2, 16 `TeamColor`s, `BedWarsGame` mit gesetzten Blöcken, `BedWarsTeam`, `BedWarsPlayer` mit Kampf-Markierung), `spawner` (`SpawnerTask`: Bronze 0,5 s, Eisen 10 s, Gold 30 s, mit Obergrenze), `shop` (`ShopCatalog` klassischer Gomme-Shop, `ShopGui`, `Currency` per PDC), `special` (Rettungsplattform, Warp-Pulver, Fallschirm, TNT-Schaf, Unsichtbarkeit), `setup` (Setup-Server: Import, Hotbar-Werkzeuge, Speichern), `listener`, `scoreboard`, `timer`, `stats`, `inventory`, `command`.
 
-- Modus aus der Start-Property `mode` (QuickJoin der Lobby), sonst `default-mode`; zufällige spielbare Map dieses Modus, Start-Property `map` erzwingt eine.
+- Modus aus der Property `mode` des Matches (QuickJoin-Variante), sonst `default-mode`; zufällige spielbare Map dieses Modus, Property `map` erzwingt eine (ohne Voting).
 - Forcemap (Permission `bedwars.forcemap`) tauscht vor der Runde die Map gegen eine andere desselben Modus; die Teams bleiben.
 - Parties: CrimxAPI zieht die Mitglieder dem Leader nach, `PartyTeams` setzt sie ins Team der Party (bzw. in ein Team mit genug Platz) oder meldet, dass kein Platz frei ist.
 - Maps einrichten nur auf einem Server mit `setup-server: true`: `/bw setup import <ordner> <map>`, `/bw setup create <map> <modus>`, Werkzeuge der Hotbar, `/bw setup save`. Nur vollständige Maps werden für Spielserver freigegeben.
+- Wartelobby: `/bw setup lobby`, `top <1-3>`, `lobbyimport` (übernimmt den Weltordner nach `bedwars_lobby`).
 
 ### ForceItemBattle (`forceitembattle`)
 
@@ -298,6 +311,10 @@ Die ausführliche Anleitung (CloudNet-Tasks, Templates, LuckPerms, jedes Plugin,
 | `nick_skins` | Skin-Pool des Nick-Systems (`texture`, `signature`) |
 | `queue` | Warteschlange des QuickJoins (`variant`, `size`, `lobby`, `since`) |
 | `claims` | Kurzlebige Sperren für „nur einmal im Netzwerk“ |
+| `matches` | Laufende Matches aller Server (`server`, `task`, `variant`, `map`, `state`, `players`, `spectators`, `maxPlayers`, `motd`, `properties`, `updatedAt` mit TTL) |
+| `match_assignments` | Zuweisung eines Spielers an ein Match vor dem Verbinden (`_id` = UUID, `server`, `matchId`, `role`, `expiresAt` mit TTL) |
+| `counters` | Zähler der Match-IDs (`_id` = `match:<Task>`) |
+| `bedwars_lobby.*` | GridFS-Bucket mit der Wartelobby von BedWars als Slime-Welt |
 
 ## Offene Punkte
 

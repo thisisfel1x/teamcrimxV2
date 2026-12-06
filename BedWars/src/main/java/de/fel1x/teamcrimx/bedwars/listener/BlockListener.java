@@ -1,6 +1,7 @@
 package de.fel1x.teamcrimx.bedwars.listener;
 
 import de.fel1x.teamcrimx.bedwars.BedWars;
+import de.fel1x.teamcrimx.bedwars.BedWarsMatch;
 import de.fel1x.teamcrimx.bedwars.arena.ArenaConfig;
 import de.fel1x.teamcrimx.bedwars.game.BedWarsGame;
 import de.fel1x.teamcrimx.bedwars.game.BedWarsPlayer;
@@ -25,6 +26,8 @@ import org.bukkit.event.entity.EntityChangeBlockEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.player.PlayerBucketEmptyEvent;
 
+import org.jetbrains.annotations.Nullable;
+
 import java.util.List;
 
 /**
@@ -43,19 +46,22 @@ public class BlockListener implements Listener {
         this.bedWars = bedWars;
     }
 
-    private boolean isBuildAllowed(Player player) {
-        return this.bedWars.getGamestate() == Gamestate.INGAME && this.bedWars.getGame().isAlive(player);
+    /** @return the match of the player if they may build there right now */
+    private @Nullable BedWarsMatch buildMatch(Player player) {
+        BedWarsMatch match = this.bedWars.getMatch(player);
+        return match != null && match.getGamestate() == Gamestate.INGAME && match.getGame().isAlive(player) ? match : null;
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void on(BlockPlaceEvent event) {
         Player player = event.getPlayer();
         Block block = event.getBlockPlaced();
-        BedWarsGame game = this.bedWars.getGame();
-        if (!this.isBuildAllowed(player)) {
+        BedWarsMatch match = this.buildMatch(player);
+        if (match == null) {
             event.setCancelled(true);
             return;
         }
+        BedWarsGame game = match.getGame();
         ArenaConfig arena = game.getArena();
         if (!arena.isInside(block.getX(), block.getY(), block.getZ())) {
             player.sendMessage(Messages.error(BedWars.PREFIX, "Hier kannst du nicht bauen"));
@@ -81,7 +87,7 @@ public class BlockListener implements Listener {
 
         game.addPlacedBlock(block);
         if (block.getType() == Material.COBWEB) {
-            this.bedWars.getServer().getScheduler().runTaskLater(this.bedWars, () -> {
+            match.tasks().later(() -> {
                 if (block.getType() == Material.COBWEB && game.isPlacedBlock(block)) {
                     block.setType(Material.AIR);
                     game.removePlacedBlock(block);
@@ -94,11 +100,12 @@ public class BlockListener implements Listener {
     public void on(BlockBreakEvent event) {
         Player player = event.getPlayer();
         Block block = event.getBlock();
-        BedWarsGame game = this.bedWars.getGame();
-        if (!this.isBuildAllowed(player)) {
+        BedWarsMatch match = this.buildMatch(player);
+        if (match == null) {
             event.setCancelled(true);
             return;
         }
+        BedWarsGame game = match.getGame();
 
         if (Tag.BEDS.isTagged(block.getType())) {
             event.setCancelled(true);
@@ -111,7 +118,7 @@ public class BlockListener implements Listener {
                 player.sendMessage(Messages.error(BedWars.PREFIX, "Du kannst dein eigenes Bett nicht zerstören"));
                 return;
             }
-            this.bedWars.destroyBed(owner, player);
+            match.destroyBed(owner, player);
             return;
         }
 
@@ -129,18 +136,23 @@ public class BlockListener implements Listener {
     // explosions only destroy blocks players placed - never the map and never beds
     @EventHandler(ignoreCancelled = true)
     public void on(EntityExplodeEvent event) {
-        this.filterExplosion(event.blockList());
+        this.filterExplosion(event.getEntity().getWorld(), event.blockList());
         event.setYield(0);
     }
 
     @EventHandler(ignoreCancelled = true)
     public void on(BlockExplodeEvent event) {
-        this.filterExplosion(event.blockList());
+        this.filterExplosion(event.getBlock().getWorld(), event.blockList());
         event.setYield(0);
     }
 
-    private void filterExplosion(List<Block> blocks) {
-        BedWarsGame game = this.bedWars.getGame();
+    private void filterExplosion(org.bukkit.World world, List<Block> blocks) {
+        BedWarsMatch match = this.bedWars.getMatch(world);
+        BedWarsGame game = match != null ? match.getGameOrNull() : null;
+        if (game == null) {
+            blocks.clear();
+            return;
+        }
         blocks.removeIf(block -> !game.isPlacedBlock(block) || Tag.BEDS.isTagged(block.getType()));
         blocks.forEach(game::removePlacedBlock);
     }
@@ -148,13 +160,14 @@ public class BlockListener implements Listener {
     // fire from a flint and steel burns out after a few seconds; nothing else catches fire
     @EventHandler(ignoreCancelled = true)
     public void on(BlockIgniteEvent event) {
-        if (event.getCause() != BlockIgniteEvent.IgniteCause.FLINT_AND_STEEL || !(event.getPlayer() instanceof Player player)
-                || !this.isBuildAllowed(player)) {
+        BedWarsMatch match = event.getCause() == BlockIgniteEvent.IgniteCause.FLINT_AND_STEEL
+                && event.getPlayer() instanceof Player player ? this.buildMatch(player) : null;
+        if (match == null) {
             event.setCancelled(true);
             return;
         }
         Block block = event.getBlock();
-        this.bedWars.getServer().getScheduler().runTaskLater(this.bedWars, () -> {
+        match.tasks().later(() -> {
             if (block.getType() == Material.FIRE) {
                 block.setType(Material.AIR);
             }

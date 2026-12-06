@@ -67,7 +67,8 @@ public abstract class GameMatch {
 
     /**
      * A player left the match: quit, moved to another match or the match closes. Called before the
-     * player is removed from {@link #players()}/{@link #spectators()}.
+     * player is removed from {@link #players()}/{@link #spectators()}. The game sends the quit
+     * message itself; the vanilla message is dropped.
      */
     protected abstract void onQuit(Player player);
 

@@ -246,7 +246,17 @@ Für jedes Spiel gilt derselbe Ablauf:
   2. `/bw setup create <map> <modus>` (oder `edit <map>`)
   3. Mit den Hotbar-Werkzeugen Spielbereich, Spawns, Betten, Shops und Spawner setzen. `/bw setup team <farbe|global>`, `spec`, `builder <name>`, `undo`, `info` helfen dabei.
   4. `/bw setup save`: Nur vollständige Maps werden für Spielserver freigegeben.
-- Config: `default-mode`, `lobby-countdown`, `map-vote.options`, `coins`.
+- Config: `default-mode`, `lobby-countdown`, `map-vote.options`, `coins`, `matches`.
+
+**Mehrere Runden pro Server (Matches):** Ein BedWars-Server spielt bis zu `matches.max` (Standard 4) Runden gleichzeitig. Jede Runde heißt für Spieler wie ein eigener Server (`BedWars-12`) und hat eine eigene Kopie der Wartelobby und der Map; Spieler anderer Runden sind unsichtbar, Chat und Meldungen bleiben in der Runde.
+
+- **Wartelobby:** Beim ersten Match übernimmt der Server den Weltordner aus `spawns.yml` (`lobby.World`) automatisch nach MongoDB (Bucket `bedwars_lobby`). Den Ordner und `spawns.yml` also weiter im Template lassen.
+  - Lobby geändert (Setup-Server, Welt mit `/world load` geladen): `/bw setup lobby` bzw. `top <1-3>` setzen, dann `/bw setup lobbyimport`. Danach `spawns.yml` ins Template kopieren.
+  - Auf einem Spielserver geht dasselbe mit `/match lobby import`. Positionen lassen sich dort in der Wartelobby eines Matches setzen (sie gelten für den Weltordner).
+- **Config `matches`:** `max` (gleichzeitige Runden), `min-tps` (darunter keine neuen Runden), `recycle-after` / `recycle-hours` (danach nimmt der Server keine neuen Runden mehr an und beendet sich nach der letzten), `empty-close-seconds` (leere Runde wird geschlossen).
+- **`/match`** (`crimxapi.match.admin`): `list`, `tp <Match>`, `max <Anzahl>` (sofort, bis zum Neustart), `drain` (keine neuen Runden, danach beenden), `lobby import`.
+- `max-players` des Servers setzt das Plugin selbst auf mindestens 200; die Grenze pro Runde ist die Modusgröße.
+- `minServiceCount` bleibt 0: Die QuickJoin legt Runden auf laufenden BedWars-Servern mit freier Kapazität an und startet nur dann einen neuen Server, wenn keiner mehr Platz hat.
 
 ### 7.4 ForceItemBattle (Paper, Paper-Plugin)
 
@@ -312,6 +322,7 @@ Für jedes Spiel gilt derselbe Ablauf:
 | `crimxlobby.setupserver` | `/setupserver` | admin, builder |
 | `crimxlobby.forceitembattle.custom` | eigene FIB-Größen | admin |
 | `crimxutils.world` | `/world` | admin, builder |
+| `crimxapi.match.admin` | `/match` (Runden eines Match-Servers) | admin |
 | `bedwars.mapvote`, `keksturm.mapvote`, `mlgwars.mapvote` | Map-Voting in der Wartelobby | vip |
 | `bedwars.forcemap`, `keksturm.forcemap`, `mlgwars.forcemap` | Forcemap | admin |
 | `bedwars.start`, `bingo.start`, `forceitembattle.start`, `keksturm.start`, `mlgwars.start` | `/start` | vip oder admin |
@@ -349,3 +360,5 @@ Für jedes Spiel gilt derselbe Ablauf:
 | Void-Welt generiert plötzlich Landschaft | Welt ohne CrimxUtils geladen. CrimxUtils fehlt im Template oder die Welt steht nicht in `worlds.yml` |
 | Ränge unterschiedlich | LuckPerms nutzt nicht überall dieselbe Datenbank |
 | „Die Map wird noch geladen“ beim Join | normal direkt nach dem Start; der Server meldet sich erst danach als betretbar |
+| BedWars: „Die Runde konnte nicht geladen werden“ | Keine vollständige Map des Modus oder die Wartelobby fehlt (Spawn in `spawns.yml` und Weltordner im Template). Log prüfen |
+| BedWars: Spieler landen nach Rundenende kurz unsichtbar am Spawn der Hauptwelt | normal: Warteraum bis zur Lobby-Weiterleitung; nach 15 s ohne Lobby werden sie gekickt |

@@ -1,13 +1,14 @@
 package de.fel1x.teamcrimx.bedwars.listener;
 
 import de.fel1x.teamcrimx.bedwars.BedWars;
-import de.fel1x.teamcrimx.crimxpaper.world.BlockPos;
-import de.fel1x.teamcrimx.crimxpaper.world.Position;
+import de.fel1x.teamcrimx.bedwars.BedWarsMatch;
 import de.fel1x.teamcrimx.bedwars.game.BedWarsGame;
 import de.fel1x.teamcrimx.bedwars.game.BedWarsPlayer;
 import de.fel1x.teamcrimx.bedwars.game.BedWarsTeam;
 import de.fel1x.teamcrimx.bedwars.game.Gamestate;
 import de.fel1x.teamcrimx.bedwars.special.TntSheep;
+import de.fel1x.teamcrimx.crimxpaper.world.BlockPos;
+import de.fel1x.teamcrimx.crimxpaper.world.Position;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.damage.DamageType;
@@ -32,7 +33,7 @@ import java.util.UUID;
  * <p>
  * Every hit by an enemy (melee, arrow, TNT, TNT sheep) is remembered; dying to the void or fall
  * damage within {@link BedWars#COMBAT_TAG_MILLIS} counts as a kill of that enemy. There is no
- * friendly fire.
+ * friendly fire and no damage between players of different matches.
  */
 public class CombatListener implements Listener {
 
@@ -54,16 +55,20 @@ public class CombatListener implements Listener {
         if (!(entity instanceof Player player)) {
             return;
         }
-        BedWarsPlayer bedWarsPlayer = this.bedWars.getGame().get(player);
-        if (this.bedWars.getGamestate() != Gamestate.INGAME || bedWarsPlayer == null || !this.bedWars.getGame().isAlive(player)) {
+        BedWarsMatch match = this.bedWars.getMatch(player);
+        if (match == null || match.getGameOrNull() == null) {
+            // on the way into a match or back to the lobby
+            event.setCancelled(true);
+            return;
+        }
+        BedWarsGame game = match.getGame();
+        BedWarsPlayer bedWarsPlayer = game.get(player);
+        if (match.getGamestate() != Gamestate.INGAME || bedWarsPlayer == null || !game.isAlive(player)) {
             event.setCancelled(true);
             // somebody fell out of the waiting lobby
             if (event.getCause() == EntityDamageEvent.DamageCause.VOID) {
-                Location spawn = this.bedWars.getGamestate().isLobbyPhase() ? this.bedWars.getWaitingLobby().getSpawn()
-                        : this.bedWars.getSpectatorSpawn();
-                if (spawn != null) {
-                    player.teleportAsync(spawn);
-                }
+                Location spectator = match.getSpectatorSpawn();
+                player.teleportAsync(match.getGamestate().isLobbyPhase() || spectator == null ? match.getLobbySpawn() : spectator);
             }
             return;
         }
@@ -81,11 +86,16 @@ public class CombatListener implements Listener {
         if (!(event.getEntity() instanceof Player victim)) {
             return;
         }
-        BedWarsGame game = this.bedWars.getGame();
         Player attacker = this.resolveAttacker(event.getDamageSource().getCausingEntity(), event.getDamager());
         if (attacker == null || attacker == victim) {
             return;
         }
+        BedWarsMatch match = this.bedWars.getMatch(victim);
+        if (match == null || match != this.bedWars.getMatch(attacker) || match.getGameOrNull() == null) {
+            event.setCancelled(true);
+            return;
+        }
+        BedWarsGame game = match.getGame();
         BedWarsPlayer attackerPlayer = game.get(attacker);
         BedWarsPlayer victimPlayer = game.get(victim);
         if (attackerPlayer == null || victimPlayer == null || !game.isAlive(attacker)) {
@@ -126,64 +136,78 @@ public class CombatListener implements Listener {
         event.getDrops().clear();
         event.setDroppedExp(0);
         event.setKeepInventory(false);
-        if (this.bedWars.getGamestate() != Gamestate.INGAME) {
+        BedWarsMatch match = this.bedWars.getMatch(player);
+        if (match == null || match.getGamestate() != Gamestate.INGAME) {
             return;
         }
 
-        BedWarsPlayer bedWarsPlayer = this.bedWars.getGame().get(player);
+        BedWarsPlayer bedWarsPlayer = match.getGame().get(player);
         Player killer = player.getKiller();
         if (killer == null && bedWarsPlayer != null) {
             UUID damager = bedWarsPlayer.getRecentDamager(BedWars.COMBAT_TAG_MILLIS);
             killer = damager != null ? Bukkit.getPlayer(damager) : null;
         }
-        this.bedWars.handleDeath(player, killer);
+        if (killer != null && !match.contains(killer)) {
+            killer = null;
+        }
+        match.handleDeath(player, killer);
     }
 
     // players with bed respawn on their island, everybody else watches
     @EventHandler
     public void on(PlayerRespawnEvent event) {
         Player player = event.getPlayer();
-        if (this.bedWars.getGamestate() != Gamestate.INGAME) {
-            Location spectator = this.bedWars.getSpectatorSpawn();
-            if (spectator != null) {
-                event.setRespawnLocation(spectator);
-            }
+        BedWarsMatch match = this.bedWars.getMatch(player);
+        if (match == null || match.getGameOrNull() == null) {
             return;
         }
-        BedWarsGame game = this.bedWars.getGame();
+        if (match.getGamestate() != Gamestate.INGAME) {
+            Location spectator = match.getSpectatorSpawn();
+            event.setRespawnLocation(spectator != null ? spectator : match.getLobbySpawn());
+            return;
+        }
+        BedWarsGame game = match.getGame();
         BedWarsPlayer bedWarsPlayer = game.get(player);
         BedWarsTeam team = bedWarsPlayer != null ? bedWarsPlayer.getTeam() : null;
 
         if (team != null && bedWarsPlayer.isAlive()) {
             Position spawn = Objects.requireNonNull(team.getConfig().getSpawn());
             event.setRespawnLocation(game.toLocation(spawn));
-            bedWarsPlayer.setSpawnProtection(this.bedWars.getSpawnProtectionMillis());
+            bedWarsPlayer.setSpawnProtection(match.getSpawnProtectionMillis());
             return;
         }
-        Location spectator = this.bedWars.getSpectatorSpawn();
+        Location spectator = match.getSpectatorSpawn();
         if (spectator != null) {
             event.setRespawnLocation(spectator);
         }
-        Bukkit.getScheduler().runTask(this.bedWars, () -> this.bedWars.makeSpectator(player));
+        match.tasks().run(() -> {
+            if (match.contains(player)) {
+                match.makeSpectator(player);
+            }
+        });
     }
 
     // below the playable area players die at once instead of falling down to the world bottom
     @EventHandler(ignoreCancelled = true)
     public void on(PlayerMoveEvent event) {
-        if (!event.hasChangedBlock() || this.bedWars.getGamestate() != Gamestate.INGAME) {
+        if (!event.hasChangedBlock()) {
             return;
         }
         Player player = event.getPlayer();
-        BlockPos min = this.bedWars.getGame().getArena().getBoundsMin();
+        BedWarsMatch match = this.bedWars.getMatch(player);
+        if (match == null || match.getGamestate() != Gamestate.INGAME || player.getWorld() != match.getGame().getWorld()) {
+            return;
+        }
+        BlockPos min = match.getGame().getArena().getBoundsMin();
         if (min == null || event.getTo().getY() >= min.y()) {
             return;
         }
-        if (this.bedWars.getGame().isAlive(player)) {
+        if (match.getGame().isAlive(player)) {
             if (!player.isDead()) {
                 player.setHealth(0);
             }
         } else {
-            Location spectator = this.bedWars.getSpectatorSpawn();
+            Location spectator = match.getSpectatorSpawn();
             if (spectator != null && player.getGameMode() != org.bukkit.GameMode.SPECTATOR) {
                 player.teleportAsync(spectator);
             }

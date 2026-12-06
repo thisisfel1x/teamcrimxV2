@@ -1,15 +1,15 @@
 package de.fel1x.teamcrimx.bedwars.timer;
 
-import de.fel1x.teamcrimx.crimxpaper.game.timer.GameTimer;
-import de.fel1x.teamcrimx.bedwars.BedWars;
+import de.fel1x.teamcrimx.bedwars.BedWarsMatch;
 import de.fel1x.teamcrimx.bedwars.game.Gamestate;
+import de.fel1x.teamcrimx.crimxpaper.game.match.MatchTimer;
 
 /**
- * The map is being loaded from the database.
+ * The map and the waiting lobby of the match are being loaded.
  */
-public class PreparingTimer extends GameTimer<BedWars, Gamestate> {
+public class PreparingTimer extends MatchTimer<BedWarsMatch, Gamestate> {
 
-    public PreparingTimer(BedWars bedWars) {
-        super(bedWars, Gamestate.PREPARING);
+    public PreparingTimer(BedWarsMatch match) {
+        super(match, Gamestate.PREPARING);
     }
 }

@@ -71,6 +71,27 @@ public final class BedWarsGame {
         return this.players.computeIfAbsent(player.getUniqueId(), key -> new BedWarsPlayer(player));
     }
 
+    /**
+     * A player comes back into the running round: the entry of the old connection is replaced,
+     * team, stats and kills stay.
+     *
+     * @return the new entry, {@code null} if the player was not in a team of this round
+     */
+    public @Nullable BedWarsPlayer rejoin(Player player) {
+        BedWarsPlayer old = this.players.get(player.getUniqueId());
+        if (old == null || old.getTeam() == null) {
+            return null;
+        }
+        BedWarsTeam team = old.getTeam();
+        old.setTeam(null);
+        team.getMembers().removeIf(member -> member.getUniqueId().equals(player.getUniqueId()));
+        BedWarsPlayer fresh = new BedWarsPlayer(player);
+        fresh.copyFrom(old);
+        fresh.setTeam(team);
+        this.players.put(player.getUniqueId(), fresh);
+        return fresh;
+    }
+
     public @Nullable BedWarsPlayer get(Player player) {
         return this.players.get(player.getUniqueId());
     }

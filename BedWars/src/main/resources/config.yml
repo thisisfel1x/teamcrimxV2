@@ -1,8 +1,8 @@
 # true: this server plays no rounds and is only used to import and set up maps (/bw setup)
 setup-server: false
 
-# Mode used when the server was not started with a mode by the lobby (4x1, 4x2, 4x3, 4x4, 8x1, 8x2, 16x1, 16x2)
-# A random map of this mode is loaded from the database
+# Mode of a match created without a mode, e.g. a player connecting directly (4x1, 4x2, 4x3, 4x4, 8x1, 8x2, 16x1, 16x2)
+# The quick join of the lobby always sends the mode of its variant. Every match loads a random map of its mode
 default-mode: 4x2
 
 # Map vote of the waiting lobby (permission bedwars.mapvote): the random map and up to options - 1 others
@@ -12,7 +12,19 @@ map-vote:
 # CloudNet task of the lobby servers players are sent to after a round
 lobby-task: Lobby
 
-# Seconds of the countdown once enough players are online (10 seconds when the server is full)
+# Several rounds (matches) run on one server at the same time
+matches:
+  # Matches at the same time; can be changed while running with /match max <n>
+  max: 4
+  # No new match below this TPS
+  min-tps: 18
+  # The server stops (after its last match) once this many matches were created or it ran this many hours
+  recycle-after: 20
+  recycle-hours: 12
+  # A match without players is closed after this many seconds
+  empty-close-seconds: 60
+
+# Seconds of the countdown once enough players are in the match (10 seconds when the match is full)
 lobby-countdown: 60
 
 # A round ends as a draw after this many minutes (0 = never)

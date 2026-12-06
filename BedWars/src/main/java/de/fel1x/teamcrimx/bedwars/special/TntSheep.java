@@ -1,6 +1,7 @@
 package de.fel1x.teamcrimx.bedwars.special;
 
 import de.fel1x.teamcrimx.bedwars.BedWars;
+import de.fel1x.teamcrimx.bedwars.BedWarsMatch;
 import de.fel1x.teamcrimx.bedwars.game.BedWarsGame;
 import de.fel1x.teamcrimx.bedwars.game.BedWarsPlayer;
 import de.fel1x.teamcrimx.bedwars.game.BedWarsTeam;
@@ -33,15 +34,15 @@ public final class TntSheep {
 
     private static NamespacedKey ownerKey;
 
-    private final BedWars bedWars;
+    private final BedWarsMatch match;
     private final Player owner;
     private final BedWarsTeam team;
     private final Sheep sheep;
     private BukkitTask task;
     private int ticks;
 
-    private TntSheep(BedWars bedWars, Player owner, BedWarsTeam team, Location location) {
-        this.bedWars = bedWars;
+    private TntSheep(BedWarsMatch match, Player owner, BedWarsTeam team, Location location) {
+        this.match = match;
         this.owner = owner;
         this.team = team;
         this.sheep = location.getWorld().spawn(location, Sheep.class, sheep -> {
@@ -54,13 +55,13 @@ public final class TntSheep {
             if (speed != null) {
                 speed.setBaseValue(0.35);
             }
-            sheep.getPersistentDataContainer().set(key(bedWars), PersistentDataType.STRING, owner.getUniqueId().toString());
+            sheep.getPersistentDataContainer().set(key(match.getPlugin()), PersistentDataType.STRING, owner.getUniqueId().toString());
         });
     }
 
-    public static void spawn(BedWars bedWars, Player owner, BedWarsTeam team, Location location) {
-        TntSheep tntSheep = new TntSheep(bedWars, owner, team, location);
-        tntSheep.task = bedWars.getServer().getScheduler().runTaskTimer(bedWars, tntSheep::tick, 0L, UPDATE_TICKS);
+    public static void spawn(BedWarsMatch match, Player owner, BedWarsTeam team, Location location) {
+        TntSheep tntSheep = new TntSheep(match, owner, team, location);
+        tntSheep.task = match.tasks().timer(tntSheep::tick, 0L, UPDATE_TICKS);
     }
 
     /**
@@ -106,7 +107,7 @@ public final class TntSheep {
     }
 
     private @Nullable Player findTarget() {
-        BedWarsGame game = this.bedWars.getGame();
+        BedWarsGame game = this.match.getGame();
         Player nearest = null;
         double nearestDistance = TARGET_RANGE * TARGET_RANGE;
         for (BedWarsPlayer candidate : game.getAlivePlayers()) {

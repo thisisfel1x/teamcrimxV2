@@ -1,6 +1,7 @@
 package de.fel1x.teamcrimx.bedwars.special;
 
 import de.fel1x.teamcrimx.bedwars.BedWars;
+import de.fel1x.teamcrimx.bedwars.BedWarsMatch;
 import de.fel1x.teamcrimx.bedwars.game.BedWarsGame;
 import de.fel1x.teamcrimx.bedwars.game.BedWarsPlayer;
 import de.fel1x.teamcrimx.bedwars.game.BedWarsTeam;
@@ -65,18 +66,21 @@ public class SpecialItemListener implements Listener {
         event.setCancelled(true);
 
         Player player = event.getPlayer();
-        BedWarsGame game = this.bedWars.getGame();
+        BedWarsMatch match = this.bedWars.getMatch(player);
+        if (match == null || match.getGamestate() != Gamestate.INGAME) {
+            return;
+        }
+        BedWarsGame game = match.getGame();
         BedWarsPlayer bedWarsPlayer = game.get(player);
-        if (this.bedWars.getGamestate() != Gamestate.INGAME || bedWarsPlayer == null || bedWarsPlayer.getTeam() == null
-                || !bedWarsPlayer.isAlive()) {
+        if (bedWarsPlayer == null || bedWarsPlayer.getTeam() == null || !bedWarsPlayer.isAlive()) {
             return;
         }
         BedWarsTeam team = bedWarsPlayer.getTeam();
         EquipmentSlot hand = event.getHand();
 
         switch (special) {
-            case RESCUE_PLATFORM -> this.rescuePlatform(player, team, hand);
-            case WARP_POWDER -> this.startWarp(player, team);
+            case RESCUE_PLATFORM -> this.rescuePlatform(match, player, team, hand);
+            case WARP_POWDER -> this.startWarp(match, player, team);
             case PARACHUTE -> this.parachute(player, hand);
             case TNT_SHEEP -> {
                 Block clicked = event.getClickedBlock();
@@ -85,7 +89,7 @@ public class SpecialItemListener implements Listener {
                 }
                 Block spawn = clicked.getRelative(Objects.requireNonNullElse(event.getBlockFace(), BlockFace.UP));
                 consume(player, hand);
-                TntSheep.spawn(this.bedWars, player, team, spawn.getLocation().add(0.5, 0, 0.5));
+                TntSheep.spawn(match, player, team, spawn.getLocation().add(0.5, 0, 0.5));
             }
             default -> {
             }
@@ -94,7 +98,7 @@ public class SpecialItemListener implements Listener {
 
     // ---------------------------------------------------------------- rescue platform
 
-    private void rescuePlatform(Player player, BedWarsTeam team, EquipmentSlot hand) {
+    private void rescuePlatform(BedWarsMatch match, Player player, BedWarsTeam team, EquipmentSlot hand) {
         if (isOnGround(player)) {
             player.sendMessage(Messages.error(BedWars.PREFIX, "Die Rettungsplattform funktioniert nur in der Luft"));
             return;
@@ -102,7 +106,7 @@ public class SpecialItemListener implements Listener {
         if (player.hasCooldown(Material.BLAZE_ROD)) {
             return;
         }
-        BedWarsGame game = this.bedWars.getGame();
+        BedWarsGame game = match.getGame();
         Block center = player.getLocation().getBlock().getRelative(BlockFace.DOWN, 2);
         Material glass = team.getColor().getGlass();
         List<Block> placed = new ArrayList<>();
@@ -124,7 +128,7 @@ public class SpecialItemListener implements Listener {
         player.setCooldown(Material.BLAZE_ROD, PLATFORM_COOLDOWN_TICKS);
         player.playSound(player.getLocation(), Sound.BLOCK_GLASS_PLACE, 1f, 1f);
 
-        this.bedWars.getServer().getScheduler().runTaskLater(this.bedWars, () -> {
+        match.tasks().later(() -> {
             for (Block block : placed) {
                 if (block.getType() == glass && game.isPlacedBlock(block)) {
                     block.setType(Material.AIR);
@@ -136,17 +140,17 @@ public class SpecialItemListener implements Listener {
 
     // ---------------------------------------------------------------- warp powder
 
-    private void startWarp(Player player, BedWarsTeam team) {
+    private void startWarp(BedWarsMatch match, Player player, BedWarsTeam team) {
         if (this.warps.containsKey(player.getUniqueId())) {
             return;
         }
         Location start = player.getLocation();
-        Location target = this.bedWars.getGame().toLocation(Objects.requireNonNull(team.getConfig().getSpawn()));
+        Location target = match.getGame().toLocation(Objects.requireNonNull(team.getConfig().getSpawn()));
         player.sendMessage(Messages.info(BedWars.PREFIX, "Du wirst in ", Messages.hl("3 Sekunden"), " teleportiert, bewege dich nicht"));
 
         int[] ticks = {0};
         BukkitTask task = this.bedWars.getServer().getScheduler().runTaskTimer(this.bedWars, () -> {
-            if (!player.isOnline() || !this.bedWars.getGame().isAlive(player)) {
+            if (!player.isOnline() || match.isClosed() || !match.contains(player) || !match.getGame().isAlive(player)) {
                 this.cancelWarp(player, false);
                 return;
             }

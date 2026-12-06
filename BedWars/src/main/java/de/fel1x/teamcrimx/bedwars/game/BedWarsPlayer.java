@@ -28,6 +28,14 @@ public final class BedWarsPlayer {
         this.player = player;
     }
 
+    /** Takes over stats and round values of the entry of an earlier connection (rejoin) */
+    public void copyFrom(BedWarsPlayer old) {
+        this.stats = old.stats;
+        this.loaded = old.loaded;
+        this.writtenGG = old.writtenGG;
+        this.roundKills = old.roundKills;
+    }
+
     public Player getPlayer() {
         return this.player;
     }

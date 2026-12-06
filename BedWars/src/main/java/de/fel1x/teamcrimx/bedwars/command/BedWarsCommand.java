@@ -1,6 +1,7 @@
 package de.fel1x.teamcrimx.bedwars.command;
 
 import de.fel1x.teamcrimx.bedwars.BedWars;
+import de.fel1x.teamcrimx.bedwars.BedWarsMatch;
 import de.fel1x.teamcrimx.crimxpaper.world.Position;
 import de.fel1x.teamcrimx.bedwars.arena.SpawnerData;
 import de.fel1x.teamcrimx.bedwars.game.GameMode;
@@ -43,7 +44,7 @@ public class BedWarsCommand implements TabExecutor {
 
     private static final List<String> MAP_COMMANDS = List.of("import", "create", "edit", "team", "spec", "builder", "undo",
             "info", "save", "leave", "list");
-    private static final List<String> LOBBY_COMMANDS = List.of("lobby", "top");
+    private static final List<String> LOBBY_COMMANDS = List.of("lobby", "top", "lobbyimport");
 
     private final BedWars bedWars;
 
@@ -159,20 +160,50 @@ public class BedWarsCommand implements TabExecutor {
     }
 
     private void lobby(Player player, String sub, String[] args) {
-        if (!this.bedWars.isSetupServer() && !this.bedWars.getGamestate().isLobbyPhase()) {
-            player.sendMessage(Messages.error(BedWars.PREFIX, "Die Wartelobby kann nur vor der Runde eingerichtet werden"));
+        if (sub.equals("lobbyimport")) {
+            this.importLobby(player);
             return;
+        }
+        BedWarsMatch match = this.bedWars.getMatch(player);
+        String worldName = player.getWorld().getName();
+        if (!this.bedWars.isSetupServer()) {
+            // in a match the player stands in a copy of the lobby world
+            if (match == null || !match.getGamestate().isLobbyPhase() || this.bedWars.getWaitingLobby().getWorldName() == null) {
+                player.sendMessage(Messages.error(BedWars.PREFIX, "Die Wartelobby kann nur vor der Runde in der Wartelobby eingerichtet werden"));
+                return;
+            }
+            worldName = this.bedWars.getWaitingLobby().getWorldName();
         }
         String key = sub.equals("lobby") ? "lobby" : args.length == 1 && List.of("1", "2", "3").contains(args[0]) ? "TOP" + args[0] : null;
         if (key == null) {
             player.sendMessage(Messages.error(BedWars.PREFIX, "Nutzung: /bw setup <lobby|top 1-3>"));
             return;
         }
-        if (this.bedWars.getWaitingLobby().saveLocation(key, player.getLocation())) {
-            player.sendMessage(Messages.info(BedWars.PREFIX, Messages.hl(key), " wurde gesetzt, wirksam nach einem Neustart"));
+        if (this.bedWars.getWaitingLobby().saveLocation(key, player.getLocation(), worldName)) {
+            player.sendMessage(Messages.info(BedWars.PREFIX, Messages.hl(key), " wurde gesetzt, wirksam für neue Matches nach einem Neustart"));
         } else {
             player.sendMessage(Messages.error(BedWars.PREFIX, "Die Position konnte nicht gespeichert werden"));
         }
+    }
+
+    /**
+     * Saves the lobby world (if loaded) and stores it in the database for the waiting lobbies of the
+     * matches. Done on the setup server after building or moving the lobby.
+     */
+    private void importLobby(Player player) {
+        String worldName = this.bedWars.getWaitingLobby().getWorldName();
+        if (worldName == null) {
+            player.sendMessage(Messages.error(BedWars.PREFIX, "Setze zuerst den Spawn der Wartelobby mit ", Messages.hl("/bw setup lobby")));
+            return;
+        }
+        org.bukkit.World world = org.bukkit.Bukkit.getWorld(worldName);
+        if (world != null) {
+            world.save();
+        }
+        player.sendMessage(Messages.info(BedWars.PREFIX, "Die Wartelobby ", Messages.hl(worldName), " wird übernommen"));
+        Tasks.async(() -> this.bedWars.getLobbies().importFolder(), imported -> player.sendMessage(imported
+                ? Messages.success(BedWars.PREFIX, "Die Wartelobby wurde übernommen, neue Matches nutzen sie")
+                : Messages.error(BedWars.PREFIX, "Die Wartelobby konnte nicht übernommen werden")));
     }
 
     private static String modes() {

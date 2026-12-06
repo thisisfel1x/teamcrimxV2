@@ -163,7 +163,15 @@ public class WaitingLobby {
     }
 
     public boolean saveLocation(String key, Location location) {
-        this.config.set(key + ".World", location.getWorld().getName());
+        return this.saveLocation(key, location, location.getWorld().getName());
+    }
+
+    /**
+     * Saves a position with another world name: on a match server players stand in a copy of the
+     * lobby world, the position belongs to the original folder.
+     */
+    public boolean saveLocation(String key, Location location, String worldName) {
+        this.config.set(key + ".World", worldName);
         this.config.set(key + ".X", location.getX());
         this.config.set(key + ".Y", location.getY());
         this.config.set(key + ".Z", location.getZ());

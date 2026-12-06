@@ -94,8 +94,9 @@ public class InvisibilityListener implements Listener {
         for (EquipmentSlot slot : SLOTS) {
             equipment.put(slot, player.getInventory().getItem(slot));
         }
+        // players of other matches cannot see the player at all
         for (Player viewer : Bukkit.getOnlinePlayers()) {
-            if (viewer != player) {
+            if (viewer != player && viewer.canSee(player)) {
                 viewer.sendEquipmentChange(player, equipment);
             }
         }

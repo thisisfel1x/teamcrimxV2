@@ -1,6 +1,7 @@
 package de.fel1x.teamcrimx.bedwars.stats;
 
 import de.fel1x.teamcrimx.bedwars.BedWars;
+import de.fel1x.teamcrimx.bedwars.BedWarsMatch;
 import de.fel1x.teamcrimx.bedwars.game.BedWarsGame;
 import de.fel1x.teamcrimx.bedwars.game.BedWarsPlayer;
 import de.fel1x.teamcrimx.crimxapi.database.MongoDBCollection;
@@ -29,7 +30,8 @@ public final class BedWarsStats {
 
     public static StatsCommand createCommand(BedWars bedWars) {
         return new StatsCommand(BedWars.PREFIX, "BedWars", bedWars.getStatsService(), player -> {
-            BedWarsGame game = bedWars.getGameOrNull();
+            BedWarsMatch match = bedWars.getMatch(player);
+            BedWarsGame game = match != null ? match.getGameOrNull() : null;
             BedWarsPlayer bedWarsPlayer = game != null ? game.get(player) : null;
             return bedWarsPlayer != null && bedWarsPlayer.isLoaded() ? bedWarsPlayer.getStats() : null;
         }, List.of(

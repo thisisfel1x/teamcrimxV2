@@ -1,6 +1,7 @@
 package de.fel1x.teamcrimx.bedwars.inventory;
 
 import de.fel1x.teamcrimx.bedwars.BedWars;
+import de.fel1x.teamcrimx.bedwars.BedWarsMatch;
 import de.fel1x.teamcrimx.bedwars.arena.ArenaConfig;
 import de.fel1x.teamcrimx.crimxapi.text.Messages;
 import de.fel1x.teamcrimx.crimxapi.text.Prefix;
@@ -18,17 +19,17 @@ import java.util.List;
 
 /**
  * Lets players with {@code bedwars.forcemap} pick another map of the same mode before the round.
- * Built once - the playable maps of a server do not change while it runs.
+ * Built once per match - the playable maps do not change while the server runs.
  */
 public final class ForcemapInventory {
 
     public static final String PERMISSION = "bedwars.forcemap";
 
-    private final BedWars bedWars;
+    private final BedWarsMatch match;
     private final PaginatedGui gui;
 
-    public ForcemapInventory(BedWars bedWars, List<ArenaConfig> maps) {
-        this.bedWars = bedWars;
+    public ForcemapInventory(BedWarsMatch match, List<ArenaConfig> maps) {
+        this.match = match;
         this.gui = Gui.paginated().title(Component.text("● Forcemap")).rows(4).pageSize(36).disableAllInteractions().create();
 
         for (ArenaConfig map : maps) {
@@ -56,7 +57,7 @@ public final class ForcemapInventory {
         if (!player.hasPermission(PERMISSION)) {
             return;
         }
-        switch (this.bedWars.forceMap(map)) {
+        switch (this.match.forceMap(map)) {
             case SUCCESS -> player.sendMessage(Messages.info(BedWars.PREFIX, "Die Map ", Messages.hl(map.getName()), " wird geladen"));
             case ALREADY_SELECTED -> player.sendMessage(Messages.error(BedWars.PREFIX, "Diese Map ist bereits ausgewählt"));
             case LOADING -> player.sendMessage(Messages.error(BedWars.PREFIX, "Es wird gerade schon eine Map geladen"));

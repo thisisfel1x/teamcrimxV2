@@ -624,9 +624,9 @@ public final class MatchManager<M extends GameMatch> implements Listener {
         this.route(player);
     }
 
+    // the game sends its own quit message to the match in GameMatch#onQuit
     @EventHandler(priority = EventPriority.HIGHEST)
     public void on(PlayerQuitEvent event) {
-        Component message = event.quitMessage();
         event.quitMessage(null);
         Player player = event.getPlayer();
         this.pending.remove(player.getUniqueId());
@@ -635,9 +635,6 @@ public final class MatchManager<M extends GameMatch> implements Listener {
             return;
         }
         this.leave(player, match);
-        if (message != null) {
-            match.broadcast(message);
-        }
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)

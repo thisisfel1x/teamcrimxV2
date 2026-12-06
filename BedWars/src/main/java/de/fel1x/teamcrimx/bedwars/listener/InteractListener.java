@@ -1,6 +1,7 @@
 package de.fel1x.teamcrimx.bedwars.listener;
 
 import de.fel1x.teamcrimx.bedwars.BedWars;
+import de.fel1x.teamcrimx.bedwars.BedWarsMatch;
 import de.fel1x.teamcrimx.bedwars.game.BedWarsPlayer;
 import de.fel1x.teamcrimx.bedwars.game.Gamestate;
 import de.fel1x.teamcrimx.bedwars.inventory.ForcemapInventory;
@@ -20,7 +21,6 @@ import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 
-
 /**
  * Lobby items, the shop villagers and the team chest.
  */
@@ -35,27 +35,30 @@ public class InteractListener implements Listener {
     @EventHandler(priority = EventPriority.LOW)
     public void on(PlayerInteractEvent event) {
         Player player = event.getPlayer();
-        Gamestate gamestate = this.bedWars.getGamestate();
-
+        BedWarsMatch match = this.bedWars.getMatch(player);
+        if (match == null || match.getGameOrNull() == null) {
+            event.setCancelled(true);
+            return;
+        }
+        Gamestate gamestate = match.getGamestate();
         if (gamestate.isLobbyPhase() || gamestate == Gamestate.ENDING) {
             event.setCancelled(true);
             if (event.getHand() != EquipmentSlot.HAND || !event.getAction().isRightClick()) {
                 return;
             }
             ItemStack item = event.getItem();
-            if (ConnectionListener.TEAMS.isSimilar(item)) {
-                this.bedWars.getTeamSelector().open(player);
-            } else if (ConnectionListener.FORCEMAP.isSimilar(item) && player.hasPermission(ForcemapInventory.PERMISSION)) {
-                this.bedWars.getForcemapInventory().open(player);
-            } else if (MapVote.HOTBAR_ITEM.isSimilar(item) && this.bedWars.getMapVote() != null) {
-                this.bedWars.getMapVote().open(player);
-            } else if (ConnectionListener.LEAVE.isSimilar(item)) {
+            if (LobbyItems.TEAMS.isSimilar(item)) {
+                match.getTeamSelector().open(player);
+            } else if (LobbyItems.FORCEMAP.isSimilar(item) && player.hasPermission(ForcemapInventory.PERMISSION)) {
+                match.getForcemapInventory().open(player);
+            } else if (MapVote.HOTBAR_ITEM.isSimilar(item) && match.getMapVote() != null) {
+                match.getMapVote().open(player);
+            } else if (LobbyItems.LEAVE.isSimilar(item)) {
                 LobbyTransfer.send(player.getUniqueId(), this.bedWars.getConfig().getString("lobby-task", "Lobby"));
             }
             return;
         }
-
-        if (!this.bedWars.getGame().isAlive(player)) {
+        if (!match.getGame().isAlive(player)) {
             event.setCancelled(true);
             return;
         }
@@ -65,7 +68,7 @@ public class InteractListener implements Listener {
         if (event.getAction() == Action.RIGHT_CLICK_BLOCK && block != null && block.getType() == Material.ENDER_CHEST
                 && !player.isSneaking()) {
             event.setCancelled(true);
-            BedWarsPlayer bedWarsPlayer = this.bedWars.getGame().get(player);
+            BedWarsPlayer bedWarsPlayer = match.getGame().get(player);
             if (bedWarsPlayer != null && bedWarsPlayer.getTeam() != null) {
                 player.openInventory(bedWarsPlayer.getTeam().getTeamChest());
             }
@@ -79,9 +82,12 @@ public class InteractListener implements Listener {
         }
         event.setCancelled(true);
         Player player = event.getPlayer();
-        BedWarsPlayer bedWarsPlayer = this.bedWars.getGame().get(player);
-        if (this.bedWars.getGamestate() == Gamestate.INGAME && bedWarsPlayer != null && bedWarsPlayer.getTeam() != null
-                && bedWarsPlayer.isAlive() && event.getHand() == EquipmentSlot.HAND) {
+        BedWarsMatch match = this.bedWars.getMatch(player);
+        if (match == null || match.getGamestate() != Gamestate.INGAME || event.getHand() != EquipmentSlot.HAND) {
+            return;
+        }
+        BedWarsPlayer bedWarsPlayer = match.getGame().get(player);
+        if (bedWarsPlayer != null && bedWarsPlayer.getTeam() != null && bedWarsPlayer.isAlive()) {
             this.bedWars.getShopGui().open(player, bedWarsPlayer.getTeam());
         }
     }

@@ -1,5 +1,6 @@
 package de.fel1x.teamcrimx.bedwars.spawner;
 
+import de.fel1x.teamcrimx.crimxpaper.game.match.MatchTasks;
 import de.fel1x.teamcrimx.bedwars.arena.ResourceType;
 import de.fel1x.teamcrimx.bedwars.arena.SpawnerData;
 import de.fel1x.teamcrimx.bedwars.game.BedWarsGame;
@@ -8,7 +9,6 @@ import de.fel1x.teamcrimx.bedwars.shop.Currency;
 import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.entity.Item;
-import org.bukkit.plugin.Plugin;
 import org.bukkit.scheduler.BukkitTask;
 import org.bukkit.util.Vector;
 
@@ -49,8 +49,9 @@ public final class SpawnerTask {
         }
     }
 
-    public void start(Plugin plugin) {
-        this.task = plugin.getServer().getScheduler().runTaskTimer(plugin, this::tick, 1L, 1L);
+    /** Runs on the tasks of the match, so it stops with the match at the latest */
+    public void start(MatchTasks tasks) {
+        this.task = tasks.timer(this::tick, 1L, 1L);
     }
 
     public void stop() {

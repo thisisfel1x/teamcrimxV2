@@ -1,6 +1,6 @@
 package de.fel1x.teamcrimx.bedwars.scoreboard;
 
-import de.fel1x.teamcrimx.bedwars.BedWars;
+import de.fel1x.teamcrimx.bedwars.BedWarsMatch;
 import de.fel1x.teamcrimx.bedwars.game.BedWarsGame;
 import de.fel1x.teamcrimx.bedwars.game.BedWarsPlayer;
 import de.fel1x.teamcrimx.bedwars.game.BedWarsTeam;
@@ -44,12 +44,14 @@ public final class ScoreboardHandler {
     private static final int GAME_TEAMS_START = 4;
     private static final int MAX_TEAM_LINES = Sidebar.MAX_LINES - GAME_TEAMS_START - 1;
 
+    private final BedWarsMatch match;
     private final BedWarsGame game;
     private final GameSidebars sidebars = new GameSidebars();
     private final TeamTabList<TeamColor> tabList = new TeamTabList<>();
     private boolean ingame;
 
-    public ScoreboardHandler(BedWars bedWars, BedWarsGame game) {
+    public ScoreboardHandler(BedWarsMatch match, BedWarsGame game) {
+        this.match = match;
         this.game = game;
         for (BedWarsTeam team : game.getTeams()) {
             this.tabList.addTeam(team.getColor(), team.getShortName(), team.getColor().getNamedColor());
@@ -131,7 +133,7 @@ public final class ScoreboardHandler {
 
     public void startGame() {
         this.ingame = true;
-        for (Player player : Bukkit.getOnlinePlayers()) {
+        for (Player player : this.match.members()) {
             this.showGameSidebar(player);
             BedWarsPlayer bedWarsPlayer = this.game.get(player);
             this.setTeam(player, bedWarsPlayer != null ? bedWarsPlayer.getTeam() : null);
