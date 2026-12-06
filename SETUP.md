@@ -1,0 +1,351 @@
+# Setup des Netzwerks – Schritt für Schritt
+
+Diese Anleitung richtet teamcrimxV2 von null ein: CloudNet, Datenbank, Ränge und danach jedes Plugin einzeln.
+Gebaut wird mit `./gradlew build`, die Jars liegen danach unter `<Modul>/build/libs/`.
+
+> Hinweise in *kursiv* sind Stellen, an denen sich CloudNet- oder Software-Details je nach Version unterscheiden können. Dort lieber einmal mit `help <befehl>` in der CloudNet-Konsole nachsehen.
+
+---
+
+## 0. Überblick
+
+| Task | Software | Plugins im Template | `minServiceCount` |
+|---|---|---|---|
+| `Proxy` | Velocity | CloudNet-Bridge (kommt von CloudNet), LuckPerms (Velocity) | 1 |
+| `Lobby` | Paper 26.3 | CloudNet-Bridge, LuckPerms, `CrimxAPI`, `CrimxUtils`, `CrimxLobby` | 1 (oder mehr) |
+| `MlgWars` | AdvancedSlimePaper | + LibsDisguises, FastAsyncWorldEdit, `CrimxAPI`, `CrimxUtils`, `MlgWars` | **0** |
+| `Bingo` | Paper 26.3 | `CrimxAPI`, `CrimxUtils`, `Bingo` | **0** |
+| `BedWars` | AdvancedSlimePaper | `CrimxAPI`, `CrimxUtils`, `BedWars` | **0** |
+| `ForceItemBattle` | Paper 26.3 | `CrimxAPI`, `CrimxUtils`, `ForceItemBattle` | **0** |
+| `Keksturm` | AdvancedSlimePaper | `CrimxAPI`, `CrimxUtils`, `Keksturm` | **0** |
+
+Auf jedem Paper-Server laufen CloudNet-Bridge und LuckPerms mit, das gilt auch für die Spielserver in der Tabelle.
+
+Spielserver laufen nicht dauerhaft. Die Warteschlange der Lobby startet sie, sobald jemand ein Spiel sucht, und ein leerer Server beendet sich nach `game-idle-minutes` von selbst.
+
+Was wo gespeichert wird – wichtig für alles Weitere:
+
+| Daten | Ort | Hinweis |
+|---|---|---|
+| Spielerdaten, Stats, Coins, Freunde, Party, Clans, Cosmetics, Nicks, Queue | MongoDB | netzwerkweit, nichts zu kopieren |
+| Maps von MlgWars, BedWars, Keksturm (Welt + Positionen) | MongoDB (GridFS) | im Setup-Server eingerichtet, sofort für alle Spielserver da |
+| Keksturm-Maschinen | MongoDB | ebenso |
+| Lobby-Welt, `plugins/CrimxLobby/spawns.yml` | **Template** `Lobby` | nach dem Einrichten ins Template kopieren |
+| Wartelobby-Welt + `plugins/<Spiel>/spawns.yml` aller Spiele | **Template** des Spiels | nach dem Einrichten ins Template kopieren |
+| `plugins/CrimxUtils/worlds.yml` | **Template** | zusammen mit den Welten |
+| Configs (`config.yml`) | **Template** | einmal anpassen |
+
+Faustregel: **Alles, was in MongoDB liegt, bleibt. Alles, was ein Server in seinen eigenen Ordner schreibt, ist bei einem dynamischen Service nach dem Stoppen weg**, außer du kopierst es ins Template zurück.
+*In CloudNet 4 geht das mit `service <Name> copy`. Ohne Angabe landet es im Standard-Template des Tasks, `help service` zeigt die Optionen.*
+
+---
+
+## 1. Voraussetzungen
+
+1. **Java 25** auf dem Root-Server (CloudNet-Node und alle Services).
+2. **MongoDB** (ab 6.x), erreichbar für alle Services. Ein Replica-Set ist nicht nötig.
+   - Lege einen Benutzer an, z. B. mit Rechten auf die Datenbanken `network` und `luckperms`.
+   - Die URI notieren, z. B. `mongodb://crimx:<passwort>@127.0.0.1:27017/?authSource=admin`.
+3. **CloudNet 4.0.0-RC17** installiert und gestartet (Node läuft, Konsole erreichbar).
+4. Die Jars des Projekts bauen:
+   ```
+   ./gradlew build
+   ```
+   Benötigt werden:
+   - `CrimxPaper/build/libs/CrimxAPI-*.jar` → auf **jeden** Paper-Server
+   - `CrimxUtils/build/libs/CrimxUtils-*.jar` → auf jeden Paper-Server (empfohlen)
+   - `CrimxLobby/build/libs/CrimxLobby-*.jar` → Lobby
+   - `MlgWars`, `Bingo`, `BedWars`, `ForceItemBattle`, `Keksturm` (`<Modul>/build/libs/*.jar`) → jeweils ihr Spielserver
+5. Fremd-Plugins herunterladen:
+   - LuckPerms (Bukkit/Paper **und** Velocity)
+   - LibsDisguises, FastAsyncWorldEdit (nur MlgWars)
+6. Server-Software:
+   - Paper 26.3 (Lobby, Bingo, ForceItemBattle)
+   - AdvancedSlimePaper, Branch `dev/26.3` (MlgWars, BedWars, Keksturm)
+
+   *Falls CloudNet eine der beiden Versionen nicht in seiner Versionsliste anbietet, als eigene Version hinterlegen oder die Server-Jar im Template ablegen, so wie es deine CloudNet-Installation vorsieht.*
+
+---
+
+## 2. CloudNet: Tasks anlegen
+
+Für jede Zeile der Tabelle aus Abschnitt 0 einen Task anlegen (`tasks setup` bzw. `create by <Task> <Typ>` – *je nach CloudNet-Version*). Pro Task gilt:
+
+1. **Name** exakt wie in der Tabelle. Die Namen stehen auch in den Configs; wenn du andere wählst, dort anpassen:
+   - `lobby-tasks` und `lobby-task` in den Configs
+   - `mlgwars.task`, `bingo.task` usw. in der Lobby-Config
+2. **Software/Version** wie in der Tabelle.
+3. **`minServiceCount`**:
+   - `Proxy` und `Lobby` mindestens 1
+   - **alle Spiel-Tasks 0**
+4. **`maintenance`** zum Einrichten ruhig an, später aus.
+5. **Static** nein (dynamisch). Ausnahme: Wenn du die Lobby lieber direkt auf einem statischen Service baust, kannst du `Lobby` vorerst static machen und das später wieder umstellen.
+
+Die Spiel-Tasks bekommen keinen eigenen Fallback. Spieler landen nach der Runde über `lobby-task` wieder in der Lobby.
+
+---
+
+## 3. LuckPerms für alle Server
+
+1. LuckPerms in das Template **jedes** Paper-Tasks und in das `Proxy`-Template legen.
+2. Alle LuckPerms-Instanzen bekommen dieselbe Datenbank, damit Ränge überall gleich sind. In `plugins/LuckPerms/config.yml` (bzw. auf Velocity `plugins/luckperms/config.yml`):
+   ```yaml
+   storage-method: mongodb
+   data:
+     address: 127.0.0.1:27017
+     database: luckperms
+     username: crimx
+     password: <passwort>
+     mongodb-connection-uri: ''      # alternativ die komplette URI hier
+   messaging-service: pluginmsg      # Rangänderungen sofort auf allen Servern
+   ```
+3. Gruppen anlegen. Vorschlag: `default`, `vip`, `builder`, `admin`. Prefixe gehen als MiniMessage (`<red>[Admin] `) oder mit `&`-Codes; `RankService` versteht beides:
+   ```
+   lp creategroup vip
+   lp group vip meta setprefix 100 "<gold>[VIP] "
+   lp group vip setweight 100
+   ```
+   Das Gewicht sortiert die Tab-Liste.
+4. Permissions vergeben (Liste in Abschnitt 9).
+
+---
+
+## 4. CrimxAPI – auf jeden Paper-Server
+
+Template: in **alle** Paper-Tasks (`Lobby`, alle Spiele) `CrimxAPI-*.jar` nach `plugins/`.
+
+1. Einmal starten, damit `plugins/CrimxAPI/config.yml` entsteht, oder die Datei direkt ins Template legen.
+2. Anpassen:
+   ```yaml
+   mongodb:
+     uri: "mongodb://crimx:<passwort>@127.0.0.1:27017/?authSource=admin"
+     database: "network"
+   lobby-tasks:            # Namen aller Lobby-Tasks
+     - Lobby
+   setup-idle-minutes: 10  # Setup-Server beenden sich so lange nach dem letzten Spieler
+   game-idle-minutes: 5    # leere, wartende Spielserver beenden sich
+   nick:                   # Wortlisten für generierte Nicknames
+     number-chance: 60
+     first-words: [ ... ]
+     second-words: [ ... ]
+   ```
+3. Dieselbe `config.yml` in alle Paper-Templates legen. Am einfachsten über ein gemeinsames Template, das alle Tasks zusätzlich einbinden, z. B. `Global/paper` mit `plugins/CrimxAPI*`, LuckPerms und CrimxUtils.
+4. Prüfen: Beim Start eines Services steht im Log keine MongoDB-Fehlermeldung, und beim ersten Join kommt „Willkommen auf teamcrimx.de! Deine Nutzerdaten wurden angelegt“.
+
+---
+
+## 5. CrimxUtils – Welten verwalten
+
+Template: `CrimxUtils-*.jar` in jedes Paper-Template (gemeinsames Template, siehe 4.3).
+
+Befehle (`crimxutils.world`):
+
+```
+/world list                              alle Welten, Klick teleportiert
+/world create <name> [typ] [seed]        normal|flat|void|amplified|largebiomes|nether|end
+/world load <ordner> [typ]               Ordner laden und übernehmen (z. B. eine kopierte alte Lobby)
+/world tp <welt> [spieler]
+/world unload <welt> [nosave]
+/world info [welt] | setspawn | spawn
+/world autoload <welt> <an|aus>          beim Serverstart laden
+/world remove <welt>                     vergessen, Ordner bleibt
+```
+
+Welten und `plugins/CrimxUtils/worlds.yml` gehören ins Template des jeweiligen Tasks (siehe Faustregel oben).
+
+---
+
+## 6. Lobby einrichten
+
+### 6.1 Template `Lobby`
+
+```
+plugins/CrimxAPI-*.jar          (+ config.yml aus Schritt 4)
+plugins/CrimxUtils-*.jar
+plugins/CrimxLobby-*.jar
+plugins/LuckPerms-*.jar         (+ config.yml aus Schritt 3)
+```
+
+### 6.2 Config `plugins/CrimxLobby/config.yml`
+
+- `lobby-task: Lobby`
+- `quickjoin:`
+  - `start-timeout` (Wartezeit für `/setupserver`)
+  - `start-grace` (Abstand zwischen zwei Serverstarts derselben Variante)
+  - `queue-timeout` (maximale Wartezeit in der Warteschlange)
+- Pro Spiel:
+  - `task` muss genau dem CloudNet-Task entsprechen.
+  - Varianten in der Lobby: `bingo.sizes`, `bedwars.modes`, `forceitembattle.sizes`, `keksturm.variants`.
+  - Optional `npc-skin` (texture + signature).
+- `actionbar`: rotierende Texte in MiniMessage.
+
+### 6.3 Welt und Positionen
+
+1. Lobby-Service starten (Wartungsmodus an), als Admin joinen.
+2. Welt anlegen oder übernehmen:
+   - neu: `/world create lobby void`, dann `/world tp lobby` und bauen bzw. mit FAWE einfügen
+   - alt: Ordner in den Service kopieren, dann `/world load <ordner>`
+3. `/world setspawn` an der Stelle, an der neue Spieler erscheinen sollen.
+4. `/setup` öffnen und alle **roten** Einträge setzen:
+   - **Allgemein:** `Spawn`
+   - **NPCs:** Coinshop, Selbsthilfezentrale, MlgWars, Bingo, BedWars, ForceItemBattle, Keksturm (sie erscheinen sofort)
+   - **Navigator-Ziele:** wohin der Kompass teleportiert
+   - Bedienung: Linksklick setzt, Rechtsklick teleportiert, Shift-Rechtsklick entfernt.
+   - „Markierungen“ zeigt alle Positionen schwebend an, der rote/grüne Knopf listet, was noch fehlt.
+5. Die Lobby-Welt muss beim Start geladen sein. Wenn sie nicht die Hauptwelt ist, `/world autoload lobby an` (Standard bei `create`/`load`).
+6. **Ins Template zurückkopieren** (Welt, `plugins/CrimxLobby/spawns.yml`, `plugins/CrimxUtils/worlds.yml`):
+   *`service Lobby-1 copy`*
+7. Service neu starten und prüfen: Spawn, NPCs, Navigator, Scoreboard.
+
+---
+
+## 7. Spielserver einrichten
+
+Für jedes Spiel gilt derselbe Ablauf:
+
+1. **Template** des Tasks befüllen (Plugins siehe Tabelle in Abschnitt 0, plus Config aus Schritt 4).
+2. **Config** des Spiels prüfen (`plugins/<Spiel>/config.yml`, `lobby-task: Lobby`).
+3. In der Lobby **`/setupserver <spiel>`** (`crimxlobby.setupserver`).
+   - Es startet ein Service desselben Tasks im Setup-Modus, und du wirst automatisch verbunden.
+   - Der QuickJoin nutzt diesen Server nie.
+   - Leer beendet er sich nach `setup-idle-minutes`.
+4. **Wartelobby** einrichten (eigene Welt im Template) und Maps einrichten (siehe unten).
+5. Wartelobby-Welt, `plugins/<Spiel>/spawns.yml` und ggf. `plugins/CrimxUtils/worlds.yml` **ins Template kopieren** (*`service <Name> copy`*).
+   - Maps von MlgWars, BedWars und Keksturm liegen in MongoDB und müssen nicht kopiert werden.
+6. In der Lobby über den NPC eine Runde testen.
+
+**Map-Ordner zum Importieren:** Lege die alten Weltordner vor `/setupserver` in das Template des Spiels oder kopiere sie in den laufenden Setup-Service. Nach dem Import liegen sie in MongoDB und können wieder raus.
+
+### 7.1 MlgWars (AdvancedSlimePaper)
+
+- Plugins: `CrimxAPI`, `CrimxUtils`, `MlgWars`, LibsDisguises, FastAsyncWorldEdit, LuckPerms.
+- `/setupserver mlgwars` startet mit aktivem `/setup`-Modus.
+- Wartelobby: `/setup setlobby`, `/setup settop <1-3>` (Top-3-NPCs).
+- Maps:
+  - `/setup import <ordner> <map> <größe>` übernimmt einen Weltordner nach MongoDB.
+  - `/setup migrate` übernimmt alle alten `plugins/MlgWars/maps/*.yml` samt Weltordnern.
+  - `/setup create`, `/setup edit <map>` und darin `setspawn`, `setspectator`, `setloc loc1|loc2`, `setmiddle middle1|middle2`.
+  - `/setup list` zeigt die Maps; unvollständige werden nie gespielt.
+- Config: `forcemap.allow-smaller-maps`, `map-vote.options`.
+
+### 7.2 Bingo (Paper)
+
+- Plugins: `CrimxAPI`, `CrimxUtils`, `Bingo`, LuckPerms.
+- Die Spielwelt wird bei jedem Start neu generiert. Der Server ist erst betretbar, wenn sie fertig ist.
+- Wartelobby: `/setup setlobby`, `/setup settop <1-3>`.
+- Beim ersten Start lädt Bingo die Item-Texturen nach `plugins/Bingo/textures/<version>/`. **Diesen Ordner ins Template kopieren**, sonst lädt jeder Service sie neu.
+- Config: `default-size` (wenn die Lobby keine Größe mitgibt), `world`, `events`, `coins`.
+
+### 7.3 BedWars (AdvancedSlimePaper)
+
+- Plugins: `CrimxAPI`, `CrimxUtils`, `BedWars`, LuckPerms.
+- `/setupserver bedwars` startet als Setup-Server; alternativ `setup-server: true` in der Config.
+- Wartelobby: `/bw setup lobby`, `/bw setup top <1-3>`.
+- Maps:
+  1. `/bw setup import <ordner> <map>` (Weltordner nach MongoDB)
+  2. `/bw setup create <map> <modus>` (oder `edit <map>`)
+  3. Mit den Hotbar-Werkzeugen Spielbereich, Spawns, Betten, Shops und Spawner setzen. `/bw setup team <farbe|global>`, `spec`, `builder <name>`, `undo`, `info` helfen dabei.
+  4. `/bw setup save`: Nur vollständige Maps werden für Spielserver freigegeben.
+- Config: `default-mode`, `lobby-countdown`, `map-vote.options`, `coins`.
+
+### 7.4 ForceItemBattle (Paper, Paper-Plugin)
+
+- Plugins: `CrimxAPI`, `CrimxUtils`, `ForceItemBattle`, LuckPerms.
+- Das Template enthält die **Wartelobby-Welt**, aber **nicht** `world`, `world_nether`, `world_the_end`. Die Spielwelt wird bei jedem Start mit kleineren Biomen (`world.biome-size`) neu erzeugt.
+- Wartelobby: `/setup`, `/setup setlobby`, `/setup settop <1-3>`.
+- Config:
+  - `default-size`
+  - `duration.options` (Voting der Spielzeit)
+  - `jokers`
+  - `resource-pack.url`/`sha1` (zeigt auf das Pack des alten Repos, Release 1.2.0)
+- Eigene Größen startet ein Admin in der Lobby mit `/forceitembattle <Teams> <Spieler>`.
+
+### 7.5 Keksturm (AdvancedSlimePaper)
+
+- Plugins: `CrimxAPI`, `CrimxUtils`, `Keksturm`, LuckPerms.
+- `/setupserver keksturm` startet als Setup-Server; alternativ `setup-server: true`.
+- Wartelobby: `/kt setup lobby`, `/kt setup top <1-3>`.
+- **Maschinen** einmalig (auf einer beliebigen Map):
+  1. Maschine bauen.
+  2. Mit dem Auswahl-Werkzeug markieren.
+  3. `/kt setup machine <typ>`.
+- **Maps:**
+  1. `/kt setup import <ordner> <map>`
+  2. `/kt setup create <map> <variante>` (oder `edit <map>`)
+  3. Mit der Hotbar setzen:
+     - Auswahl: Ecken setzen, mit Sneak-Rechtsklick als Spielbereich, Mitte, Regenbereich, Maschinenfläche oder Maschine verwenden
+     - Spawn, NPC, Lehrling, Spectator, Anzeige, Team wechseln
+  4. Turm: Blöcke mit dem Markierungsblock (`setup.tower-marker`) bauen und einen davon mit dem Turm-Werkzeug abbauen. Alle Türme brauchen gleich viele Blöcke.
+  5. `/kt setup info` zeigt, was fehlt. Mit `/kt setup save` wird die Map gespeichert, freigegeben werden nur vollständige.
+- Config: alle Zahlen (Preise, Maschinen, Upgrades, Regen, Tipps). Als Annahme markierte Werte noch prüfen.
+
+---
+
+## 8. Nick-System und Skin-Pool
+
+1. Spieler mit `crimxapi.nick` sehen in der Lobby auf Slot 4 „Auto-Nick“. Ist er an, bekommen sie auf jedem Spielserver einen generierten Namen und einen Skin aus dem Pool.
+2. Skin-Pool füllen (`crimxapi.nick.admin`), auf einem beliebigen Server:
+   ```
+   /nickskin add <spieler>     Skin eines Online-Spielers oder per Name nachschlagen
+   /nickskin count
+   /nickskin clear
+   ```
+   Ohne Skins im Pool bekommen genickte Spieler den Standardskin.
+3. `crimxapi.nick.see` sieht den echten Rang und Namen; `/nicklist` zeigt genickte Spieler.
+
+---
+
+## 9. Permissions (Vorschlag)
+
+| Permission | Wofür | Vorschlag |
+|---|---|---|
+| `crimxapi.nick` | Auto-Nick in Spielen | vip |
+| `crimxapi.nick.see` | echte Namen genickter Spieler, `/nicklist` | admin |
+| `crimxapi.nick.admin` | `/nickskin` | admin |
+| `crimxapi.coins` | `/coins` für andere | admin |
+| `crimxapi.joinme.bypass` | `/joinme` ohne Wartezeit | vip |
+| `crimxapi.friend.forcejump` | zu Freunden springen trotz Einstellung | admin |
+| `crimxapi.cosmetic.debug` | `/cosmeticdebug` | admin |
+| `crimxlobby.vip` | VIP-Sichtbarkeit beim Player-Hider | vip |
+| `crimxlobby.build` | `/build` | builder |
+| `crimxlobby.setup` | `/setup` der Lobby | admin |
+| `crimxlobby.setupserver` | `/setupserver` | admin, builder |
+| `crimxlobby.forceitembattle.custom` | eigene FIB-Größen | admin |
+| `crimxutils.world` | `/world` | admin, builder |
+| `bedwars.mapvote`, `keksturm.mapvote`, `mlgwars.mapvote` | Map-Voting in der Wartelobby | vip |
+| `bedwars.forcemap`, `keksturm.forcemap`, `mlgwars.forcemap` | Forcemap | admin |
+| `bedwars.start`, `bingo.start`, `forceitembattle.start`, `keksturm.start`, `mlgwars.start` | `/start` | vip oder admin |
+| `bedwars.setup`, `bingo.setup`, `forceitembattle.setup`, `keksturm.setup`, `mlgwars.setup` | Setup der Spiele | builder |
+| `bingo.settings`, `bingo.force`, `bingo.skipitem` | Bingo-Einstellungen | admin |
+| `forceitembattle.settings`, `forceitembattle.force` | FIB-Einstellungen, Spielzeit festlegen | admin |
+| `mlgwars.kits` | alle Kits | admin |
+| `mlgwars.forcemode`, `mlgwars.multiplier` | Modus und Item-Multiplikator | admin |
+| `keksturm.addcookies` | Test-Cookies | admin |
+
+---
+
+## 10. Inbetriebnahme und Test
+
+1. Wartungsmodus an. Proxy und eine Lobby laufen, alle Spiel-Tasks stehen auf `minServiceCount 0`.
+2. In der Lobby einen NPC anklicken → Linksklick (Schnellsuche):
+   - In der Actionbar erscheint „Warteschlange ● … ● 1 wartend ● 0:03“.
+   - Nach kurzer Zeit startet ein Service des Tasks, und du wirst verbunden.
+3. Rechtsklick auf eine Variante → Serverliste:
+   - grün = offen, beitreten
+   - orange = läuft, zuschauen
+   - grau = startet
+4. Mit einem zweiten Account in einer Party testen: Nur der Leader sucht, das Mitglied wird nachgezogen.
+5. Leeren Spielserver verlassen → er beendet sich nach `game-idle-minutes`.
+6. Nick testen: Auto-Nick an, Spiel betreten → „Dein Nickname ● …“.
+7. Wartungsmodus aus.
+
+### Häufige Fehler
+
+| Problem | Ursache |
+|---|---|
+| Keine Server starten | Task-Name in `CrimxLobby/config.yml` stimmt nicht, oder der Task ist im Wartungsmodus |
+| Spielserver bleibt „startet“ | MlgWars, BedWars und Keksturm finden keine vollständige Map des Modus. Bingo und FIB generieren noch. Log prüfen |
+| Wartelobby-Position nach Neustart weg | `spawns.yml` nicht ins Template kopiert |
+| Void-Welt generiert plötzlich Landschaft | Welt ohne CrimxUtils geladen. CrimxUtils fehlt im Template oder die Welt steht nicht in `worlds.yml` |
+| Ränge unterschiedlich | LuckPerms nutzt nicht überall dieselbe Datenbank |
+| „Die Map wird noch geladen“ beim Join | normal direkt nach dem Start; der Server meldet sich erst danach als betretbar |

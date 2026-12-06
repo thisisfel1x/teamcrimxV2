@@ -1,6 +1,6 @@
 # teamcrimxV2
 
-Aufbau, Code-Stil und Nachrichtenformat stehen in [CLAUDE.md](CLAUDE.md).
+Aufbau, Code-Stil und Nachrichtenformat stehen in [CLAUDE.md](CLAUDE.md), die Einrichtung von CloudNet und allen Plugins Schritt für Schritt in [SETUP.md](SETUP.md).
 
 Minecraft-Minigames-Netzwerk für Paper 26.3 (Java 25) auf CloudNet v4 (4.0.0-RC17).
 

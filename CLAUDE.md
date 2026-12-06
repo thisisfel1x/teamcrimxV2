@@ -249,6 +249,9 @@ Strings werden in der Grundfarbe gesetzt, Components behalten ihre eigene Farbe.
 
 ## Server-Setup (Kurzfassung)
 
+Die ausführliche Anleitung (CloudNet-Tasks, Templates, LuckPerms, jedes Plugin, Permissions, Tests) steht in `SETUP.md`; bei Änderungen an Configs, Befehlen oder Permissions dort mitpflegen.
+
+
 - Jeder Paper-Server: `CrimxAPI-*.jar`, CloudNet-Bridge, LuckPerms.
 - MlgWars: **AdvancedSlimePaper** statt Paper, dazu LibsDisguises und FastAsyncWorldEdit. Maps: `/setup`, dann `/setup import <ordner> <map> <größe>` oder `/setup migrate` (übernimmt die alten `plugins/MlgWars/maps/*.yml` samt Weltordnern), Positionen mit `/setup edit <map>` und `setspawn`/`setspectator`/`setloc`/`setmiddle`.
 - BedWars: **AdvancedSlimePaper** statt Paper (CrimxAPI-Plugin läuft dort unverändert), dazu `BedWars-*.jar`. Ein eigener Setup-Server (`setup-server: true` in `plugins/BedWars/config.yml`) zum Einrichten der Maps.
