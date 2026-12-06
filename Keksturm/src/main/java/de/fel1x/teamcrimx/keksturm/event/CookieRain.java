@@ -1,5 +1,6 @@
 package de.fel1x.teamcrimx.keksturm.event;
 
+import de.fel1x.teamcrimx.keksturm.KtMatch;
 import de.fel1x.teamcrimx.crimxapi.text.Messages;
 import de.fel1x.teamcrimx.crimxpaper.world.Region;
 import de.fel1x.teamcrimx.keksturm.Keksturm;
@@ -7,7 +8,6 @@ import de.fel1x.teamcrimx.keksturm.config.KtConfig;
 import de.fel1x.teamcrimx.keksturm.economy.CookieItems;
 import de.fel1x.teamcrimx.keksturm.game.KtGame;
 import de.fel1x.teamcrimx.keksturm.util.Effects;
-import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
@@ -31,7 +31,7 @@ public final class CookieRain {
     private static final int SEARCH_ATTEMPTS = 30;
     private static final double SPREAD = 3;
 
-    private final Keksturm plugin;
+    private final KtMatch match;
     private final KtConfig config;
     /** cookie items of a rain, for the progress */
     private final Set<UUID> rainItems = new HashSet<>();
@@ -40,9 +40,9 @@ public final class CookieRain {
     private int perSecond;
     private @Nullable Location location;
 
-    public CookieRain(Keksturm plugin) {
-        this.plugin = plugin;
-        this.config = plugin.getKtConfig();
+    public CookieRain(KtMatch match) {
+        this.match = match;
+        this.config = match.getKtConfig();
         this.scheduleNext();
     }
 
@@ -64,7 +64,7 @@ public final class CookieRain {
         this.scheduleNext();
         Location target = this.findLocation(game);
         if (target == null) {
-            this.plugin.getLogger().warning("No place for a cookie rain found - check the rain areas of " + game.getArena().getName());
+            this.match.getLogger().warning("No place for a cookie rain found - check the rain areas of " + game.getArena().getName());
             return;
         }
         int[] amount = this.config.getRainAmount(game.getArena().getVariant());
@@ -73,7 +73,7 @@ public final class CookieRain {
         this.location = target;
         this.remaining = duration;
         this.perSecond = Math.max(1, total / duration);
-        Bukkit.broadcast(Messages.info(Keksturm.PREFIX, "Ein ", Messages.hl("Cookie-Regen"), " beginnt bei ",
+        this.match.broadcast(Messages.info(Keksturm.PREFIX, "Ein ", Messages.hl("Cookie-Regen"), " beginnt bei ",
                 Messages.hl(target.getBlockX() + ", " + target.getBlockZ())));
         game.getWorld().playSound(target, Sound.WEATHER_RAIN_ABOVE, 3f, 1.2f);
     }

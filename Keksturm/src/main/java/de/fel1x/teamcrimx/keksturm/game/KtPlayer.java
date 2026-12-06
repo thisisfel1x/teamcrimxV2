@@ -43,6 +43,7 @@ public final class KtPlayer {
     private long towerTeleportReady;
     private long guardSpottedSince;
     private @Nullable BukkitTask teleport;
+    private boolean present = true;
 
     public KtPlayer(Player player) {
         this.uniqueId = player.getUniqueId();
@@ -57,9 +58,17 @@ public final class KtPlayer {
         return this.name;
     }
 
-    /** @return the Bukkit player, {@code null} while offline */
+    /** @return the Bukkit player, {@code null} while offline or outside the match */
     public @Nullable Player getPlayer() {
-        return Bukkit.getPlayer(this.uniqueId);
+        return this.present ? Bukkit.getPlayer(this.uniqueId) : null;
+    }
+
+    /**
+     * Marks whether the player is in the match. A player who left can be online in another match of
+     * the same server, so being online is not enough.
+     */
+    public void setPresent(boolean present) {
+        this.present = present;
     }
 
     public @Nullable KtTeam getTeam() {

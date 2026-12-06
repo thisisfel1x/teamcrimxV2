@@ -1,17 +1,18 @@
 package de.fel1x.teamcrimx.keksturm.timer;
 
 import de.fel1x.teamcrimx.crimxapi.text.Messages;
-import de.fel1x.teamcrimx.crimxpaper.game.timer.GameTimer;
+import de.fel1x.teamcrimx.crimxpaper.game.match.MatchTimer;
 import de.fel1x.teamcrimx.keksturm.Keksturm;
+import de.fel1x.teamcrimx.keksturm.KtMatch;
 import de.fel1x.teamcrimx.keksturm.game.Gamestate;
-import org.bukkit.Bukkit;
 import org.bukkit.Sound;
+import org.bukkit.entity.Player;
 
 /**
- * Countdown until the round starts. Shortened to {@link #FULL_COUNTDOWN} once the server is full;
+ * Countdown until the round starts. Shortened to {@link #FULL_COUNTDOWN} once the match is full;
  * teams and the map are locked in the last seconds.
  */
-public class LobbyTimer extends GameTimer<Keksturm, Gamestate> {
+public class LobbyTimer extends MatchTimer<KtMatch, Gamestate> {
 
     public static final int FULL_COUNTDOWN = 10;
     public static final int LOCK_SECONDS = 5;
@@ -19,8 +20,8 @@ public class LobbyTimer extends GameTimer<Keksturm, Gamestate> {
     private final int total;
     private int countdown;
 
-    public LobbyTimer(Keksturm plugin, int countdown) {
-        super(plugin, Gamestate.LOBBY);
+    public LobbyTimer(KtMatch match, int countdown) {
+        super(match, Gamestate.LOBBY);
         this.total = countdown;
         this.countdown = countdown;
     }
@@ -35,37 +36,37 @@ public class LobbyTimer extends GameTimer<Keksturm, Gamestate> {
 
     @Override
     protected void tick() {
-        this.plugin.getLobbyTips().tick(this.plugin.getGame());
+        this.match.getLobbyTips().tick(this.match.getGame());
         // the vote ends before the teams are locked, also if the countdown was shortened
         if (this.countdown <= FULL_COUNTDOWN) {
-            this.plugin.finishMapVote();
+            this.match.finishMapVote();
         }
         if (this.countdown <= 0) {
             // a forced map is still loading - the round starts as soon as it is there
-            if (this.plugin.isMapLoading()) {
+            if (this.match.isMapLoading()) {
                 return;
             }
-            this.plugin.startRound();
+            this.match.startRound();
             return;
         }
         if (this.countdown % 10 == 0 || this.countdown <= 5) {
-            Bukkit.broadcast(Messages.info(Keksturm.PREFIX, "Die Runde startet in ", seconds(this.countdown)));
-            playSound(Sound.BLOCK_NOTE_BLOCK_BASS, 1.5f);
+            this.match.broadcast(Messages.info(Keksturm.PREFIX, "Die Runde startet in ", seconds(this.countdown)));
+            this.playSound(Sound.BLOCK_NOTE_BLOCK_BASS, 1.5f);
         }
 
         float progress = Math.min(1f, (float) this.countdown / this.total);
-        Bukkit.getOnlinePlayers().forEach(player -> {
+        for (Player player : this.match.members()) {
             player.setLevel(this.countdown);
             player.setExp(progress);
-        });
+        }
         this.countdown--;
     }
 
     @Override
     protected void onStop() {
-        Bukkit.getOnlinePlayers().forEach(player -> {
+        for (Player player : this.match.members()) {
             player.setLevel(0);
             player.setExp(0);
-        });
+        }
     }
 }

@@ -3,6 +3,7 @@ package de.fel1x.teamcrimx.keksturm.command;
 import de.fel1x.teamcrimx.crimxapi.text.Messages;
 import de.fel1x.teamcrimx.crimxpaper.util.Tasks;
 import de.fel1x.teamcrimx.keksturm.Keksturm;
+import de.fel1x.teamcrimx.keksturm.KtMatch;
 import de.fel1x.teamcrimx.keksturm.arena.Variant;
 import de.fel1x.teamcrimx.keksturm.game.TeamColor;
 import de.fel1x.teamcrimx.keksturm.machine.MachineType;
@@ -43,7 +44,7 @@ public class KeksturmCommand implements TabExecutor {
     private static final String PERMISSION = "keksturm.setup";
     private static final List<String> MAP_COMMANDS = List.of("import", "create", "edit", "team", "builder", "machine", "undo",
             "info", "save", "leave", "list");
-    private static final List<String> LOBBY_COMMANDS = List.of("lobby", "top");
+    private static final List<String> LOBBY_COMMANDS = List.of("lobby", "top", "lobbyimport");
 
     private final Keksturm plugin;
 
@@ -160,20 +161,50 @@ public class KeksturmCommand implements TabExecutor {
     }
 
     private void lobby(Player player, String sub, String[] args) {
-        if (!this.plugin.isSetupServer() && !this.plugin.getGamestate().isLobbyPhase()) {
-            player.sendMessage(Messages.error(Keksturm.PREFIX, "Die Wartelobby kann nur vor der Runde eingerichtet werden"));
+        if (sub.equals("lobbyimport")) {
+            this.importLobby(player);
             return;
+        }
+        String worldName = player.getWorld().getName();
+        if (!this.plugin.isSetupServer()) {
+            // in a match the player stands in a copy of the lobby world
+            KtMatch match = this.plugin.getMatch(player);
+            if (match == null || !match.getGamestate().isLobbyPhase() || this.plugin.getWaitingLobby().getWorldName() == null) {
+                player.sendMessage(Messages.error(Keksturm.PREFIX, "Die Wartelobby kann nur vor der Runde in der Wartelobby eingerichtet werden"));
+                return;
+            }
+            worldName = this.plugin.getWaitingLobby().getWorldName();
         }
         String key = sub.equals("lobby") ? "lobby" : args.length == 1 && List.of("1", "2", "3").contains(args[0]) ? "TOP" + args[0] : null;
         if (key == null) {
             player.sendMessage(Messages.error(Keksturm.PREFIX, "Nutzung: /kt setup <lobby|top 1-3>"));
             return;
         }
-        if (this.plugin.getWaitingLobby().saveLocation(key, player.getLocation())) {
-            player.sendMessage(Messages.info(Keksturm.PREFIX, Messages.hl(key), " wurde gesetzt, wirksam nach einem Neustart"));
+        if (this.plugin.getWaitingLobby().saveLocation(key, player.getLocation(), worldName)) {
+            player.sendMessage(Messages.info(Keksturm.PREFIX, Messages.hl(key), " wurde gesetzt, wirksam für neue Matches nach einem Neustart"));
         } else {
             player.sendMessage(Messages.error(Keksturm.PREFIX, "Die Position konnte nicht gespeichert werden"));
         }
+    }
+
+    /**
+     * Saves the lobby world (if loaded) and stores it in the database for the waiting lobbies of the
+     * matches. Done on the setup server after building or moving the lobby.
+     */
+    private void importLobby(Player player) {
+        String worldName = this.plugin.getWaitingLobby().getWorldName();
+        if (worldName == null) {
+            player.sendMessage(Messages.error(Keksturm.PREFIX, "Setze zuerst den Spawn der Wartelobby mit ", Messages.hl("/kt setup lobby")));
+            return;
+        }
+        org.bukkit.World world = org.bukkit.Bukkit.getWorld(worldName);
+        if (world != null) {
+            world.save();
+        }
+        player.sendMessage(Messages.info(Keksturm.PREFIX, "Die Wartelobby ", Messages.hl(worldName), " wird übernommen"));
+        Tasks.async(() -> this.plugin.getLobbies().importFolder(), imported -> player.sendMessage(imported
+                ? Messages.success(Keksturm.PREFIX, "Die Wartelobby wurde übernommen, neue Matches nutzen sie")
+                : Messages.error(Keksturm.PREFIX, "Die Wartelobby konnte nicht übernommen werden")));
     }
 
     private static String variants() {

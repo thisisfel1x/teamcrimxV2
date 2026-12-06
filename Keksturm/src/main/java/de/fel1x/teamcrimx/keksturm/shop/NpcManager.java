@@ -1,7 +1,7 @@
 package de.fel1x.teamcrimx.keksturm.shop;
 
+import de.fel1x.teamcrimx.keksturm.KtMatch;
 import de.fel1x.teamcrimx.crimxpaper.world.Position;
-import de.fel1x.teamcrimx.keksturm.Keksturm;
 import de.fel1x.teamcrimx.keksturm.arena.NpcType;
 import de.fel1x.teamcrimx.keksturm.game.KtGame;
 import de.fel1x.teamcrimx.keksturm.game.KtTeam;
@@ -30,9 +30,9 @@ public final class NpcManager {
     private final NamespacedKey teamKey;
     private final List<Entity> entities = new ArrayList<>();
 
-    public NpcManager(Keksturm plugin) {
-        this.typeKey = new NamespacedKey(plugin, "kt_npc");
-        this.teamKey = new NamespacedKey(plugin, "kt_npc_team");
+    public NpcManager(KtMatch match) {
+        this.typeKey = new NamespacedKey(match.getPlugin(), "kt_npc");
+        this.teamKey = new NamespacedKey(match.getPlugin(), "kt_npc_team");
     }
 
     public void spawn(KtGame game) {

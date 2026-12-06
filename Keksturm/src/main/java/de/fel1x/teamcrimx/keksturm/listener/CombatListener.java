@@ -2,6 +2,7 @@ package de.fel1x.teamcrimx.keksturm.listener;
 
 import de.fel1x.teamcrimx.crimxpaper.world.Region;
 import de.fel1x.teamcrimx.keksturm.Keksturm;
+import de.fel1x.teamcrimx.keksturm.KtMatch;
 import de.fel1x.teamcrimx.keksturm.config.KtConfig;
 import de.fel1x.teamcrimx.keksturm.economy.CookieItems;
 import de.fel1x.teamcrimx.keksturm.game.Gamestate;
@@ -46,24 +47,28 @@ public class CombatListener implements Listener {
     @EventHandler(priority = EventPriority.LOW)
     public void on(EntityDamageEvent event) {
         Entity entity = event.getEntity();
-        if (this.plugin.getNpcs().isNpc(entity)) {
+        KtMatch match = this.plugin.getMatch(entity);
+        if (match != null && match.getNpcs().isNpc(entity)) {
             event.setCancelled(true);
             return;
         }
         if (!(entity instanceof Player player)) {
             return;
         }
-        KtGame game = this.plugin.getGame();
+        match = this.plugin.getMatch(player);
+        if (match == null || match.getGameOrNull() == null) {
+            // on the way into a match or back to the lobby
+            event.setCancelled(true);
+            return;
+        }
+        KtGame game = match.getGame();
         KtPlayer ktPlayer = game.get(player);
-        if (this.plugin.getGamestate() != Gamestate.INGAME || ktPlayer == null || !game.isPlaying(player)) {
+        if (match.getGamestate() != Gamestate.INGAME || ktPlayer == null || !game.isPlaying(player)) {
             event.setCancelled(true);
             // somebody fell out of the waiting lobby
             if (event.getCause() == EntityDamageEvent.DamageCause.VOID) {
-                Location spawn = this.plugin.getGamestate().isLobbyPhase() ? this.plugin.getWaitingLobby().getSpawn()
-                        : this.plugin.getSpectatorSpawn();
-                if (spawn != null) {
-                    player.teleportAsync(spawn);
-                }
+                Location spectator = match.getSpectatorSpawn();
+                player.teleportAsync(match.getGamestate().isLobbyPhase() || spectator == null ? match.getLobbySpawn() : spectator);
             }
             return;
         }
@@ -80,11 +85,16 @@ public class CombatListener implements Listener {
         if (!(event.getEntity() instanceof Player victim)) {
             return;
         }
-        KtGame game = this.plugin.getGame();
         Player attacker = this.resolveAttacker(event.getDamageSource().getCausingEntity(), event.getDamager());
         if (attacker == null || attacker == victim) {
             return;
         }
+        KtMatch match = this.plugin.getMatch(victim);
+        if (match == null || match != this.plugin.getMatch(attacker) || match.getGameOrNull() == null) {
+            event.setCancelled(true);
+            return;
+        }
+        KtGame game = match.getGame();
         KtTeam attackerTeam = game.getTeam(attacker);
         KtTeam victimTeam = game.getTeam(victim);
         KtPlayer victimPlayer = game.get(victim);
@@ -139,7 +149,8 @@ public class CombatListener implements Listener {
         event.setDroppedExp(0);
         event.setKeepInventory(true);
         event.setKeepLevel(true);
-        if (this.plugin.getGamestate() != Gamestate.INGAME || !this.plugin.getGame().isPlaying(player)) {
+        KtMatch match = this.plugin.getMatch(player);
+        if (match == null || match.getGamestate() != Gamestate.INGAME || !match.getGame().isPlaying(player)) {
             return;
         }
 
@@ -157,44 +168,54 @@ public class CombatListener implements Listener {
             drop -= stack;
         }
 
-        KtPlayer ktPlayer = this.plugin.getGame().get(player);
+        KtPlayer ktPlayer = match.getGame().get(player);
         Player killer = player.getKiller();
         if (killer == null && ktPlayer != null) {
             UUID damager = ktPlayer.getRecentDamager(Keksturm.COMBAT_TAG_MILLIS);
             killer = damager != null ? Bukkit.getPlayer(damager) : null;
         }
-        this.plugin.handleDeath(player, killer);
+        match.handleDeath(player, killer);
     }
 
     // players of a team respawn in their base, everybody else watches
     @EventHandler
     public void on(PlayerRespawnEvent event) {
         Player player = event.getPlayer();
-        KtGame game = this.plugin.getGame();
+        KtMatch match = this.plugin.getMatch(player);
+        if (match == null || match.getGameOrNull() == null) {
+            return;
+        }
+        KtGame game = match.getGame();
         KtTeam team = game.getTeam(player);
-        if (this.plugin.getGamestate() == Gamestate.INGAME && team != null) {
-            event.setRespawnLocation(this.plugin.getSpawn(team));
+        if (match.getGamestate() == Gamestate.INGAME && team != null) {
+            event.setRespawnLocation(match.getSpawn(team));
             KtPlayer ktPlayer = game.get(player);
             if (ktPlayer != null) {
                 ktPlayer.setSpawnProtection(this.config.getSpawnProtectionMillis());
             }
-            Bukkit.getScheduler().runTask(this.plugin, () -> this.plugin.getUpgradeEffects().applyItems(player, team));
+            match.tasks().run(() -> {
+                if (match.contains(player)) {
+                    match.getUpgradeEffects().applyItems(player, team);
+                }
+            });
             return;
         }
-        Location spectator = this.plugin.getSpectatorSpawn();
-        if (spectator != null) {
-            event.setRespawnLocation(spectator);
-        }
+        Location spectator = match.getSpectatorSpawn();
+        event.setRespawnLocation(spectator != null ? spectator : match.getLobbySpawn());
     }
 
     // below the playable area players die at once instead of falling down to the world bottom
     @EventHandler(ignoreCancelled = true)
     public void on(PlayerMoveEvent event) {
-        if (!event.hasChangedBlock() || this.plugin.getGamestate() != Gamestate.INGAME) {
+        if (!event.hasChangedBlock()) {
             return;
         }
         Player player = event.getPlayer();
-        KtGame game = this.plugin.getGame();
+        KtMatch match = this.plugin.getMatch(player);
+        if (match == null || match.getGamestate() != Gamestate.INGAME || player.getWorld() != match.getGame().getWorld()) {
+            return;
+        }
+        KtGame game = match.getGame();
         Region bounds = game.getArena().getBounds();
         if (bounds == null || event.getTo().getY() >= bounds.min().y()) {
             return;
@@ -204,7 +225,7 @@ public class CombatListener implements Listener {
                 player.setHealth(0);
             }
         } else {
-            Location spectator = this.plugin.getSpectatorSpawn();
+            Location spectator = match.getSpectatorSpawn();
             if (spectator != null && player.getGameMode() != org.bukkit.GameMode.SPECTATOR) {
                 player.teleportAsync(spectator);
             }

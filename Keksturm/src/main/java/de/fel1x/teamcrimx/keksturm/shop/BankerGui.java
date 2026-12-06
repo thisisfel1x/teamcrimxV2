@@ -1,5 +1,6 @@
 package de.fel1x.teamcrimx.keksturm.shop;
 
+import de.fel1x.teamcrimx.keksturm.KtMatch;
 import de.fel1x.teamcrimx.crimxapi.text.Messages;
 import de.fel1x.teamcrimx.crimxapi.text.Prefix;
 import de.fel1x.teamcrimx.crimxpaper.utils.ItemBuilder;
@@ -29,11 +30,11 @@ public final class BankerGui {
     private static final int INFO_SLOT = 13;
     private static final int BLOCKS_SLOT = 15;
 
-    private final Keksturm plugin;
+    private final KtMatch match;
     private final Map<UUID, Gui> guis = new HashMap<>();
 
-    public BankerGui(Keksturm plugin) {
-        this.plugin = plugin;
+    public BankerGui(KtMatch match) {
+        this.match = match;
     }
 
     public void open(Player player, KtTeam team) {
@@ -67,7 +68,7 @@ public final class BankerGui {
         gui.updateItem(BLOCKS_SLOT, new GuiItem(new ItemBuilder(CookieItems.getBlockMaterial())
                 .setName(Messages.itemName("Cookie-Blöcke einzahlen", NamedTextColor.GREEN))
                 .setLore(Messages.join(NamedTextColor.GRAY, "Wert", Prefix.SEPARATOR,
-                                Messages.text(this.plugin.getKtConfig().getCookieBlockValue() + " Cookies pro Block", CookieItems.COOKIE_COLOR)),
+                                Messages.text(this.match.getKtConfig().getCookieBlockValue() + " Cookies pro Block", CookieItems.COOKIE_COLOR)),
                         Messages.join(NamedTextColor.GRAY, "Im Inventar", Prefix.SEPARATOR, Messages.hl(CookieItems.countBlocks(player))))
                 .toItemStack(), event -> {
             this.depositBlocks(player, team);
@@ -89,7 +90,7 @@ public final class BankerGui {
         player.sendMessage(Messages.info(Keksturm.PREFIX, Messages.hl(cookies + " Cookies"), " eingezahlt, auf dem Teamkonto sind nun ",
                 Messages.hl(team.getAccount() + " Cookies")));
         player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_CHIME, 1f, 1.4f);
-        this.plugin.getProgress().add(player, ProgressType.DEPOSIT, cookies);
+        this.match.getProgress().add(player, ProgressType.DEPOSIT, cookies);
     }
 
     private void depositBlocks(Player player, KtTeam team) {
@@ -98,12 +99,12 @@ public final class BankerGui {
             player.sendMessage(Messages.error(Keksturm.PREFIX, "Du hast keine Cookie-Blöcke dabei"));
             return;
         }
-        int cookies = blocks * this.plugin.getKtConfig().getCookieBlockValue();
+        int cookies = blocks * this.match.getKtConfig().getCookieBlockValue();
         CookieItems.removeBlocks(player, blocks);
         team.deposit(cookies);
         player.sendMessage(Messages.info(Keksturm.PREFIX, Messages.hl(blocks), blocks == 1 ? " Cookie-Block" : " Cookie-Blöcke",
                 " für ", Messages.hl(cookies + " Cookies"), " eingezahlt"));
         player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_CHIME, 1f, 1.4f);
-        this.plugin.getProgress().add(player, ProgressType.DEPOSIT, cookies);
+        this.match.getProgress().add(player, ProgressType.DEPOSIT, cookies);
     }
 }

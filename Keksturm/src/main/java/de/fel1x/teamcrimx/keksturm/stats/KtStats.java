@@ -4,6 +4,7 @@ import de.fel1x.teamcrimx.crimxapi.database.MongoDBCollection;
 import de.fel1x.teamcrimx.crimxpaper.game.stats.StatsCommand;
 import de.fel1x.teamcrimx.crimxpaper.game.stats.StatsRepository;
 import de.fel1x.teamcrimx.keksturm.Keksturm;
+import de.fel1x.teamcrimx.keksturm.KtMatch;
 import de.fel1x.teamcrimx.keksturm.game.KtGame;
 import de.fel1x.teamcrimx.keksturm.game.KtPlayer;
 
@@ -28,7 +29,8 @@ public final class KtStats {
 
     public static StatsCommand createCommand(Keksturm plugin) {
         return new StatsCommand(Keksturm.PREFIX, "Keksturm", plugin.getStatsService(), player -> {
-            KtGame game = plugin.getGameOrNull();
+            KtMatch match = plugin.getMatch(player);
+            KtGame game = match != null ? match.getGameOrNull() : null;
             KtPlayer ktPlayer = game != null ? game.get(player) : null;
             return ktPlayer != null && ktPlayer.isLoaded() ? ktPlayer.getStats() : null;
         }, List.of(

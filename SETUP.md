@@ -274,7 +274,8 @@ Für jedes Spiel gilt derselbe Ablauf:
 
 - Plugins: `CrimxAPI`, `CrimxUtils`, `Keksturm`, LuckPerms.
 - `/setupserver keksturm` startet als Setup-Server; alternativ `setup-server: true`.
-- Wartelobby: `/kt setup lobby`, `/kt setup top <1-3>`.
+- Wartelobby: `/kt setup lobby`, `/kt setup top <1-3>`, danach `/kt setup lobbyimport` (Bucket `keksturm_lobby`; beim ersten Match passiert das automatisch aus dem Ordner aus `spawns.yml`).
+- **Mehrere Runden pro Server** wie bei BedWars (Abschnitt 7.3): Config `matches` (`max: 4`, `recycle-after: 20`, …), `/match`.
 - **Maschinen** einmalig (auf einer beliebigen Map):
   1. Maschine bauen.
   2. Mit dem Auswahl-Werkzeug markieren.
@@ -360,5 +361,5 @@ Für jedes Spiel gilt derselbe Ablauf:
 | Void-Welt generiert plötzlich Landschaft | Welt ohne CrimxUtils geladen. CrimxUtils fehlt im Template oder die Welt steht nicht in `worlds.yml` |
 | Ränge unterschiedlich | LuckPerms nutzt nicht überall dieselbe Datenbank |
 | „Die Map wird noch geladen“ beim Join | normal direkt nach dem Start; der Server meldet sich erst danach als betretbar |
-| BedWars: „Die Runde konnte nicht geladen werden“ | Keine vollständige Map des Modus oder die Wartelobby fehlt (Spawn in `spawns.yml` und Weltordner im Template). Log prüfen |
-| BedWars: Spieler landen nach Rundenende kurz unsichtbar am Spawn der Hauptwelt | normal: Warteraum bis zur Lobby-Weiterleitung; nach 15 s ohne Lobby werden sie gekickt |
+| BedWars/Keksturm: „Die Runde konnte nicht geladen werden“ | Keine vollständige Map des Modus oder die Wartelobby fehlt (Spawn in `spawns.yml` und Weltordner im Template). Log prüfen |
+| BedWars/Keksturm: Spieler landen nach Rundenende kurz unsichtbar am Spawn der Hauptwelt | normal: Warteraum bis zur Lobby-Weiterleitung; nach 15 s ohne Lobby werden sie gekickt |

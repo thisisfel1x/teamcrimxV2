@@ -1,5 +1,6 @@
 package de.fel1x.teamcrimx.keksturm.shop;
 
+import de.fel1x.teamcrimx.keksturm.KtMatch;
 import de.fel1x.teamcrimx.crimxapi.text.Messages;
 import de.fel1x.teamcrimx.crimxapi.text.Prefix;
 import de.fel1x.teamcrimx.crimxpaper.utils.ItemBuilder;
@@ -36,14 +37,14 @@ public final class TraderGui {
     private static final int SELL_SLOT = 8;
     private static final int BULK_AMOUNT = 16;
 
-    private final Keksturm plugin;
+    private final KtMatch match;
     private final KtConfig config;
     private final Map<UUID, Gui> guis = new HashMap<>();
     private final Map<UUID, TraderItem.Category> selected = new HashMap<>();
 
-    public TraderGui(Keksturm plugin) {
-        this.plugin = plugin;
-        this.config = plugin.getKtConfig();
+    public TraderGui(KtMatch match) {
+        this.match = match;
+        this.config = match.getKtConfig();
     }
 
     public void open(Player player, KtTeam team) {
@@ -93,7 +94,7 @@ public final class TraderGui {
     }
 
     private boolean descriptions(Player player) {
-        KtPlayer ktPlayer = this.plugin.getGame().get(player);
+        KtPlayer ktPlayer = this.match.getGame().get(player);
         return ktPlayer == null || ktPlayer.hasDescriptions();
     }
 
@@ -114,7 +115,7 @@ public final class TraderGui {
 
     private ItemStack machineDisplay(KtTeam team, MachineType type, boolean descriptions) {
         KtConfig.MachineSettings settings = this.config.getMachine(type);
-        ItemBuilder builder = new ItemBuilder(this.plugin.getMachineManager().createItem(type));
+        ItemBuilder builder = new ItemBuilder(this.match.getMachineManager().createItem(type));
         if (!descriptions) {
             builder.setLore(List.of());
         }
@@ -146,7 +147,7 @@ public final class TraderGui {
                 CookieItems.give(player, bought.clone());
             }
         }
-        this.plugin.getProgress().add(player, ProgressType.ITEM_BOUGHT, 1);
+        this.match.getProgress().add(player, ProgressType.ITEM_BOUGHT, 1);
     }
 
     private void buyMachine(Gui gui, Player player, KtTeam team, MachineType type) {
@@ -160,9 +161,9 @@ public final class TraderGui {
             return;
         }
         team.addMachineBought(type);
-        CookieItems.give(player, this.plugin.getMachineManager().createItem(type));
+        CookieItems.give(player, this.match.getMachineManager().createItem(type));
         player.sendMessage(Messages.info(Keksturm.PREFIX, "Setze die Maschine mit Rechtsklick auf eine Maschinenfläche deiner Basis"));
-        this.plugin.getProgress().add(player, ProgressType.ITEM_BOUGHT, 1);
+        this.match.getProgress().add(player, ProgressType.ITEM_BOUGHT, 1);
         this.show(gui, player, team, TraderItem.Category.MACHINES);
     }
 

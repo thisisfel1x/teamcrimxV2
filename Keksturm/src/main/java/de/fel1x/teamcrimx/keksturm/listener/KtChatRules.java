@@ -2,7 +2,9 @@ package de.fel1x.teamcrimx.keksturm.listener;
 
 import de.fel1x.teamcrimx.crimxpaper.game.chat.GameChatRules;
 import de.fel1x.teamcrimx.keksturm.Keksturm;
+import de.fel1x.teamcrimx.keksturm.KtMatch;
 import de.fel1x.teamcrimx.keksturm.game.Gamestate;
+import de.fel1x.teamcrimx.keksturm.game.KtGame;
 import de.fel1x.teamcrimx.keksturm.game.KtPlayer;
 import de.fel1x.teamcrimx.keksturm.game.KtTeam;
 import net.kyori.adventure.text.Component;
@@ -27,38 +29,61 @@ public final class KtChatRules implements GameChatRules {
         return Keksturm.PREFIX;
     }
 
+    // every rule asks the match of the player; the match manager limits the receivers to that match
+    private @Nullable KtGame game(Player player) {
+        KtMatch match = this.plugin.getMatch(player);
+        return match != null ? match.getGameOrNull() : null;
+    }
+
     @Override
     public boolean isRunning() {
-        return this.plugin.getGamestate() == Gamestate.INGAME;
+        return false;
     }
 
     @Override
     public boolean isEnding() {
-        return this.plugin.getGamestate() == Gamestate.ENDING;
+        return false;
+    }
+
+    @Override
+    public boolean isRunning(Player player) {
+        KtMatch match = this.plugin.getMatch(player);
+        return match != null && match.getGamestate() == Gamestate.INGAME;
+    }
+
+    @Override
+    public boolean isEnding(Player player) {
+        KtMatch match = this.plugin.getMatch(player);
+        return match != null && match.getGamestate() == Gamestate.ENDING;
     }
 
     @Override
     public boolean isKnown(Player player) {
-        return this.plugin.getGame().get(player) != null;
+        KtGame game = this.game(player);
+        return game != null && game.get(player) != null;
     }
 
     @Override
     public boolean isPlaying(Player player) {
-        return this.plugin.getGame().isPlaying(player);
+        KtGame game = this.game(player);
+        return game != null && game.isPlaying(player);
     }
 
     @Override
     public @Nullable Collection<Player> teamChat(Player player) {
-        if (this.plugin.getVariant().getTeamSize() <= 1) {
+        KtMatch match = this.plugin.getMatch(player);
+        KtGame game = match != null ? match.getGameOrNull() : null;
+        if (game == null || match.getVariant().getTeamSize() <= 1) {
             return null;
         }
-        KtTeam team = this.plugin.getGame().getTeam(player);
+        KtTeam team = game.getTeam(player);
         return team != null ? team.getMembers() : null;
     }
 
     @Override
     public boolean markGoodGame(Player player) {
-        KtPlayer ktPlayer = this.plugin.getGame().get(player);
+        KtGame game = this.game(player);
+        KtPlayer ktPlayer = game != null ? game.get(player) : null;
         if (ktPlayer == null || ktPlayer.hasWrittenGG()) {
             return false;
         }

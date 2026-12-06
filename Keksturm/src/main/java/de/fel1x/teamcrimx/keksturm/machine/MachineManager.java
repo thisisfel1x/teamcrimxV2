@@ -1,11 +1,11 @@
 package de.fel1x.teamcrimx.keksturm.machine;
 
+import de.fel1x.teamcrimx.keksturm.KtMatch;
 import de.fel1x.teamcrimx.crimxapi.text.Messages;
 import de.fel1x.teamcrimx.crimxapi.text.Prefix;
 import de.fel1x.teamcrimx.crimxpaper.utils.ItemBuilder;
 import de.fel1x.teamcrimx.crimxpaper.world.BlockPos;
 import de.fel1x.teamcrimx.crimxpaper.world.Region;
-import de.fel1x.teamcrimx.keksturm.Keksturm;
 import de.fel1x.teamcrimx.keksturm.config.KtConfig;
 import de.fel1x.teamcrimx.keksturm.economy.CookieItems;
 import de.fel1x.teamcrimx.keksturm.game.KtGame;
@@ -49,14 +49,14 @@ public final class MachineManager {
         OVERLAPS
     }
 
-    private final Keksturm plugin;
+    private final KtMatch match;
     private final KtConfig config;
     private final NamespacedKey key;
 
-    public MachineManager(Keksturm plugin) {
-        this.plugin = plugin;
-        this.config = plugin.getKtConfig();
-        this.key = new NamespacedKey(plugin, "kt_machine");
+    public MachineManager(KtMatch match) {
+        this.match = match;
+        this.config = match.getKtConfig();
+        this.key = new NamespacedKey(match.getPlugin(), "kt_machine");
     }
 
     // ---------------------------------------------------------------- items
@@ -95,7 +95,7 @@ public final class MachineManager {
      */
     public PlaceResult place(KtGame game, KtTeam team, MachineType type, Block clicked) {
         World world = game.getWorld();
-        Structure structure = this.plugin.getMachineStructures().get(type);
+        Structure structure = this.match.getMachineStructures().get(type);
         List<PlacedMachine.PendingBlock> blocks = new ArrayList<>();
         BlockVector size;
         if (structure != null && !structure.getPalettes().isEmpty()) {

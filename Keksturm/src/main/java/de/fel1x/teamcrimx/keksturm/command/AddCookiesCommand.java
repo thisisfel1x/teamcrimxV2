@@ -2,6 +2,7 @@ package de.fel1x.teamcrimx.keksturm.command;
 
 import de.fel1x.teamcrimx.crimxapi.text.Messages;
 import de.fel1x.teamcrimx.keksturm.Keksturm;
+import de.fel1x.teamcrimx.keksturm.KtMatch;
 import de.fel1x.teamcrimx.keksturm.economy.CookieItems;
 import de.fel1x.teamcrimx.keksturm.game.Gamestate;
 import org.bukkit.Bukkit;
@@ -29,10 +30,6 @@ public class AddCookiesCommand implements TabExecutor {
 
     @Override
     public boolean onCommand(@NotNull CommandSender sender, @NotNull Command command, @NotNull String label, @NotNull String[] args) {
-        if (this.plugin.getGamestate() != Gamestate.INGAME) {
-            sender.sendMessage(Messages.error(Keksturm.PREFIX, "Cookies gibt es nur während der Runde"));
-            return true;
-        }
         int amount;
         try {
             amount = args.length >= 1 ? Integer.parseInt(args[0]) : -1;
@@ -46,6 +43,11 @@ public class AddCookiesCommand implements TabExecutor {
         Player target = args.length == 2 ? Bukkit.getPlayerExact(args[1]) : sender instanceof Player player ? player : null;
         if (target == null) {
             sender.sendMessage(Messages.error(Keksturm.PREFIX, "Der Spieler ist nicht online"));
+            return true;
+        }
+        KtMatch match = this.plugin.getMatch(target);
+        if (match == null || match.getGamestate() != Gamestate.INGAME) {
+            sender.sendMessage(Messages.error(Keksturm.PREFIX, "Cookies gibt es nur während der Runde"));
             return true;
         }
         CookieItems.giveCookies(target, amount);

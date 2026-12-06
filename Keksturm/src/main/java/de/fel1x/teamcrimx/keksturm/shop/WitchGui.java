@@ -1,5 +1,6 @@
 package de.fel1x.teamcrimx.keksturm.shop;
 
+import de.fel1x.teamcrimx.keksturm.KtMatch;
 import de.fel1x.teamcrimx.crimxapi.text.Messages;
 import de.fel1x.teamcrimx.crimxapi.text.Prefix;
 import de.fel1x.teamcrimx.crimxpaper.utils.ItemBuilder;
@@ -28,14 +29,14 @@ import java.util.UUID;
  */
 public final class WitchGui {
 
-    private final Keksturm plugin;
+    private final KtMatch match;
     private final KtConfig config;
     private final Map<UUID, Gui> guis = new HashMap<>();
     private final Map<UUID, Upgrade.Category> selected = new HashMap<>();
 
-    public WitchGui(Keksturm plugin) {
-        this.plugin = plugin;
-        this.config = plugin.getKtConfig();
+    public WitchGui(KtMatch match) {
+        this.match = match;
+        this.config = match.getKtConfig();
     }
 
     public void open(Player player, KtTeam team) {
@@ -57,7 +58,7 @@ public final class WitchGui {
             gui.updateItem(i, ShopSupport.category(entry.getDisplayName(), entry.getIcon(), entry == category,
                     event -> this.show(gui, player, team, entry)));
         }
-        KtPlayer ktPlayer = this.plugin.getGame().get(player);
+        KtPlayer ktPlayer = this.match.getGame().get(player);
         boolean descriptions = ktPlayer == null || ktPlayer.hasDescriptions();
         int slot = ShopSupport.OFFERS_START;
         for (Upgrade upgrade : Upgrade.values()) {
@@ -102,12 +103,13 @@ public final class WitchGui {
         int level = team.getLevel(upgrade) + 1;
         team.setLevel(upgrade, level);
         for (Player member : team.getMembers()) {
-            this.plugin.getUpgradeEffects().applyItems(member, team);
-            member.sendMessage(Messages.info(Keksturm.PREFIX, player.displayName(), " hat ",
-                    Messages.hl(upgrade.getDisplayName(level)), " gekauft"));
-            member.playSound(member.getLocation(), Sound.BLOCK_ENCHANTMENT_TABLE_USE, 0.8f, 1.2f);
+            this.match.getUpgradeEffects().applyItems(member, team);
         }
-        this.plugin.getProgress().add(player, ProgressType.UPGRADE_BOUGHT, 1);
+        team.audience().sendMessage(Messages.info(Keksturm.PREFIX, player.displayName(), " hat ",
+                Messages.hl(upgrade.getDisplayName(level)), " gekauft"));
+        team.audience().playSound(net.kyori.adventure.sound.Sound.sound(Sound.BLOCK_ENCHANTMENT_TABLE_USE,
+                net.kyori.adventure.sound.Sound.Source.MASTER, 0.8f, 1.2f), net.kyori.adventure.sound.Sound.Emitter.self());
+        this.match.getProgress().add(player, ProgressType.UPGRADE_BOUGHT, 1);
         this.show(gui, player, team, upgrade.getCategory());
     }
 }

@@ -1,6 +1,7 @@
 package de.fel1x.teamcrimx.keksturm.listener;
 
 import de.fel1x.teamcrimx.keksturm.Keksturm;
+import de.fel1x.teamcrimx.keksturm.KtMatch;
 import de.fel1x.teamcrimx.keksturm.game.Gamestate;
 import de.fel1x.teamcrimx.keksturm.item.SpecialItem;
 import org.bukkit.entity.Player;
@@ -37,7 +38,8 @@ public class ProtectionListener implements Listener {
     }
 
     private boolean isPlaying(Player player) {
-        return this.plugin.getGamestate() == Gamestate.INGAME && this.plugin.getGame().isPlaying(player);
+        KtMatch match = this.plugin.getMatch(player);
+        return match != null && match.getGamestate() == Gamestate.INGAME && match.getGame().isPlaying(player);
     }
 
     // no hunger in Keksturm: cookies are money, not food
@@ -80,8 +82,11 @@ public class ProtectionListener implements Listener {
 
     @EventHandler(priority = EventPriority.LOW)
     public void on(InventoryClickEvent event) {
-        if (event.getWhoClicked() instanceof Player player && this.plugin.getGamestate().isLobbyPhase()
-                && event.getClickedInventory() == player.getInventory()) {
+        if (!(event.getWhoClicked() instanceof Player player) || event.getClickedInventory() != player.getInventory()) {
+            return;
+        }
+        KtMatch match = this.plugin.getMatch(player);
+        if (match == null || match.getGamestate().isLobbyPhase() || match.getGamestate() == Gamestate.PREPARING) {
             event.setCancelled(true);
         }
     }
@@ -135,11 +140,13 @@ public class ProtectionListener implements Listener {
         }
     }
 
-    // vanilla drops in the lobby (e.g. from item frames) are not wanted
+    // vanilla drops in the lobby (e.g. from item frames) are not wanted - only items on the map of a round
     @EventHandler
     public void on(ItemSpawnEvent event) {
-        if (this.plugin.getGamestate().isLobbyPhase() && event.getEntity().getWorld() != this.plugin.getGame().getWorld()) {
+        KtMatch match = this.plugin.getMatch(event.getEntity().getWorld());
+        if (match == null || match.getGameOrNull() == null || event.getEntity().getWorld() != match.getGame().getWorld()) {
             event.setCancelled(true);
+            return;
         }
         // the star and the tower teleport never lie around
         SpecialItem special = SpecialItem.of(event.getEntity().getItemStack());

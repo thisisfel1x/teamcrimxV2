@@ -5,8 +5,8 @@
 # true: this server plays no rounds and is only used to set up maps (/kt setup)
 setup-server: false
 
-# Variant used when the server was not started with one by the lobby (6x1, 4x2, 4x3)
-# A random playable map of this variant is loaded from the database
+# Variant of a match created without a variant, e.g. a player connecting directly (6x1, 4x2, 4x3)
+# The quick join of the lobby always sends the variant. Every match loads a random playable map of its variant
 default-variant: 4x2
 
 # Map vote of the waiting lobby (permission keksturm.mapvote): the random map and up to options - 1 others
@@ -16,7 +16,19 @@ map-vote:
 # CloudNet task of the lobby servers players are sent to after a round
 lobby-task: Lobby
 
-# Seconds of the countdown once enough players are online (10 seconds when the server is full)
+# Several rounds (matches) run on one server at the same time
+matches:
+  # Matches at the same time; can be changed while running with /match max <n>
+  max: 4
+  # No new match below this TPS
+  min-tps: 18
+  # The server stops (after its last match) once this many matches were created or it ran this many hours
+  recycle-after: 20
+  recycle-hours: 12
+  # A match without players is closed after this many seconds
+  empty-close-seconds: 60
+
+# Seconds of the countdown once enough players are in the match (10 seconds when the match is full)
 lobby-countdown: 60
 
 # The round ends as a draw after this many minutes

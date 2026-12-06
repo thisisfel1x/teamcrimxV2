@@ -1,8 +1,8 @@
 package de.fel1x.teamcrimx.keksturm.tower;
 
+import de.fel1x.teamcrimx.keksturm.KtMatch;
 import de.fel1x.teamcrimx.crimxpaper.world.BlockPos;
 import de.fel1x.teamcrimx.crimxpaper.world.Position;
-import de.fel1x.teamcrimx.keksturm.Keksturm;
 import de.fel1x.teamcrimx.keksturm.config.KtConfig;
 import de.fel1x.teamcrimx.keksturm.config.Names;
 import de.fel1x.teamcrimx.keksturm.economy.CookieItems;
@@ -29,14 +29,14 @@ import java.util.concurrent.ThreadLocalRandom;
  */
 public final class TowerBuilder {
 
-    private final Keksturm plugin;
+    private final KtMatch match;
     private final KtConfig config;
     private final Map<KtTeam, Villager> apprentices = new HashMap<>();
     private final Map<KtTeam, Integer> cooldowns = new HashMap<>();
 
-    public TowerBuilder(Keksturm plugin) {
-        this.plugin = plugin;
-        this.config = plugin.getKtConfig();
+    public TowerBuilder(KtMatch match) {
+        this.match = match;
+        this.config = match.getKtConfig();
     }
 
     /**
@@ -59,7 +59,7 @@ public final class TowerBuilder {
                 entity.setProfession(Villager.Profession.MASON);
                 entity.customName(Component.text(Names.apprentice(), team.getColor().getTextColor()));
                 entity.setCustomNameVisible(true);
-                this.plugin.getNpcs().mark(entity, team, null);
+                this.match.getNpcs().mark(entity, team, null);
             });
             this.apprentices.put(team, apprentice);
         }
@@ -87,7 +87,7 @@ public final class TowerBuilder {
             int speed = this.config.getEffect("build-speed-percent", team.getLevel(Upgrade.BUILD_SPEED));
             this.cooldowns.put(team, Math.max(1, this.config.getBuildTicks() * (100 - speed) / 100));
             this.buildNext(game, team, tower);
-            if (this.plugin.getGamestate() != Gamestate.INGAME) {
+            if (this.match.getGamestate() != Gamestate.INGAME) {
                 return;
             }
         }
@@ -96,7 +96,7 @@ public final class TowerBuilder {
     private void buildNext(KtGame game, KtTeam team, Tower tower) {
         int index = tower.nextMissing();
         if (index < 0) {
-            this.plugin.finish(team);
+            this.match.finish(team);
             return;
         }
         BlockPos pos = tower.getBlock(index);
@@ -123,7 +123,7 @@ public final class TowerBuilder {
         game.getWorld().playSound(center, Sound.BLOCK_STONE_PLACE, 0.8f, 1.1f);
 
         if (tower.isComplete()) {
-            this.plugin.finish(team);
+            this.match.finish(team);
         }
     }
 

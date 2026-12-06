@@ -3,6 +3,7 @@ package de.fel1x.teamcrimx.keksturm.listener;
 import de.fel1x.teamcrimx.crimxapi.text.Messages;
 import de.fel1x.teamcrimx.crimxpaper.world.BlockPos;
 import de.fel1x.teamcrimx.keksturm.Keksturm;
+import de.fel1x.teamcrimx.keksturm.KtMatch;
 import de.fel1x.teamcrimx.keksturm.config.KtConfig;
 import de.fel1x.teamcrimx.keksturm.economy.CookieItems;
 import de.fel1x.teamcrimx.keksturm.event.ProgressType;
@@ -47,29 +48,34 @@ public class BlockListener implements Listener {
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     public void on(BlockBreakEvent event) {
         Player player = event.getPlayer();
-        KtGame game = this.plugin.getGame();
+        KtMatch match = this.plugin.getMatch(player);
+        if (match == null || match.getGamestate() != Gamestate.INGAME) {
+            event.setCancelled(true);
+            return;
+        }
+        KtGame game = match.getGame();
         KtTeam team = game.getTeam(player);
         Block block = event.getBlock();
-        if (this.plugin.getGamestate() != Gamestate.INGAME || team == null) {
+        if (match.getGamestate() != Gamestate.INGAME || team == null) {
             event.setCancelled(true);
             return;
         }
 
-        if (this.plugin.getGoldBlocks().isGold(game, block)) {
+        if (match.getGoldBlocks().isGold(game, block)) {
             event.setCancelled(true);
-            this.plugin.getGoldBlocks().mine(game, player, team, block);
+            match.getGoldBlocks().mine(game, player, team, block);
             return;
         }
 
         KtTeam owner = game.getTowerOwner(block);
         if (owner != null) {
-            this.breakTower(event, player, team, owner, block);
+            this.breakTower(match, event, player, team, owner, block);
             return;
         }
 
         KtGame.CookieBlock cookieBlock = game.getCookieBlock(block);
         if (cookieBlock != null) {
-            if (this.plugin.getCookieBlocks().breakOwn(game, player, team, block, cookieBlock)) {
+            if (match.getCookieBlocks().breakOwn(game, player, team, block, cookieBlock)) {
                 event.setDropItems(false);
             } else {
                 event.setCancelled(true);
@@ -89,7 +95,7 @@ public class BlockListener implements Listener {
         event.setCancelled(true);
     }
 
-    private void breakTower(BlockBreakEvent event, Player player, KtTeam team, KtTeam owner, Block block) {
+    private void breakTower(KtMatch match, BlockBreakEvent event, Player player, KtTeam team, KtTeam owner, Block block) {
         if (owner == team) {
             event.setCancelled(true);
             player.sendMessage(Messages.error(Keksturm.PREFIX, "Du kannst euren eigenen Turm nicht abbauen"));
@@ -105,21 +111,26 @@ public class BlockListener implements Listener {
         if (owner.has(Upgrade.GUARD)) {
             tower.setLastAttack(System.currentTimeMillis());
         }
-        this.plugin.getProgress().add(player, ProgressType.TOWER_BLOCK_BROKEN, 1);
+        match.getProgress().add(player, ProgressType.TOWER_BLOCK_BROKEN, 1);
     }
 
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     public void on(BlockPlaceEvent event) {
         Player player = event.getPlayer();
-        KtGame game = this.plugin.getGame();
-        KtTeam team = game.getTeam(player);
-        Block block = event.getBlockPlaced();
-        ItemStack item = event.getItemInHand();
-        if (this.plugin.getGamestate() != Gamestate.INGAME || team == null) {
+        KtMatch match = this.plugin.getMatch(player);
+        if (match == null || match.getGamestate() != Gamestate.INGAME) {
             event.setCancelled(true);
             return;
         }
-        if (this.plugin.getMachineManager().getType(item) != null) {
+        KtGame game = match.getGame();
+        KtTeam team = game.getTeam(player);
+        Block block = event.getBlockPlaced();
+        ItemStack item = event.getItemInHand();
+        if (match.getGamestate() != Gamestate.INGAME || team == null) {
+            event.setCancelled(true);
+            return;
+        }
+        if (match.getMachineManager().getType(item) != null) {
             // machines are placed by the interact listener
             event.setCancelled(true);
             return;
@@ -143,9 +154,9 @@ public class BlockListener implements Listener {
         }
 
         game.addPlaced(block);
-        this.plugin.getProgress().add(player, ProgressType.BLOCKS_PLACED, 1);
+        match.getProgress().add(player, ProgressType.BLOCKS_PLACED, 1);
         if (CookieItems.isCookieBlock(item)) {
-            this.plugin.getCookieBlocks().place(game, player, team, block);
+            match.getCookieBlocks().place(game, player, team, block);
             return;
         }
         SpecialItem special = SpecialItem.of(item);
@@ -154,14 +165,14 @@ public class BlockListener implements Listener {
         } else if (special == SpecialItem.TRAP) {
             game.getTraps().put(key(block), team);
         } else if (special == SpecialItem.CLOUD_BLOCK) {
-            this.removeLater(game, block, Material.WHITE_WOOL, this.config.getItemSeconds("cloud-seconds", 8));
+            this.removeLater(match, game, block, Material.WHITE_WOOL, this.config.getItemSeconds("cloud-seconds", 8));
         } else if (block.getType() == Material.COBWEB) {
-            this.removeLater(game, block, Material.COBWEB, this.config.getItemSeconds("cobweb-seconds", 5));
+            this.removeLater(match, game, block, Material.COBWEB, this.config.getItemSeconds("cobweb-seconds", 5));
         }
     }
 
-    private void removeLater(KtGame game, Block block, Material type, int seconds) {
-        this.plugin.getServer().getScheduler().runTaskLater(this.plugin, () -> {
+    private void removeLater(KtMatch match, KtGame game, Block block, Material type, int seconds) {
+        match.tasks().later(() -> {
             if (block.getType() == type && game.isPlaced(block)) {
                 block.setType(Material.AIR);
                 game.removePlaced(block);
@@ -182,21 +193,22 @@ public class BlockListener implements Listener {
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void on(EntityExplodeEvent event) {
         event.setYield(0);
-        this.filterExplosion(event.blockList());
+        this.filterExplosion(event.getEntity().getWorld(), event.blockList());
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void on(BlockExplodeEvent event) {
         event.setYield(0);
-        this.filterExplosion(event.blockList());
+        this.filterExplosion(event.getBlock().getWorld(), event.blockList());
     }
 
-    private void filterExplosion(List<Block> blocks) {
-        if (this.plugin.getGamestate() != Gamestate.INGAME) {
+    private void filterExplosion(org.bukkit.World world, List<Block> blocks) {
+        KtMatch match = this.plugin.getMatch(world);
+        if (match == null || match.getGamestate() != Gamestate.INGAME) {
             blocks.clear();
             return;
         }
-        KtGame game = this.plugin.getGame();
+        KtGame game = match.getGame();
         Iterator<Block> iterator = blocks.iterator();
         while (iterator.hasNext()) {
             Block block = iterator.next();

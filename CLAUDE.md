@@ -106,12 +106,12 @@ Package-Basis: `de.fel1x.teamcrimx.<modul>`.
 
 ### Match-System (mehrere Runden pro Server)
 
-Pilot ist BedWars; Keksturm, MlgWars und Bingo folgen (Pakete in `docs/roadmap/`).
+Umgesetzt für BedWars und Keksturm; MlgWars und Bingo folgen (Pakete in `docs/roadmap/`).
 
 - **CrimxAPI `match`:** `MatchService` (Registry `matches`, Heartbeat 10 s, nach 30 s veraltet), `MatchAssignmentService` (`match_assignments`: Zuweisung vor dem Verbinden, 30 s), `MatchIds` (`counters`), `MatchRouter` (einziger Weg in ein Match; liegt der Spieler schon auf dem Server, geht eine Server-Nachricht `crimx:match-assign` über `NetworkBridge#sendServerMessage` raus), `MatchInfo#ofServer` für Server ohne Matches. Freunde, Party, JoinMe und Lobby-Menüs arbeiten mit Match-IDs.
 - **CrimxPaper `game.match`:** Ein Spiel implementiert `MatchGame<M>` und erzeugt `GameMatch`-Unterklassen; der `MatchManager` (einer pro Server) nimmt Spieler an (Zuweisung → Rejoin → offenes Match → neues Match der `defaultSpec` → Lobby), versteckt Spieler anderer Matches, leitet Chat und Todesmeldungen ins Match, schließt leere Matches, recycelt den Server nach `matches.recycle-after` Matches und veröffentlicht `matches`, `match-capacity`, `match-count`.
 - Spieler ohne Match stehen unsichtbar am Spawn der Hauptwelt (Weg zur Lobby, Kick nach 15 s).
-- In Match-Code nie `Bukkit.broadcast`, `getOnlinePlayers()` oder den Bukkit-Scheduler: `match.audience()`, `members()`, `tasks()`; Timer erben von `MatchTimer`, das Ende ist `MatchEndingTimer` (schließt das Match statt den Server). Quit-Meldungen schickt das Spiel selbst in `onQuit`.
+- In Match-Code nie `Bukkit.broadcast`, `getOnlinePlayers()` oder den Bukkit-Scheduler: `match.audience()`, `members()`, `tasks()`. Meldungen, Titel, Sounds (Adventure `Sound`), Bossbars und Actionbars gehen an ein `Audience` (Match, Team wie `KtTeam#audience()`), nicht per Schleife über Spieler; Timer erben von `MatchTimer`, das Ende ist `MatchEndingTimer` (schließt das Match statt den Server). Quit-Meldungen schickt das Spiel selbst in `onQuit`.
 - Jede Runde hat eigene Welten: Kopie der Wartelobby (`MatchLobbies`, Slime-Welt `lobby` im Bucket `<spiel>_lobby`, beim ersten Mal aus dem Ordner aus `spawns.yml` übernommen) und Kopie der Map; Weltnamen `MatchLobbies.worldName(match, "lobby"|"map")`.
 - `/match list|tp|max|drain|lobby import` (`crimxapi.match.admin`).
 
@@ -159,9 +159,11 @@ Jedes Team bekommt eine eigene zufällige Reihenfolge aller Items aus dem `ItemP
 
 Läuft auf **AdvancedSlimePaper**. Teams sammeln Cookies (Goldblöcke der Mitte, Maschinen, Cookie-Blöcke, Cookie-Regen) und bezahlen damit beim Baumeister Turmblöcke, die ihr Lehrling Block für Block setzt. Wer den Turm als Erstes füllt, gewinnt; nach `max-game-minutes` endet die Runde unentschieden. Spielmodus und Mechaniken sind an ein bekanntes Spielprinzip angelehnt, Namen und Texte sind eigene (NPC-Namen über `names.builder`/`names.apprentice`).
 
-`Keksturm` (Hauptklasse, Spielablauf), `arena` (`ArenaConfig`/`TeamConfig` in `keksturm_arenas`, `Variant` 6x1/4x2/4x3, `NpcType`, `MachineStructures`), `game` (`KtGame` mit gesetzten Blöcken, Cookie-Blöcken, Minen, Fallen, Maschinen; `KtTeam` mit Teamkonto und Upgrades; `KtPlayer` per UUID für Rejoin), `economy` (`CookieItems` per PDC, `Payment`: Inventar oder Teamkonto, nie gemischt, `GoldBlocks`, `CookieBlocks`), `tower` (`Tower`, `TowerBuilder` mit dem Lehrling), `machine` (`MachineManager`, `PlacedMachine`, `MachineType`), `upgrade` (`Upgrade` mit drei Kategorien, `UpgradeEffects`), `shop` (Händler, Hexe, Bankier, Baumeister als Villager/Hexe, GUIs je Spieler gecacht), `item` (`SpecialItem` + Listener), `event` (`CookieRain`, `ProgressTracker`, `LobbyTips`), `setup`, `listener`, `scoreboard`, `timer` (Preparing → Idle → Lobby → InGame → Ending, `GameLoop` für jeden Tick), `stats`, `inventory`, `command`.
+`Keksturm` (Hauptklasse: Repositories, Map-Cache, Maschinen-Strukturen für alle Matches, `MatchManager`, Listener mit `getMatch(player|world|entity)`), `KtMatch` (eine Runde mit allen Helfern: NPCs, Shop-GUIs, Fortschritt, Maschinen, Lehrling, Upgrades, Goldblöcke, Cookie-Blöcke, Regen, Tipps, `GameLoop` über `match.tasks()`), `arena` (`ArenaConfig`/`TeamConfig` in `keksturm_arenas`, `Variant` 6x1/4x2/4x3, `NpcType`, `MachineStructures`), `game` (`KtGame` mit gesetzten Blöcken, Cookie-Blöcken, Minen, Fallen, Maschinen; `KtTeam` mit Teamkonto und Upgrades; `KtPlayer` per UUID für Rejoin), `economy` (`CookieItems` per PDC, `Payment`: Inventar oder Teamkonto, nie gemischt, `GoldBlocks`, `CookieBlocks`), `tower` (`Tower`, `TowerBuilder` mit dem Lehrling), `machine` (`MachineManager`, `PlacedMachine`, `MachineType`), `upgrade` (`Upgrade` mit drei Kategorien, `UpgradeEffects`), `shop` (Händler, Hexe, Bankier, Baumeister als Villager/Hexe, GUIs je Spieler gecacht), `item` (`SpecialItem` + Listener), `event` (`CookieRain`, `ProgressTracker`, `LobbyTips`), `setup`, `listener`, `scoreboard`, `timer` (Preparing → Idle → Lobby → InGame → Ending, `GameLoop` für jeden Tick), `stats`, `inventory`, `command`.
 
-- Variante aus der Start-Property `variant` (QuickJoin der Lobby), sonst `default-variant`; zufällige spielbare Map dieser Variante, Start-Property `map` erzwingt eine. Forcemap wie bei BedWars (`keksturm.forcemap`).
+- Mehrere Runden pro Server (`matches.max`, Match-System). Variante aus der Property `variant` des Matches (QuickJoin), sonst `default-variant`; zufällige spielbare Map dieser Variante, Property `map` erzwingt eine. Forcemap wie bei BedWars (`keksturm.forcemap`).
+- Rejoin, solange die Runde läuft: Team und Inventar bleiben (`KtPlayer#setPresent` unterscheidet „im Match“ von „online“).
+- Wartelobby pro Match aus `keksturm_lobby` (`/kt setup lobbyimport`).
 - Alle Zahlen (Preise, Maschinen, Upgrades, Fortschritte, Tipps, Regen) stehen in der `config.yml`; Werte, die als Annahme markiert sind, sind noch zu prüfen.
 - 1.8-Kampf über `LegacyCombat` (`legacy-combat`), kein Hunger, Inventar bleibt beim Tod, nur ein Teil der getragenen Cookies fällt.
 - Maps einrichten nur auf einem Server mit `setup-server: true`:
@@ -314,7 +316,7 @@ Die ausführliche Anleitung (CloudNet-Tasks, Templates, LuckPerms, jedes Plugin,
 | `matches` | Laufende Matches aller Server (`server`, `task`, `variant`, `map`, `state`, `players`, `spectators`, `maxPlayers`, `motd`, `properties`, `updatedAt` mit TTL) |
 | `match_assignments` | Zuweisung eines Spielers an ein Match vor dem Verbinden (`_id` = UUID, `server`, `matchId`, `role`, `expiresAt` mit TTL) |
 | `counters` | Zähler der Match-IDs (`_id` = `match:<Task>`) |
-| `bedwars_lobby.*` | GridFS-Bucket mit der Wartelobby von BedWars als Slime-Welt |
+| `bedwars_lobby.*`, `keksturm_lobby.*` | GridFS-Buckets mit der Wartelobby von BedWars bzw. Keksturm als Slime-Welt |
 
 ## Offene Punkte
 

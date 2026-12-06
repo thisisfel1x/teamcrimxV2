@@ -1,5 +1,6 @@
 package de.fel1x.teamcrimx.keksturm.upgrade;
 
+import de.fel1x.teamcrimx.keksturm.KtMatch;
 import de.fel1x.teamcrimx.crimxapi.text.Messages;
 import de.fel1x.teamcrimx.crimxpaper.utils.ItemBuilder;
 import de.fel1x.teamcrimx.keksturm.Keksturm;
@@ -38,14 +39,16 @@ public final class UpgradeEffects {
     private static final long GUARD_INVISIBILITY_MILLIS = 3_000;
     /** effects last a bit longer than the update interval so they never flicker */
     private static final int EFFECT_TICKS = 50;
+    private static final net.kyori.adventure.sound.Sound GUARD_WARNING_SOUND = net.kyori.adventure.sound.Sound.sound(
+            Sound.BLOCK_NOTE_BLOCK_PLING, net.kyori.adventure.sound.Sound.Source.MASTER, 1f, 1.5f);
 
-    private final Keksturm plugin;
+    private final KtMatch match;
     private final KtConfig config;
     private int seconds;
 
-    public UpgradeEffects(Keksturm plugin) {
-        this.plugin = plugin;
-        this.config = plugin.getKtConfig();
+    public UpgradeEffects(KtMatch match) {
+        this.match = match;
+        this.config = match.getKtConfig();
     }
 
     // ---------------------------------------------------------------- items
@@ -185,10 +188,8 @@ public final class UpgradeEffects {
         }
         if (enemy.shouldWarn(player.getUniqueId(), GUARD_WARNING_MILLIS)) {
             Component message = Messages.info(Keksturm.PREFIX, player.displayName(), " aus ", team.getDisplayName(), " ist an eurem Turm");
-            for (Player member : enemy.getMembers()) {
-                member.sendMessage(message);
-                member.playSound(member.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 1f, 1.5f);
-            }
+            enemy.audience().sendMessage(message);
+            enemy.audience().playSound(GUARD_WARNING_SOUND, net.kyori.adventure.sound.Sound.Emitter.self());
         }
         if (guard >= 2) {
             player.addPotionEffect(new PotionEffect(PotionEffectType.GLOWING, EFFECT_TICKS, 0, true, false));

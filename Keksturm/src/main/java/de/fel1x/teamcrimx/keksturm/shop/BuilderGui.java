@@ -1,5 +1,6 @@
 package de.fel1x.teamcrimx.keksturm.shop;
 
+import de.fel1x.teamcrimx.keksturm.KtMatch;
 import de.fel1x.teamcrimx.crimxapi.text.Messages;
 import de.fel1x.teamcrimx.crimxapi.text.Prefix;
 import de.fel1x.teamcrimx.crimxpaper.utils.ItemBuilder;
@@ -32,11 +33,11 @@ public final class BuilderGui {
     private static final int FIRST_AMOUNT_SLOT = 10;
     private static final int ALL_SLOT = 16;
 
-    private final Keksturm plugin;
+    private final KtMatch match;
     private final Map<UUID, Gui> guis = new HashMap<>();
 
-    public BuilderGui(Keksturm plugin) {
-        this.plugin = plugin;
+    public BuilderGui(KtMatch match) {
+        this.match = match;
     }
 
     public void open(Player player, KtTeam team) {
@@ -101,7 +102,7 @@ public final class BuilderGui {
         tower.addCredit(blocks);
         Component message = Messages.info(Keksturm.PREFIX, player.displayName(), " hat ", Messages.hl(blocks == 1 ? "einen Turmblock" : blocks + " Turmblöcke"),
                 " bezahlt");
-        team.getMembers().forEach(member -> member.sendMessage(message));
-        this.plugin.getProgress().add(player, ProgressType.TOWER_PAID, blocks);
+        team.audience().sendMessage(message);
+        this.match.getProgress().add(player, ProgressType.TOWER_PAID, blocks);
     }
 }

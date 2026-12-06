@@ -1,5 +1,6 @@
 package de.fel1x.teamcrimx.keksturm.event;
 
+import de.fel1x.teamcrimx.keksturm.KtMatch;
 import de.fel1x.teamcrimx.crimxapi.text.Messages;
 import de.fel1x.teamcrimx.crimxapi.text.Prefix;
 import de.fel1x.teamcrimx.crimxpaper.utils.ItemBuilder;
@@ -24,17 +25,17 @@ import java.util.List;
  */
 public final class ProgressTracker {
 
-    private final Keksturm plugin;
+    private final KtMatch match;
     private final List<KtConfig.ProgressSettings> progress;
 
-    public ProgressTracker(Keksturm plugin) {
-        this.plugin = plugin;
-        this.progress = plugin.getKtConfig().getProgress();
+    public ProgressTracker(KtMatch match) {
+        this.match = match;
+        this.progress = match.getKtConfig().getProgress();
     }
 
     public void add(Player player, ProgressType type, int amount) {
-        KtPlayer ktPlayer = this.plugin.getGame().get(player);
-        KtTeam team = this.plugin.getGame().getTeam(player);
+        KtPlayer ktPlayer = this.match.getGame().get(player);
+        KtTeam team = this.match.getGame().getTeam(player);
         if (ktPlayer == null || team == null || amount <= 0) {
             return;
         }
@@ -58,7 +59,7 @@ public final class ProgressTracker {
      * Shows all progress of the round with the state of the player.
      */
     public void open(Player player) {
-        KtPlayer ktPlayer = this.plugin.getGame().get(player);
+        KtPlayer ktPlayer = this.match.getGame().get(player);
         if (ktPlayer == null) {
             return;
         }

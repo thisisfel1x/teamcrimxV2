@@ -1,5 +1,6 @@
 package de.fel1x.teamcrimx.keksturm.inventory;
 
+import de.fel1x.teamcrimx.keksturm.KtMatch;
 import de.fel1x.teamcrimx.crimxapi.text.Messages;
 import de.fel1x.teamcrimx.crimxapi.text.Prefix;
 import de.fel1x.teamcrimx.crimxpaper.utils.ItemBuilder;
@@ -24,11 +25,11 @@ public final class ForcemapInventory {
 
     public static final String PERMISSION = "keksturm.forcemap";
 
-    private final Keksturm plugin;
+    private final KtMatch match;
     private final PaginatedGui gui;
 
-    public ForcemapInventory(Keksturm plugin, List<ArenaConfig> maps) {
-        this.plugin = plugin;
+    public ForcemapInventory(KtMatch match, List<ArenaConfig> maps) {
+        this.match = match;
         this.gui = Gui.paginated().title(Component.text("● Forcemap")).rows(4).pageSize(36).disableAllInteractions().create();
 
         for (ArenaConfig map : maps) {
@@ -57,7 +58,7 @@ public final class ForcemapInventory {
         if (!player.hasPermission(PERMISSION)) {
             return;
         }
-        switch (this.plugin.forceMap(map)) {
+        switch (this.match.forceMap(map)) {
             case SUCCESS -> player.sendMessage(Messages.info(Keksturm.PREFIX, "Die Map ", Messages.hl(map.getName()), " wird geladen"));
             case ALREADY_SELECTED -> player.sendMessage(Messages.error(Keksturm.PREFIX, "Diese Map ist bereits ausgewählt"));
             case LOADING -> player.sendMessage(Messages.error(Keksturm.PREFIX, "Es wird gerade schon eine Map geladen"));

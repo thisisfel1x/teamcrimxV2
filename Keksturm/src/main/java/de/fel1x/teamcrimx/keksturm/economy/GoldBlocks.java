@@ -1,13 +1,12 @@
 package de.fel1x.teamcrimx.keksturm.economy;
 
-import de.fel1x.teamcrimx.keksturm.Keksturm;
+import de.fel1x.teamcrimx.keksturm.KtMatch;
 import de.fel1x.teamcrimx.keksturm.config.KtConfig;
 import de.fel1x.teamcrimx.keksturm.event.ProgressType;
 import de.fel1x.teamcrimx.keksturm.game.Gamestate;
 import de.fel1x.teamcrimx.keksturm.game.KtGame;
 import de.fel1x.teamcrimx.keksturm.game.KtTeam;
 import de.fel1x.teamcrimx.keksturm.upgrade.Upgrade;
-import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Sound;
@@ -23,12 +22,12 @@ public final class GoldBlocks {
 
     private static final long RETRY_TICKS = 20;
 
-    private final Keksturm plugin;
+    private final KtMatch match;
     private final KtConfig config;
 
-    public GoldBlocks(Keksturm plugin) {
-        this.plugin = plugin;
-        this.config = plugin.getKtConfig();
+    public GoldBlocks(KtMatch match) {
+        this.match = match;
+        this.config = match.getKtConfig();
     }
 
     /** @return {@code true} if the block is a gold block of a middle area */
@@ -55,13 +54,13 @@ public final class GoldBlocks {
         if (cookies > 0) {
             block.getWorld().dropItemNaturally(center, CookieItems.cookie(cookies));
         }
-        this.plugin.getProgress().add(player, ProgressType.GOLD_MINED, 1);
+        this.match.getProgress().add(player, ProgressType.GOLD_MINED, 1);
         this.respawn(game, block, material, this.config.getGoldRespawnSeconds() * 20L);
     }
 
     private void respawn(KtGame game, Block block, Material material, long delay) {
-        Bukkit.getScheduler().runTaskLater(this.plugin, () -> {
-            if (this.plugin.getGamestate() != Gamestate.INGAME || this.plugin.getGameOrNull() != game) {
+        this.match.tasks().later(() -> {
+            if (this.match.getGamestate() != Gamestate.INGAME || this.match.getGameOrNull() != game) {
                 return;
             }
             // never inside a player

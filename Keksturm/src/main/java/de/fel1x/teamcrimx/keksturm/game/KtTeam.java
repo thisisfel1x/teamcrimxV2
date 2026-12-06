@@ -1,5 +1,6 @@
 package de.fel1x.teamcrimx.keksturm.game;
 
+import net.kyori.adventure.audience.Audience;
 import de.fel1x.teamcrimx.crimxapi.text.Messages;
 import de.fel1x.teamcrimx.crimxpaper.game.team.SelectableTeam;
 import de.fel1x.teamcrimx.keksturm.arena.TeamConfig;
@@ -89,6 +90,11 @@ public final class KtTeam implements SelectableTeam {
 
     public boolean isEmpty() {
         return this.players.isEmpty();
+    }
+
+    /** @return the team members in the match, for messages, titles and sounds to the team only */
+    public Audience audience() {
+        return Audience.audience(this.getMembers());
     }
 
     /** @return {@code true} if all players of the team left the round */

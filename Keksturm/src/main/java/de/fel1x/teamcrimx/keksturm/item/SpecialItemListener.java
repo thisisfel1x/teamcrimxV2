@@ -3,6 +3,7 @@ package de.fel1x.teamcrimx.keksturm.item;
 import de.fel1x.teamcrimx.crimxapi.text.Messages;
 import de.fel1x.teamcrimx.crimxpaper.world.BlockPos;
 import de.fel1x.teamcrimx.keksturm.Keksturm;
+import de.fel1x.teamcrimx.keksturm.KtMatch;
 import de.fel1x.teamcrimx.keksturm.config.KtConfig;
 import de.fel1x.teamcrimx.keksturm.game.Gamestate;
 import de.fel1x.teamcrimx.keksturm.game.KtGame;
@@ -11,7 +12,6 @@ import de.fel1x.teamcrimx.keksturm.game.KtTeam;
 import de.fel1x.teamcrimx.keksturm.listener.BuildRules;
 import de.fel1x.teamcrimx.keksturm.tower.Tower;
 import de.fel1x.teamcrimx.keksturm.upgrade.Upgrade;
-import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Sound;
@@ -47,11 +47,12 @@ public class SpecialItemListener implements Listener {
 
     @EventHandler(priority = EventPriority.NORMAL)
     public void on(PlayerInteractEvent event) {
-        if (this.plugin.getGamestate() != Gamestate.INGAME) {
+        Player player = event.getPlayer();
+        KtMatch match = this.plugin.getMatch(player);
+        if (match == null || match.getGamestate() != Gamestate.INGAME) {
             return;
         }
-        Player player = event.getPlayer();
-        KtGame game = this.plugin.getGame();
+        KtGame game = match.getGame();
         KtTeam team = game.getTeam(player);
         if (team == null) {
             return;
@@ -75,13 +76,13 @@ public class SpecialItemListener implements Listener {
             }
             case TELEPORTER -> {
                 event.setCancelled(true);
-                this.startTeleport(player, game, team, item);
+                this.startTeleport(match, player, game, team, item);
             }
             case COOKIE_BREAKER -> {
                 event.setCancelled(true);
                 Block block = event.getClickedBlock();
                 if (event.getAction() == Action.RIGHT_CLICK_BLOCK && block != null) {
-                    this.plugin.getCookieBlocks().useBreaker(game, player, team, block, item);
+                    match.getCookieBlocks().useBreaker(game, player, team, block, item);
                 }
             }
             case TOWER_TELEPORT -> {
@@ -90,7 +91,7 @@ public class SpecialItemListener implements Listener {
             }
             case PROGRESS -> {
                 event.setCancelled(true);
-                this.plugin.getProgress().open(player);
+                match.getProgress().open(player);
             }
             default -> {
                 // mines, traps and cloud blocks are placed normally
@@ -128,7 +129,7 @@ public class SpecialItemListener implements Listener {
 
     // ---------------------------------------------------------------- teleporter
 
-    private void startTeleport(Player player, KtGame game, KtTeam team, ItemStack item) {
+    private void startTeleport(KtMatch match, Player player, KtGame game, KtTeam team, ItemStack item) {
         KtPlayer ktPlayer = game.get(player);
         if (ktPlayer == null) {
             return;
@@ -141,9 +142,9 @@ public class SpecialItemListener implements Listener {
         player.sendMessage(Messages.info(Keksturm.PREFIX, "Du wirst in ", Messages.hl(seconds == 1 ? "einer Sekunde" : seconds + " Sekunden"),
                 " teleportiert, bewege dich nicht"));
         player.playSound(player.getLocation(), Sound.BLOCK_PORTAL_TRIGGER, 0.3f, 1.6f);
-        ktPlayer.setTeleport(Bukkit.getScheduler().runTaskLater(this.plugin, () -> {
+        ktPlayer.setTeleport(match.tasks().later(() -> {
             ktPlayer.setTeleport(null);
-            if (this.plugin.getGamestate() != Gamestate.INGAME || !player.isOnline()) {
+            if (match.getGamestate() != Gamestate.INGAME || !player.isOnline() || !match.contains(player)) {
                 return;
             }
             ItemStack held = this.find(player, SpecialItem.TELEPORTER);
@@ -151,7 +152,7 @@ public class SpecialItemListener implements Listener {
                 return;
             }
             held.setAmount(held.getAmount() - 1);
-            player.teleportAsync(this.plugin.getSpawn(team));
+            player.teleportAsync(match.getSpawn(team));
             player.playSound(player.getLocation(), Sound.ENTITY_ENDERMAN_TELEPORT, 1f, 1f);
         }, seconds * 20L));
     }
@@ -212,11 +213,15 @@ public class SpecialItemListener implements Listener {
 
     @EventHandler(ignoreCancelled = true)
     public void on(PlayerMoveEvent event) {
-        if (!event.hasChangedBlock() || this.plugin.getGamestate() != Gamestate.INGAME) {
+        if (!event.hasChangedBlock()) {
             return;
         }
         Player player = event.getPlayer();
-        KtGame game = this.plugin.getGame();
+        KtMatch match = this.plugin.getMatch(player);
+        if (match == null || match.getGamestate() != Gamestate.INGAME) {
+            return;
+        }
+        KtGame game = match.getGame();
         KtPlayer ktPlayer = game.get(player);
         if (ktPlayer != null) {
             // a teleporter only works while standing still
@@ -242,9 +247,7 @@ public class SpecialItemListener implements Listener {
         player.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, ticks, 1));
         player.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, ticks, 0));
         player.playSound(player.getLocation(), Sound.ENTITY_SPIDER_AMBIENT, 1f, 0.8f);
-        for (Player member : owner.getMembers()) {
-            member.sendMessage(Messages.info(Keksturm.PREFIX, player.displayName(), " ist in eure Falle gelaufen"));
-        }
+        owner.audience().sendMessage(Messages.info(Keksturm.PREFIX, player.displayName(), " ist in eure Falle gelaufen"));
     }
 
     // the progress star and the tower teleport belong to the player

@@ -1,6 +1,7 @@
 package de.fel1x.teamcrimx.keksturm.listener;
 
 import de.fel1x.teamcrimx.keksturm.Keksturm;
+import de.fel1x.teamcrimx.keksturm.KtMatch;
 import de.fel1x.teamcrimx.keksturm.economy.CookieItems;
 import de.fel1x.teamcrimx.keksturm.event.ProgressType;
 import de.fel1x.teamcrimx.keksturm.game.Gamestate;
@@ -28,37 +29,45 @@ public class ProgressListener implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void on(EntityPickupItemEvent event) {
-        if (!(event.getEntity() instanceof Player player) || this.plugin.getGamestate() != Gamestate.INGAME) {
+        if (!(event.getEntity() instanceof Player player)) {
+            return;
+        }
+        KtMatch match = this.plugin.getMatch(player);
+        if (match == null || match.getGamestate() != Gamestate.INGAME) {
             return;
         }
         ItemStack item = event.getItem().getItemStack();
         if (!CookieItems.isCookie(item)) {
             return;
         }
-        KtGame game = this.plugin.getGame();
+        KtGame game = match.getGame();
         KtPlayer ktPlayer = game.get(player);
         if (ktPlayer == null || !game.isPlaying(player)) {
             return;
         }
         int amount = item.getAmount();
         ktPlayer.addCollectedCookies(amount);
-        if (this.plugin.getCookieRain().takeRainItem(event.getItem().getUniqueId())) {
-            this.plugin.getProgress().add(player, ProgressType.RAIN_COOKIES, amount);
+        if (match.getCookieRain().takeRainItem(event.getItem().getUniqueId())) {
+            match.getProgress().add(player, ProgressType.RAIN_COOKIES, amount);
         }
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void on(PlayerMoveEvent event) {
-        if (!event.hasChangedBlock() || this.plugin.getGamestate() != Gamestate.INGAME) {
+        if (!event.hasChangedBlock()) {
             return;
         }
         Player player = event.getPlayer();
+        KtMatch match = this.plugin.getMatch(player);
+        if (match == null || match.getGamestate() != Gamestate.INGAME) {
+            return;
+        }
         // only horizontal movement counts, not falling or towering up
         if (event.getFrom().getBlockX() == event.getTo().getBlockX() && event.getFrom().getBlockZ() == event.getTo().getBlockZ()) {
             return;
         }
-        if (this.plugin.getGame().isPlaying(player)) {
-            this.plugin.getProgress().add(player, ProgressType.WALK, 1);
+        if (match.getGame().isPlaying(player)) {
+            match.getProgress().add(player, ProgressType.WALK, 1);
         }
     }
 }

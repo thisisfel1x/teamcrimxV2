@@ -1,5 +1,6 @@
 package de.fel1x.teamcrimx.keksturm.scoreboard;
 
+import de.fel1x.teamcrimx.keksturm.KtMatch;
 import de.fel1x.teamcrimx.crimxapi.text.Prefix;
 import de.fel1x.teamcrimx.crimxpaper.game.scoreboard.GameSidebars;
 import de.fel1x.teamcrimx.crimxpaper.game.scoreboard.TeamTabList;
@@ -48,14 +49,14 @@ public final class ScoreboardHandler {
     private static final int GAME_TOWERS_TITLE = 7;
     private static final int GAME_TOWERS_START = 8;
 
-    private final Keksturm plugin;
+    private final KtMatch match;
     private final KtGame game;
     private final GameSidebars sidebars = new GameSidebars();
     private final TeamTabList<TeamColor> tabList = new TeamTabList<>();
     private boolean ingame;
 
-    public ScoreboardHandler(Keksturm plugin, KtGame game) {
-        this.plugin = plugin;
+    public ScoreboardHandler(KtMatch match, KtGame game) {
+        this.match = match;
         this.game = game;
         for (KtTeam team : game.getTeams()) {
             this.tabList.addTeam(team.getColor(), team.getShortName(), team.getColor().getNamedColor());
@@ -133,7 +134,7 @@ public final class ScoreboardHandler {
 
     public void startGame() {
         this.ingame = true;
-        for (Player player : Bukkit.getOnlinePlayers()) {
+        for (Player player : this.match.members()) {
             this.showGameSidebar(player);
             KtPlayer ktPlayer = this.game.get(player);
             this.setTeam(player, ktPlayer != null && !ktPlayer.isSpectator() ? ktPlayer.getTeam() : null);
@@ -146,7 +147,7 @@ public final class ScoreboardHandler {
 
     private void showGameSidebar(Player player) {
         Sidebar sidebar = this.sidebars.create(player, "Restzeit:", "Cookies:");
-        this.draw(player, sidebar, this.plugin.getRemainingSeconds());
+        this.draw(player, sidebar, this.match.getRemainingSeconds());
         sidebar.addPlayer(player);
     }
 

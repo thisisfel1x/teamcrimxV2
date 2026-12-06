@@ -2,6 +2,7 @@ package de.fel1x.teamcrimx.keksturm.command;
 
 import de.fel1x.teamcrimx.crimxapi.text.Messages;
 import de.fel1x.teamcrimx.keksturm.Keksturm;
+import de.fel1x.teamcrimx.keksturm.KtMatch;
 import de.fel1x.teamcrimx.keksturm.game.KtGame;
 import de.fel1x.teamcrimx.keksturm.game.KtPlayer;
 import org.bukkit.command.Command;
@@ -34,7 +35,8 @@ public class ToggleCommand implements TabExecutor {
         if (!(sender instanceof Player player)) {
             return true;
         }
-        KtGame game = this.plugin.getGameOrNull();
+        KtMatch match = this.plugin.getMatch(player);
+        KtGame game = match != null ? match.getGameOrNull() : null;
         KtPlayer ktPlayer = game != null ? game.get(player) : null;
         if (ktPlayer == null) {
             player.sendMessage(Messages.error(Keksturm.PREFIX, "Das geht gerade nicht"));

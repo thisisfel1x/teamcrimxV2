@@ -1,5 +1,6 @@
 package de.fel1x.teamcrimx.keksturm.economy;
 
+import de.fel1x.teamcrimx.keksturm.KtMatch;
 import de.fel1x.teamcrimx.crimxapi.text.Messages;
 import de.fel1x.teamcrimx.crimxpaper.world.BlockPos;
 import de.fel1x.teamcrimx.keksturm.Keksturm;
@@ -29,19 +30,19 @@ import java.util.concurrent.ThreadLocalRandom;
  */
 public final class CookieBlocks {
 
-    private final Keksturm plugin;
+    private final KtMatch match;
     private final KtConfig config;
     private int seconds;
 
-    public CookieBlocks(Keksturm plugin) {
-        this.plugin = plugin;
-        this.config = plugin.getKtConfig();
+    public CookieBlocks(KtMatch match) {
+        this.match = match;
+        this.config = match.getKtConfig();
     }
 
     public void place(KtGame game, Player player, KtTeam team, Block block) {
         long key = BlockPos.key(block.getX(), block.getY(), block.getZ());
         game.getCookieBlocks().put(key, new KtGame.CookieBlock(BlockPos.of(block), team, this.seconds + this.interval(team)));
-        this.plugin.getProgress().add(player, ProgressType.COOKIE_BLOCK_PLACED, 1);
+        this.match.getProgress().add(player, ProgressType.COOKIE_BLOCK_PLACED, 1);
     }
 
     /**
