@@ -85,7 +85,7 @@ Package-Basis: `de.fel1x.teamcrimx.<modul>`.
 
 ### CrimxLobby (`crimxlobby`)
 
-`player` (Spielerzustand, Hotbar, Player-Hider, Baumodus), `inventory` (Navigator, Lobby-Switcher, Profil, Cosmetics/Coinshop), `npc` (NPCs, `GameMenu`/`ServerMenu`, `QuickJoinService` mit `QuickJoinVariant`s aus `GameVariants`, siehe Matchmaking), `scoreboard`, `spawn` (`spawns.yml`), `connectfour`, `listener`, `command` (u. a. `/forceitembattle <Teams> <Spieler>` für eigene FIB-Größen, `/setupserver <spiel>` startet einen Spielserver im Setup-Modus), `util` (`ServiceCache`, Texturen).
+`player` (Spielerzustand, Hotbar, Player-Hider, Baumodus), `inventory` (Navigator, Lobby-Switcher, Profil, Cosmetics/Coinshop), `npc` (NPCs, `GameMenu`/`ServerMenu`, `QuickJoinService` mit `QuickJoinVariant`s aus `GameVariants`, siehe Matchmaking), `scoreboard`, `spawn` (`spawns.yml`, `Spawn` mit Anzeigename, Kategorie, optional), `setup` (`LobbySetup`: Setup-Menü), `connectfour`, `listener`, `command` (u. a. `/forceitembattle <Teams> <Spieler>` für eigene FIB-Größen, `/setupserver <spiel>` startet einen Spielserver im Setup-Modus), `util` (`ServiceCache`, Texturen).
 
 ### Matchmaking (QuickJoin)
 
@@ -257,7 +257,7 @@ Strings werden in der Grundfarbe gesetzt, Components behalten ihre eigene Farbe.
 - Keksturm: **AdvancedSlimePaper**, dazu `Keksturm-*.jar`; ein Setup-Server (`setup-server: true` in `plugins/Keksturm/config.yml`) für Maps und Maschinen. Wartelobby: `/kt setup lobby`, `/kt setup top <1-3>`.
 - Datenbank: `plugins/CrimxAPI/config.yml` (`mongodb.uri`, `mongodb.database`, `lobby-tasks`, `game-idle-minutes`).
 - Spiel-Tasks in CloudNet mit `minServiceCount: 0`; die Queue der Lobby startet Server bei Bedarf.
-- Lobby-Positionen: `/setup <POSITION>` in der Lobby.
+- Lobby einrichten: Welten mit `/world` (CrimxUtils, z. B. `create lobby void`), dann `/setup` in der Lobby. Das Menü zeigt alle Positionen (gesetzt/fehlt, Welt, Koordinaten); Linksklick setzt, Rechtsklick teleportiert, Shift-Rechtsklick entfernt. NPCs spawnen sofort neu, „Markierungen“ zeigt schwebende Beschriftungen. Kurzformen: `/setup <POSITION>`, `/setup tp|remove <POSITION>`, `/setup markers`, `/setup check`, `/setup npcs`.
 - Setup ohne Config-Änderung: `/setupserver <mlgwars|bingo|bedwars|forceitembattle|keksturm>` in der Lobby (Permission `crimxlobby.setupserver`) startet einen Server mit der Start-Property `setup: true`. Er spielt keine Runden, die QuickJoin nutzt ihn nie, der Admin wird verbunden, sobald er läuft; leer beendet er sich nach `setup-idle-minutes` (CrimxAPI-Config). BedWars/Keksturm laufen dann als Setup-Server, MlgWars/Bingo/ForceItemBattle starten mit aktivem `/setup`-Modus.
 
 ## MongoDB-Collections

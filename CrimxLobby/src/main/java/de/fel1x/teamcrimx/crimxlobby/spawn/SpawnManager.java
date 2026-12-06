@@ -35,7 +35,9 @@ public final class SpawnManager {
         for (Spawn spawn : Spawn.values()) {
             String worldName = this.config.getString(spawn.name() + ".World");
             if (worldName == null) {
-                this.plugin.getLogger().warning("Der Spawn " + spawn.name() + " wurde nicht gesetzt (/setup " + spawn.name() + ")");
+                if (!spawn.isOptional()) {
+                    this.plugin.getLogger().warning("Position " + spawn.name() + " is not set (/setup)");
+                }
                 continue;
             }
 
@@ -58,6 +60,19 @@ public final class SpawnManager {
     public @Nullable Location get(Spawn spawn) {
         Location location = this.locations.get(spawn);
         return location != null ? location.clone() : null;
+    }
+
+    /** @return {@code false} if the file could not be written */
+    public boolean remove(Spawn spawn) {
+        this.config.set(spawn.name(), null);
+        try {
+            this.config.save(this.file);
+        } catch (IOException exception) {
+            this.plugin.getLogger().log(Level.SEVERE, "Could not save spawns.yml", exception);
+            return false;
+        }
+        this.locations.remove(spawn);
+        return true;
     }
 
     public boolean save(Spawn spawn, Location location) {

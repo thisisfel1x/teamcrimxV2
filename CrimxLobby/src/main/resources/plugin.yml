@@ -16,7 +16,7 @@ commands:
     description: Schaltet den Baumodus für dich oder einen anderen Spieler um
     permission: crimxlobby.build
   setup:
-    description: Setzt die Positionen der Lobby
+    description: Öffnet das Setup der Lobby (Positionen, NPCs, Markierungen)
     permission: crimxlobby.setup
   connectfour:
     description: Nimmt eine VierGewinnt-Einladung an

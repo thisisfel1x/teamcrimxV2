@@ -52,6 +52,7 @@ public final class LobbyNpcs {
     private @Nullable Npc<World, Player, ItemStack, Plugin> forceItemBattleNpc;
     private @Nullable Npc<World, Player, ItemStack, Plugin> keksturmNpc;
     private @Nullable Entity dealer;
+    private boolean handlerRegistered;
 
     public LobbyNpcs(CrimxLobby plugin) {
         this.plugin = plugin;
@@ -130,6 +131,10 @@ public final class LobbyNpcs {
             this.entities.add(this.dealer);
         }
 
+        if (this.handlerRegistered) {
+            return;
+        }
+        this.handlerRegistered = true;
         // npc-lib fires its events off the main thread
         factory.getPlatform().eventManager().registerEventHandler(InteractNpcEvent.class, event -> {
             Npc<World, Player, ItemStack, Plugin> npc = event.npc();
@@ -139,6 +144,19 @@ public final class LobbyNpcs {
             }
             Tasks.sync(() -> this.handleInteract(player, npc));
         });
+    }
+
+    /** Spawns all NPCs again, e.g. after a position was changed in the setup */
+    public void respawn() {
+        this.remove();
+        this.shopNpc = null;
+        this.mlgWarsNpc = null;
+        this.bingoNpc = null;
+        this.bedWarsNpc = null;
+        this.forceItemBattleNpc = null;
+        this.keksturmNpc = null;
+        this.dealer = null;
+        this.spawn();
     }
 
     public void remove() {

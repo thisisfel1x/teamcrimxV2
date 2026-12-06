@@ -19,6 +19,7 @@ import de.fel1x.teamcrimx.crimxlobby.npc.GameVariants;
 import de.fel1x.teamcrimx.crimxlobby.npc.QuickJoinService;
 import de.fel1x.teamcrimx.crimxlobby.player.LobbyPlayerManager;
 import de.fel1x.teamcrimx.crimxlobby.scoreboard.LobbyScoreboard;
+import de.fel1x.teamcrimx.crimxlobby.setup.LobbySetup;
 import de.fel1x.teamcrimx.crimxlobby.spawn.Spawn;
 import de.fel1x.teamcrimx.crimxlobby.spawn.SpawnManager;
 import de.fel1x.teamcrimx.crimxlobby.util.ServiceCache;
@@ -31,6 +32,9 @@ import org.bukkit.Difficulty;
 import org.bukkit.GameRules;
 import org.bukkit.Location;
 import org.bukkit.World;
+import org.bukkit.command.CommandExecutor;
+import org.bukkit.command.PluginCommand;
+import org.bukkit.command.TabCompleter;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
 
@@ -49,6 +53,7 @@ public final class CrimxLobby extends JavaPlugin {
     private GameVariants gameVariants;
     private QuickJoinService quickJoin;
     private LobbyNpcs npcs;
+    private LobbySetup lobbySetup;
 
     private NavigatorInventory navigator;
     private LobbySwitcherInventory lobbySwitcher;
@@ -77,23 +82,40 @@ public final class CrimxLobby extends JavaPlugin {
         this.prepareWorld();
         this.npcs = new LobbyNpcs(this);
         this.npcs.spawn();
+        this.lobbySetup = new LobbySetup(this);
 
         Bukkit.getPluginManager().registerEvents(new ConnectionListener(this), this);
         Bukkit.getPluginManager().registerEvents(new ProtectionListener(this), this);
         Bukkit.getPluginManager().registerEvents(new InteractListener(this), this);
         Bukkit.getPluginManager().registerEvents(new UpdateListener(this), this);
 
-        Objects.requireNonNull(this.getCommand("build")).setExecutor(new BuildCommand(this));
-        Objects.requireNonNull(this.getCommand("setup")).setExecutor(new SetupCommand(this));
-        Objects.requireNonNull(this.getCommand("connectfour")).setExecutor(new ConnectFourCommand(this));
-        Objects.requireNonNull(this.getCommand("forceitembattle")).setExecutor(new ForceItemBattleCommand(this));
-        Objects.requireNonNull(this.getCommand("setupserver")).setExecutor(new SetupServerCommand(this));
+        this.register("build", new BuildCommand(this));
+        this.register("setup", new SetupCommand(this));
+        this.register("connectfour", new ConnectFourCommand(this));
+        this.register("forceitembattle", new ForceItemBattleCommand(this));
+        this.register("setupserver", new SetupServerCommand(this));
 
         this.startActionbar();
     }
 
+    // executor and tab completion of commands that offer both
+    private void register(String name, CommandExecutor executor) {
+        PluginCommand command = Objects.requireNonNull(this.getCommand(name), name);
+        command.setExecutor(executor);
+        if (executor instanceof TabCompleter completer) {
+            command.setTabCompleter(completer);
+        }
+    }
+
+    public LobbySetup getLobbySetup() {
+        return this.lobbySetup;
+    }
+
     @Override
     public void onDisable() {
+        if (this.lobbySetup != null) {
+            this.lobbySetup.close();
+        }
         if (this.npcs != null) {
             this.npcs.remove();
         }
