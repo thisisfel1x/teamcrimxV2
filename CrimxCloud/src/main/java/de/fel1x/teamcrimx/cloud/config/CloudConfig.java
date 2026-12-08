@@ -14,12 +14,13 @@ import java.util.Map;
  * @param java             java executable for the servers, empty = the one running the controller
  * @param acceptEula       writes eula.txt with eula=true into every Paper server (Minecraft EULA)
  * @param maxParallelStarts servers starting at the same time; the others wait until one is ready
+ * @param startTimeoutSeconds a server that is not ready after this long is killed (0 = never)
  * @param paperVersion     Minecraft version for Paper downloads
  * @param velocityVersion  Velocity version for downloads
  * @param userAgent        sent to the PaperMC download API; add a contact if you like
  */
 public record CloudConfig(String hubHost, int hubPort, String panelHost, int panelPort, int serverPortStart,
-                          String java, boolean acceptEula, int maxParallelStarts, int stopTimeoutSeconds, String paperVersion,
+                          String java, boolean acceptEula, int maxParallelStarts, int startTimeoutSeconds, int stopTimeoutSeconds, String paperVersion,
                           String velocityVersion, String userAgent, List<String> paperFlags, List<String> velocityFlags) {
 
     public static final String FILE = "config.yml";
@@ -54,6 +55,7 @@ public record CloudConfig(String hubHost, int hubPort, String panelHost, int pan
                 Yaml.string(servers, "java", ""),
                 Yaml.bool(servers, "accept-eula", false),
                 Yaml.integer(servers, "max-parallel-starts", 3),
+                Yaml.integer(servers, "start-timeout-seconds", 300),
                 Yaml.integer(servers, "stop-timeout-seconds", 30),
                 Yaml.string(software, "paper-version", "26.3"),
                 Yaml.string(software, "velocity-version", "4.3.1"),
@@ -74,6 +76,7 @@ public record CloudConfig(String hubHost, int hubPort, String panelHost, int pan
         servers.put("java", this.java);
         servers.put("accept-eula", this.acceptEula);
         servers.put("max-parallel-starts", this.maxParallelStarts);
+        servers.put("start-timeout-seconds", this.startTimeoutSeconds);
         servers.put("stop-timeout-seconds", this.stopTimeoutSeconds);
         servers.put("paper-flags", this.paperFlags);
         servers.put("velocity-flags", this.velocityFlags);
@@ -88,13 +91,13 @@ public record CloudConfig(String hubHost, int hubPort, String panelHost, int pan
 
     public CloudConfig withPaperVersion(String version) {
         return new CloudConfig(this.hubHost, this.hubPort, this.panelHost, this.panelPort, this.serverPortStart, this.java,
-                this.acceptEula, this.maxParallelStarts, this.stopTimeoutSeconds, version, this.velocityVersion, this.userAgent, this.paperFlags,
+                this.acceptEula, this.maxParallelStarts, this.startTimeoutSeconds, this.stopTimeoutSeconds, version, this.velocityVersion, this.userAgent, this.paperFlags,
                 this.velocityFlags);
     }
 
     public CloudConfig withVelocityVersion(String version) {
         return new CloudConfig(this.hubHost, this.hubPort, this.panelHost, this.panelPort, this.serverPortStart, this.java,
-                this.acceptEula, this.maxParallelStarts, this.stopTimeoutSeconds, this.paperVersion, version, this.userAgent, this.paperFlags,
+                this.acceptEula, this.maxParallelStarts, this.startTimeoutSeconds, this.stopTimeoutSeconds, this.paperVersion, version, this.userAgent, this.paperFlags,
                 this.velocityFlags);
     }
 }

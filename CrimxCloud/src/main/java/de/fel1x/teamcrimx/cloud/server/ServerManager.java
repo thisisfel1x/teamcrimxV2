@@ -520,6 +520,7 @@ public final class ServerManager {
     // keeps min-services of every task
     private void tick() {
         try {
+            this.killStalledStarts();
             for (Task task : this.tasks.tasks()) {
                 long running = this.serversOf(task.name()).stream()
                         .filter(server -> server.lifecycle() != ServerLifecycle.STOPPING).count();
@@ -529,6 +530,23 @@ public final class ServerManager {
             }
         } catch (RuntimeException exception) {
             LOGGER.error("Keeping min-services failed", exception);
+        }
+    }
+
+    // a server that hangs while starting (plugin error, no hub connection) would block its task forever
+    private void killStalledStarts() {
+        int timeout = this.config.startTimeoutSeconds();
+        if (timeout <= 0) {
+            return;
+        }
+        long now = System.currentTimeMillis();
+        for (CloudServer server : this.servers()) {
+            if (server.lifecycle() == ServerLifecycle.STARTING && server.process() != null && !server.isStopRequested()
+                    && now - server.startedAt() > timeout * 1000L) {
+                LOGGER.warn("{} is not ready after {} s - killing it, its log is in logs/", server.name(), timeout);
+                this.markFailure(server.task());
+                server.destroy(true);
+            }
         }
     }
 }
