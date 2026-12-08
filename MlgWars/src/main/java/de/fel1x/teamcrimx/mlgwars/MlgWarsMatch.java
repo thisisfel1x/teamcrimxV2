@@ -7,6 +7,7 @@ import de.fel1x.teamcrimx.crimxapi.match.MatchState;
 import de.fel1x.teamcrimx.crimxapi.text.Messages;
 import de.fel1x.teamcrimx.crimxapi.text.Prefix;
 import de.fel1x.teamcrimx.crimxpaper.game.GamePlayers;
+import de.fel1x.teamcrimx.crimxpaper.game.TestRound;
 import de.fel1x.teamcrimx.crimxpaper.game.match.GameMatch;
 import de.fel1x.teamcrimx.crimxpaper.game.match.MatchContext;
 import de.fel1x.teamcrimx.crimxpaper.game.match.MatchLobbies;
@@ -94,6 +95,10 @@ public final class MlgWarsMatch extends GameMatch {
     private int itemMultiplier = 1;
     private int teamSize;
     private boolean forcedStart;
+    /** started with /start test or as test round from the lobby: one player is enough */
+    private boolean testRound;
+    /** a test round that started with a single team: being the last team left is no win */
+    private boolean soloStart;
 
     public MlgWarsMatch(MlgWars plugin, MatchContext context) {
         super(context);
@@ -507,10 +512,16 @@ public final class MlgWarsMatch extends GameMatch {
         int players = this.data.getPlayers().size();
         Gamestate gamestate = this.gamestateHandler.getGamestate();
 
+        // test round from the lobby: starts as soon as the admin is there
+        if (players > 0 && !this.forcedStart && this.gamestateHandler.isLobbyPhase() && TestRound.isRequested(this.properties())) {
+            this.forceStart(true);
+            gamestate = this.gamestateHandler.getGamestate();
+        }
         if (gamestate == Gamestate.IDLE && players >= this.getMinPlayers()) {
             this.startTimer(new LobbyTimer(this));
         } else if (gamestate == Gamestate.LOBBY && players < this.getMinPlayers()) {
             this.forcedStart = false;
+            this.testRound = false;
             this.broadcast(Messages.error(Prefix.MLGWARS, "Der Countdown wurde abgebrochen, da zu wenige Spieler da sind"));
             this.startTimer(new IdleTimer(this));
         }
@@ -520,7 +531,17 @@ public final class MlgWarsMatch extends GameMatch {
      * Starts the round in ten seconds, even if the regular player minimum is not reached.
      */
     public void forceStart() {
+        this.forceStart(false);
+    }
+
+    /**
+     * Starts the round in ten seconds.
+     *
+     * @param test test round: starts with a single player
+     */
+    public void forceStart(boolean test) {
         this.forcedStart = true;
+        this.testRound |= test;
         if (this.timers.current() instanceof LobbyTimer lobbyTimer) {
             lobbyTimer.shorten(LobbyTimer.LOCK_SECONDS);
         } else {
@@ -545,7 +566,21 @@ public final class MlgWarsMatch extends GameMatch {
     }
 
     public int getMinPlayers() {
-        return this.forcedStart ? 2 : this.teamSize * 2;
+        return this.forcedStart ? (this.testRound ? 1 : 2) : this.teamSize * 2;
+    }
+
+    public boolean isTestRound() {
+        return this.testRound;
+    }
+
+    /** Called once the teams of the round are fixed */
+    public void teamsFixed() {
+        this.soloStart = this.testRound && this.data.getGameTeams().size() < 2;
+    }
+
+    /** @return {@code true} if this test round started with a single team (no win for being the last one) */
+    public boolean isSoloStart() {
+        return this.soloStart;
     }
 
     /** @return remaining seconds of the lobby countdown, the full countdown while waiting */

@@ -1,5 +1,6 @@
 package de.fel1x.teamcrimx.forceitembattle.command;
 
+import de.fel1x.teamcrimx.crimxpaper.game.TestRound;
 import de.fel1x.teamcrimx.crimxapi.text.Messages;
 import de.fel1x.teamcrimx.crimxapi.text.Prefix;
 import de.fel1x.teamcrimx.forceitembattle.ForceItemBattle;
@@ -36,6 +37,7 @@ public class StartCommand implements TabExecutor {
             sender.sendMessage(Messages.error(Prefix.FORCE_ITEM_BATTLE, "Der Countdown kann nicht mehr verkürzt werden"));
             return true;
         }
+        // a forced round needs a single player, "/start test" does the same as in the other games
         this.plugin.forceStart();
         sender.sendMessage(Messages.info(Prefix.FORCE_ITEM_BATTLE, "Der Countdown wurde verkürzt"));
         return true;
@@ -43,6 +45,10 @@ public class StartCommand implements TabExecutor {
 
     @Override
     public @NotNull List<String> onTabComplete(@NotNull CommandSender sender, @NotNull Command command, @NotNull String alias, @NotNull String[] args) {
+        if (args.length == 1 && sender.hasPermission(TestRound.permission("forceitembattle"))
+                && TestRound.ARGUMENT.startsWith(args[0].toLowerCase(java.util.Locale.ROOT))) {
+            return List.of(TestRound.ARGUMENT);
+        }
         return List.of();
     }
 }

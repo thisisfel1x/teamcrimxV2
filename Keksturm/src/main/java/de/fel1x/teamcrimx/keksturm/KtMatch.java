@@ -6,6 +6,7 @@ import de.fel1x.teamcrimx.crimxapi.match.MatchRole;
 import de.fel1x.teamcrimx.crimxapi.match.MatchState;
 import de.fel1x.teamcrimx.crimxapi.text.Messages;
 import de.fel1x.teamcrimx.crimxpaper.CrimxPaper;
+import de.fel1x.teamcrimx.crimxpaper.game.TestRound;
 import de.fel1x.teamcrimx.crimxpaper.game.GamePlayers;
 import de.fel1x.teamcrimx.crimxpaper.game.match.GameMatch;
 import de.fel1x.teamcrimx.crimxpaper.game.match.MatchContext;
@@ -123,6 +124,8 @@ public final class KtMatch extends GameMatch {
 
     private final GameTimers<Gamestate> timers = new GameTimers<>(Gamestate.PREPARING, this::syncState);
     private boolean forcedStart;
+    /** started with /start test or as test round from the lobby */
+    private boolean testRound;
 
     public KtMatch(Keksturm plugin, MatchContext context) {
         super(context);
@@ -511,10 +514,15 @@ public final class KtMatch extends GameMatch {
             return;
         }
         int players = this.getGame().getLobbyCount();
+        // test round from the lobby: starts as soon as the admin is there
+        if (players > 0 && !this.forcedStart && this.getGamestate().isLobbyPhase() && TestRound.isRequested(this.properties())) {
+            this.forceStart(true);
+        }
         if (this.getGamestate() == Gamestate.IDLE && players >= this.getMinPlayers()) {
             this.startTimer(new LobbyTimer(this, this.config.getLobbyCountdown()));
         } else if (this.getGamestate() == Gamestate.LOBBY && players < this.getMinPlayers()) {
             this.forcedStart = false;
+            this.testRound = false;
             this.broadcast(Messages.error(Keksturm.PREFIX, "Der Countdown wurde abgebrochen, da zu wenige Spieler online sind"));
             this.startTimer(new IdleTimer(this));
         }
@@ -525,7 +533,18 @@ public final class KtMatch extends GameMatch {
     }
 
     public void forceStart() {
+        this.forceStart(false);
+    }
+
+    /**
+     * Shortens the countdown; a forced round needs a single player. The round only ends with the
+     * tower or the time, so a test round needs nothing else.
+     *
+     * @param test test round (started with /start test or from the lobby)
+     */
+    public void forceStart(boolean test) {
         this.forcedStart = true;
+        this.testRound |= test;
         if (this.timers.current() instanceof LobbyTimer lobbyTimer) {
             lobbyTimer.shorten(LobbyTimer.FULL_COUNTDOWN);
         } else {
@@ -785,6 +804,10 @@ public final class KtMatch extends GameMatch {
     /** @return {@code true} while a forced map is loading */
     public boolean isMapLoading() {
         return this.mapLoading;
+    }
+
+    public boolean isTestRound() {
+        return this.testRound;
     }
 
     public int getMinPlayers() {

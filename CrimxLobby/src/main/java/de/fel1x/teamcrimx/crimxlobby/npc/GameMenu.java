@@ -24,7 +24,8 @@ import java.util.function.Supplier;
 /**
  * The menu of a game NPC: one item per variant with the players waiting for it and the rounds
  * running. Left click joins the queue, right click opens the {@link ServerMenu} of the variant.
- * The menu is shared by all players; only items whose text changed are replaced.
+ * Admins with {@code <game>.start.test} get a second copy of the menu in which shift click starts a
+ * test round ({@link TestRoundService}). Both copies are shared; only items whose text changed are replaced.
  */
 public final class GameMenu {
 
@@ -42,15 +43,17 @@ public final class GameMenu {
 
     private final CrimxLobby plugin;
     private final Gui gui;
+    private final Gui adminGui;
     private final List<Option> options;
     private final Map<String, ServerMenu> serverMenus = new HashMap<>();
     private final Map<Option, List<Component>> shown = new HashMap<>();
+    private final Map<Option, List<Component>> shownAdmin = new HashMap<>();
 
     public GameMenu(CrimxLobby plugin, String title, List<Option> options) {
         this.plugin = plugin;
         this.options = List.copyOf(options);
-        this.gui = Gui.gui().title(Component.text("● " + title)).rows(3).disableAllInteractions().create();
-        this.gui.getFiller().fill(new GuiItem(new ItemBuilder(Material.GRAY_STAINED_GLASS_PANE).setName(Component.empty()).toItemStack()));
+        this.gui = createGui(title);
+        this.adminGui = createGui(title);
         for (Option option : this.options) {
             this.serverMenus.put(option.variant().id(), new ServerMenu(plugin, option.variant(), this::open));
         }
@@ -79,14 +82,21 @@ public final class GameMenu {
         return options;
     }
 
+    private static Gui createGui(String title) {
+        Gui gui = Gui.gui().title(Component.text("● " + title)).rows(3).disableAllInteractions().create();
+        gui.getFiller().fill(new GuiItem(new ItemBuilder(Material.GRAY_STAINED_GLASS_PANE).setName(Component.empty()).toItemStack()));
+        return gui;
+    }
+
     public void open(Player player) {
         this.refresh();
-        this.gui.open(player);
+        boolean admin = !this.options.isEmpty() && TestRoundService.mayStart(player, this.options.getFirst().variant());
+        (admin ? this.adminGui : this.gui).open(player);
     }
 
     /** Updates the counts of the menu and of the server menus that somebody looks at */
     public void tick() {
-        if (!this.gui.getInventory().getViewers().isEmpty()) {
+        if (!this.gui.getInventory().getViewers().isEmpty() || !this.adminGui.getInventory().getViewers().isEmpty()) {
             this.refresh();
         }
         this.serverMenus.values().forEach(ServerMenu::tick);
@@ -112,24 +122,37 @@ public final class GameMenu {
             lore.add(Messages.join(NamedTextColor.GRAY, "Rechtsklick ", Messages.text("» ", NamedTextColor.DARK_GRAY),
                     Messages.text("Server und Zuschauen", SERVER_COLOR)));
 
-            if (Objects.equals(this.shown.get(option), lore)) {
-                continue;
+            if (!Objects.equals(this.shown.get(option), lore)) {
+                this.shown.put(option, lore);
+                this.gui.updateItem(option.row(), option.column(), this.item(option, lore, false));
             }
-            this.shown.put(option, lore);
-            GuiItem item = new GuiItem(option.icon().get()
-                    .setName(Messages.join(NamedTextColor.GRAY, "Spiele ", Messages.text(variant.displayName(), SERVER_COLOR)))
-                    .setLore(lore).toItemStack(), event -> {
-                if (!(event.getWhoClicked() instanceof Player player)) {
-                    return;
-                }
-                if (event.isRightClick()) {
-                    this.serverMenus.get(variant.id()).open(player);
-                } else {
-                    player.closeInventory();
-                    this.plugin.getQuickJoin().request(player, variant);
-                }
-            });
-            this.gui.updateItem(option.row(), option.column(), item);
+            List<Component> adminLore = new ArrayList<>(lore);
+            adminLore.add(Messages.join(NamedTextColor.GRAY, "Shift-Klick ", Messages.text("» ", NamedTextColor.DARK_GRAY),
+                    Messages.text("Testrunde allein", NamedTextColor.GOLD)));
+            if (!Objects.equals(this.shownAdmin.get(option), adminLore)) {
+                this.shownAdmin.put(option, adminLore);
+                this.adminGui.updateItem(option.row(), option.column(), this.item(option, adminLore, true));
+            }
         }
+    }
+
+    private GuiItem item(Option option, List<Component> lore, boolean admin) {
+        QuickJoinVariant variant = option.variant();
+        return new GuiItem(option.icon().get()
+                .setName(Messages.join(NamedTextColor.GRAY, "Spiele ", Messages.text(variant.displayName(), SERVER_COLOR)))
+                .setLore(lore).toItemStack(), event -> {
+            if (!(event.getWhoClicked() instanceof Player player)) {
+                return;
+            }
+            if (admin && event.isShiftClick()) {
+                player.closeInventory();
+                this.plugin.getTestRounds().start(player, variant);
+            } else if (event.isRightClick()) {
+                this.serverMenus.get(variant.id()).open(player);
+            } else {
+                player.closeInventory();
+                this.plugin.getQuickJoin().request(player, variant);
+            }
+        });
     }
 }

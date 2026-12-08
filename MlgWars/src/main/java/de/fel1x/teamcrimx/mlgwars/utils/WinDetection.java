@@ -76,6 +76,10 @@ public final class WinDetection {
         if (!match.getGamestateHandler().isRunning() || match.getData().getGameTeams().size() > 1) {
             return;
         }
+        // a test round with one team goes on until that team is gone
+        if (match.isSoloStart() && match.getData().getGameTeams().size() == 1) {
+            return;
+        }
         MlgWarsTeam winner = match.getData().getGameTeams().values().stream().findFirst().orElse(null);
         finish(match, winner);
     }

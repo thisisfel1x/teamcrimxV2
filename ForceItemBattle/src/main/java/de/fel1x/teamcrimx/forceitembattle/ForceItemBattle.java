@@ -4,6 +4,7 @@ import de.fel1x.teamcrimx.crimxapi.CrimxAPI;
 import de.fel1x.teamcrimx.crimxapi.text.Messages;
 import de.fel1x.teamcrimx.crimxapi.text.Prefix;
 import de.fel1x.teamcrimx.crimxpaper.CrimxPaper;
+import de.fel1x.teamcrimx.crimxpaper.game.TestRound;
 import de.fel1x.teamcrimx.crimxpaper.game.GamePlayers;
 import de.fel1x.teamcrimx.crimxpaper.game.SetupMode;
 import de.fel1x.teamcrimx.crimxpaper.game.WaitingLobby;
@@ -99,6 +100,8 @@ public final class ForceItemBattle extends JavaPlugin {
     private boolean lobbyLoaded;
     private boolean inSetup;
     private boolean forcedStart;
+    /** the server was started as test round from the lobby (start property "test") */
+    private boolean testRequested;
     private int durationMinutes;
 
     /** Coins and placement of a team member, announced after the results */
@@ -173,6 +176,7 @@ public final class ForceItemBattle extends JavaPlugin {
      * configured default is used.
      */
     private GameSize chooseSize() {
+        this.testRequested = TestRound.isRequested(CrimxAPI.get().network().getStartProperties());
         Object requested = CrimxAPI.get().network().getStartProperties().get("size");
         GameSize size = GameSize.parse(requested != null ? requested.toString() : null);
         if (size == null) {
@@ -284,6 +288,10 @@ public final class ForceItemBattle extends JavaPlugin {
             return;
         }
         int players = this.game.getPlaying().size();
+        // test round from the lobby: starts as soon as the admin is there
+        if (players > 0 && !this.forcedStart && this.testRequested && this.getGamestate().isLobbyPhase()) {
+            this.forceStart();
+        }
         if (this.getGamestate() == Gamestate.IDLE && players >= this.getMinPlayers()) {
             this.startTimer(new LobbyTimer(this, this.getLobbyCountdownLength()));
         } else if (this.getGamestate() == Gamestate.LOBBY && players < this.getMinPlayers()) {

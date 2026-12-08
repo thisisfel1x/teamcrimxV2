@@ -17,6 +17,7 @@ import de.fel1x.teamcrimx.crimxlobby.listener.UpdateListener;
 import de.fel1x.teamcrimx.crimxlobby.npc.LobbyNpcs;
 import de.fel1x.teamcrimx.crimxlobby.npc.GameVariants;
 import de.fel1x.teamcrimx.crimxlobby.npc.QuickJoinService;
+import de.fel1x.teamcrimx.crimxlobby.npc.TestRoundService;
 import de.fel1x.teamcrimx.crimxlobby.player.LobbyPlayerManager;
 import de.fel1x.teamcrimx.crimxlobby.scoreboard.LobbyScoreboard;
 import de.fel1x.teamcrimx.crimxlobby.setup.LobbySetup;
@@ -52,6 +53,7 @@ public final class CrimxLobby extends JavaPlugin {
     private ConnectFourManager connectFour;
     private GameVariants gameVariants;
     private QuickJoinService quickJoin;
+    private TestRoundService testRounds;
     private LobbyNpcs npcs;
     private LobbySetup lobbySetup;
 
@@ -73,6 +75,7 @@ public final class CrimxLobby extends JavaPlugin {
         this.connectFour = new ConnectFourManager();
         this.gameVariants = new GameVariants(this.getConfig());
         this.quickJoin = new QuickJoinService(this);
+        this.testRounds = new TestRoundService(this);
 
         this.navigator = new NavigatorInventory(this);
         this.lobbySwitcher = new LobbySwitcherInventory(this);
@@ -186,6 +189,10 @@ public final class CrimxLobby extends JavaPlugin {
 
     public QuickJoinService getQuickJoin() {
         return this.quickJoin;
+    }
+
+    public TestRoundService getTestRounds() {
+        return this.testRounds;
     }
 
     public GameVariants getGameVariants() {

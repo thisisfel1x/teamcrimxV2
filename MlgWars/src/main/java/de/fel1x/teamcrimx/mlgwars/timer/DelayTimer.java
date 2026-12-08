@@ -93,6 +93,7 @@ public class DelayTimer extends MatchTimer<MlgWarsMatch, Gamestate> {
             team.getAlivePlayers().addAll(team.getTeamPlayers());
             return team.getAlivePlayers().isEmpty();
         });
+        this.match.teamsFixed();
     }
 
     // every team gets its own random island

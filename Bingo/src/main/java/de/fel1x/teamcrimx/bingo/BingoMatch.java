@@ -25,6 +25,7 @@ import de.fel1x.teamcrimx.crimxapi.match.MatchState;
 import de.fel1x.teamcrimx.crimxapi.text.Messages;
 import de.fel1x.teamcrimx.crimxapi.text.Prefix;
 import de.fel1x.teamcrimx.crimxpaper.CrimxPaper;
+import de.fel1x.teamcrimx.crimxpaper.game.TestRound;
 import de.fel1x.teamcrimx.crimxpaper.game.GamePlayers;
 import de.fel1x.teamcrimx.crimxpaper.game.match.GameMatch;
 import de.fel1x.teamcrimx.crimxpaper.game.match.MatchContext;
@@ -108,6 +109,10 @@ public final class BingoMatch extends GameMatch {
     private @Nullable BukkitTask progressTask;
     private boolean worldReady;
     private boolean forcedStart;
+    /** started with /start test or as test round from the lobby: one player is enough */
+    private boolean testRound;
+    /** a test round that started with a single team: being the last team left is no win */
+    private boolean soloStart;
     private String biomeName = "Wird generiert";
 
     public BingoMatch(Bingo plugin, MatchContext context) {
@@ -334,17 +339,32 @@ public final class BingoMatch extends GameMatch {
             return;
         }
         int players = this.game.getPlayers().size();
+        // test round from the lobby: starts as soon as the admin is there
+        if (players > 0 && !this.forcedStart && this.getGamestate().isLobbyPhase() && TestRound.isRequested(this.properties())) {
+            this.forceStart(true);
+        }
         if (this.getGamestate() == Gamestate.IDLE && players >= this.getMinPlayers()) {
             this.startTimer(new LobbyTimer(this, LobbyTimer.DEFAULT_COUNTDOWN));
         } else if (this.getGamestate() == Gamestate.LOBBY && players < this.getMinPlayers()) {
             this.forcedStart = false;
+            this.testRound = false;
             this.broadcast(Messages.error(Prefix.BINGO, "Der Countdown wurde abgebrochen, da zu wenige Spieler online sind"));
             this.startTimer(new IdleTimer(this));
         }
     }
 
     public void forceStart() {
+        this.forceStart(false);
+    }
+
+    /**
+     * Shortens the countdown.
+     *
+     * @param test test round: starts with a single player
+     */
+    public void forceStart(boolean test) {
         this.forcedStart = true;
+        this.testRound |= test;
         if (this.timers.current() instanceof LobbyTimer lobbyTimer) {
             lobbyTimer.shorten(LobbyTimer.LOCK_SECONDS);
         } else {
@@ -379,6 +399,7 @@ public final class BingoMatch extends GameMatch {
             this.game.shuffleRandomizer();
         }
         List<BingoTeam> teams = this.game.getActiveTeams();
+        this.soloStart = this.testRound && teams.size() < 2;
         List<Location> spawns = this.gameWorld.createTeamSpawns(teams.size());
         for (int i = 0; i < teams.size(); i++) {
             BingoTeam team = teams.get(i);
@@ -430,7 +451,7 @@ public final class BingoMatch extends GameMatch {
                 .filter(team -> team.getMembers().stream().anyMatch(this.game::isPlaying)).toList();
         if (remaining.isEmpty()) {
             this.finish(null);
-        } else if (remaining.size() == 1 && this.size.getTeams() > 1) {
+        } else if (remaining.size() == 1 && this.size.getTeams() > 1 && !this.soloStart) {
             this.finish(remaining.getFirst());
         }
     }
@@ -507,7 +528,11 @@ public final class BingoMatch extends GameMatch {
     }
 
     public int getMinPlayers() {
-        return this.forcedStart ? 2 : Math.min(this.size.getMinPlayers(), this.size.getSlots());
+        return this.forcedStart ? (this.testRound ? 1 : 2) : Math.min(this.size.getMinPlayers(), this.size.getSlots());
+    }
+
+    public boolean isTestRound() {
+        return this.testRound;
     }
 
     /** @return remaining seconds of the lobby countdown, the full countdown while waiting */

@@ -23,6 +23,7 @@ import de.fel1x.teamcrimx.crimxapi.match.MatchState;
 import de.fel1x.teamcrimx.crimxapi.text.Messages;
 import de.fel1x.teamcrimx.crimxpaper.CrimxPaper;
 import de.fel1x.teamcrimx.crimxpaper.game.GamePlayers;
+import de.fel1x.teamcrimx.crimxpaper.game.TestRound;
 import de.fel1x.teamcrimx.crimxpaper.game.match.GameMatch;
 import de.fel1x.teamcrimx.crimxpaper.game.match.MatchContext;
 import de.fel1x.teamcrimx.crimxpaper.game.match.MatchEndingTimer;
@@ -94,6 +95,10 @@ public final class BedWarsMatch extends GameMatch {
     private final List<Villager> shops = new ArrayList<>();
     private final GameTimers<Gamestate> timers = new GameTimers<>(Gamestate.PREPARING, this::syncState);
     private boolean forcedStart;
+    /** started with /start test or as test round from the lobby: one player is enough */
+    private boolean testRound;
+    /** a test round that started with a single team: being the last team left is no win */
+    private boolean soloStart;
 
     public BedWarsMatch(BedWars plugin, MatchContext context) {
         super(context);
@@ -479,10 +484,15 @@ public final class BedWarsMatch extends GameMatch {
             return;
         }
         int players = this.getGame().getLobbyPlayers().size();
+        // test round from the lobby: starts as soon as the admin is there
+        if (players > 0 && !this.forcedStart && this.getGamestate().isLobbyPhase() && TestRound.isRequested(this.properties())) {
+            this.forceStart(true);
+        }
         if (this.getGamestate() == Gamestate.IDLE && players >= this.getMinPlayers()) {
             this.startTimer(new LobbyTimer(this, this.plugin.getConfig().getInt("lobby-countdown", 60)));
         } else if (this.getGamestate() == Gamestate.LOBBY && players < this.getMinPlayers()) {
             this.forcedStart = false;
+            this.testRound = false;
             this.broadcast(Messages.error(BedWars.PREFIX, "Der Countdown wurde abgebrochen, da zu wenige Spieler online sind"));
             this.startTimer(new IdleTimer(this));
         }
@@ -493,7 +503,17 @@ public final class BedWarsMatch extends GameMatch {
     }
 
     public void forceStart() {
+        this.forceStart(false);
+    }
+
+    /**
+     * Shortens the countdown.
+     *
+     * @param test test round: starts with a single player
+     */
+    public void forceStart(boolean test) {
         this.forcedStart = true;
+        this.testRound |= test;
         if (this.timers.current() instanceof LobbyTimer lobbyTimer) {
             lobbyTimer.shorten(LobbyTimer.FULL_COUNTDOWN);
         } else {
@@ -512,6 +532,8 @@ public final class BedWarsMatch extends GameMatch {
             game.redistribute();
             this.broadcast(Messages.info(BedWars.PREFIX, "Alle Spieler waren im selben Team, die Teams wurden neu verteilt"));
         }
+
+        this.soloStart = this.testRound && game.getTeams().stream().filter(team -> !team.getMembers().isEmpty()).count() < 2;
 
         // islands without players have no bed - nobody has to rush them
         for (BedWarsTeam team : game.getTeams()) {
@@ -664,6 +686,10 @@ public final class BedWarsMatch extends GameMatch {
             return;
         }
         List<BedWarsTeam> alive = this.game.getAliveTeams();
+        // a test round with one team goes on until that team is gone
+        if (alive.size() == 1 && this.soloStart) {
+            return;
+        }
         if (alive.size() <= 1) {
             this.finish(alive.isEmpty() ? null : alive.getFirst());
         }
@@ -785,8 +811,12 @@ public final class BedWarsMatch extends GameMatch {
         return this.mapLoading;
     }
 
+    public boolean isTestRound() {
+        return this.testRound;
+    }
+
     public int getMinPlayers() {
-        return this.forcedStart ? 2 : Math.min(this.mode.getMinPlayers(), this.mode.getSlots());
+        return this.forcedStart ? (this.testRound ? 1 : 2) : Math.min(this.mode.getMinPlayers(), this.mode.getSlots());
     }
 
     /** @return {@code true} once teams can no longer be changed */
