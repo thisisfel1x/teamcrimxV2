@@ -20,6 +20,7 @@ Diese Datei beschreibt, wie das Projekt aufgebaut ist und wie hier Code geschrie
 | `master` | Letzter Release des alten Stands |
 | `feature/game-framework` | Letzter Stand mit CloudNet und einer Runde pro Server (Rückfallebene) |
 | `feat/new-cloud-system` | Umbau: mehrere Matches pro Server (ForceItemBattle bleibt bei einer Runde pro Server) |
+| `feat/crimx-cloud` | Eigenes Cloud-System statt CloudNet (Plan: `docs/roadmap/03-cloud.md`) |
 | `ws/<paket>` | Ein Arbeitspaket des Umbaus in einem eigenen Worktree, wird nach `feat/new-cloud-system` gemergt |
 
 ## Roadmap (Branch `feat/new-cloud-system`)
@@ -333,4 +334,4 @@ Die ausführliche Anleitung (CloudNet-Tasks, Templates, LuckPerms, jedes Plugin,
 - FloorIsLava ist entfernt (Entscheidung Dezember 2026), ForceItemBattle bleibt bei einer Runde pro Server (Performance).
 - CaptureTheFlag kann bei der Migration ebenfalls `crimxpaper.world.SlimeMaps` nutzen.
 - Redis nur, falls Live-Updates zwischen Servern nötig werden – dann als weitere `NetworkBridge`-Implementierung bzw. Pub/Sub.
-- Kein eigenes Cloud-System; CloudNet bleibt.
+- Eigenes Cloud-System (CrimxCloud) entsteht auf `feat/crimx-cloud`; bis zum Umstieg bleibt CloudNet.

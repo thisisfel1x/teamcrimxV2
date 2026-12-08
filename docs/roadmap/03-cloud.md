@@ -1,78 +1,142 @@
-# 03 · Eigenes Cloud-System
+# 03 · Eigenes Cloud-System (CrimxCloud)
 
-**Ziel:** CloudNet wird überflüssig. Ein kleiner Controller startet Server aus Templates, ein Velocity-Plugin
-verwaltet Spieler, und eine zweite `NetworkBridge` spricht mit beiden. Die Plugins merken davon nichts.
+**Ziel:** CloudNet wird überflüssig. Ein Controller startet alle Server aus Templates als lokale Prozesse, ein
+Velocity-Plugin verwaltet die Spieler, und eine zweite `NetworkBridge` spricht mit beiden. Die Spiel- und
+Lobby-Plugins merken davon nichts.
 
-**Branch:** `ws/cloud` · **Hängt ab von:** 00 · **Kann parallel zu:** allem
+**Branch:** `feat/crimx-cloud` (abgezweigt von `feat/new-cloud-system` bei `18dafe6`, 08.12.2026)
 
-Weil das Paket sehr groß ist, ist es in Meilensteine geschnitten. **Eine Session pro Meilenstein**, jeweils mit Commit und Bericht.
+## Entscheidungen (Felix, 08.12.2026)
 
-## Gehört dir
+| # | Thema | Entscheidung |
+|---|---|---|
+| C1 | Sprache | Java 25, Gradle wie der Rest |
+| C2 | Root | **kein Multi-Root**: ein Rechner, alle Prozesse lokal, kein Node-zu-Node |
+| C3 | Tabliste | **Header/Footer netzwerkweit** (Netzwerkname, Spieler gesamt, Server, Ping). Die Spielerliste bleibt pro Server, Team-Tablisten der Spiele bleiben unberührt |
+| C4 | Server-Jars | Paper und Velocity per **Auto-Download** über die PaperMC-API (feste Version, SHA-256 geprüft, Update per Befehl). AdvancedSlimePaper legt der Admin selbst nach `software/` |
+| C5 | Proxys | **einer**, das Protokoll erlaubt mehrere (Spielerzahl, Senden, Wartung über alle) |
+| C6 | Bedienung | Konsole, Ingame-Befehle am Proxy **und Web-Panel** |
+| C7 | Abhängigkeiten | nur aktuelle, gepflegte Versionen; Versionen beim Einbau von Maven Central, alle im Version-Catalog |
 
-- neu: `CrimxCloud/` (Controller, eigenständige Java-25-Anwendung, Shadow-Jar)
-- neu: `CrimxProxy/` (Velocity-Plugin)
-- neu: `CrimxAPI/.../network/cloud/**` (`CrimxCloudBridge` und Protokoll-Records)
-- `settings.gradle.kts`, `gradle/libs.versions.toml` (nur neue Einträge)
+## Module
 
-## Nicht anfassen
+| Modul | Inhalt |
+|---|---|
+| `CrimxCloudProtocol` | Nachrichten als Records, JSON-Codec (Gson). Keine weiteren Abhängigkeiten. Wird in CrimxPaper, CrimxProxy und CrimxCloud eingebunden |
+| `CrimxCloud` | Controller, eigenständige Anwendung (Shadow-Jar, `java -jar CrimxCloud.jar`) |
+| `CrimxProxy` | Velocity-Plugin |
+| `CrimxAPI/.../network/cloud` | `CrimxCloudBridge implements NetworkBridge` (WebSocket-Client des JDK) |
 
-`CloudNetBridge` (Paket 02), alle Spiel- und Lobby-Plugins. Wenn ein Plugin etwas braucht, das die Bridge nicht liefert: Wunsch an den Vertrag.
+`CrimxPaper` wählt die Bridge: läuft der Server unter CrimxCloud (Umgebungsvariable `CRIMX_CLOUD_URI`), die
+`CrimxCloudBridge`, sonst die `CloudNetBridge`. `network.bridge: auto | cloudnet | crimx` in der CrimxAPI-Config
+überschreibt das. `PaperNetworkBridge` wird ein Dekorator um die gewählte Bridge statt einer Unterklasse.
 
-## Architektur (Entscheidungen D6–D8)
+## Architektur
 
 ```
-               ┌────────────── CrimxCloud (Controller) ──────────────┐
-               │ Tasks (YAML) · Templates · Prozesse · Ports          │
-               │ Registry: Server, Matches, Spieler → Server          │
-               │ WebSocket-Hub · Konsole (list/start/stop/screen/...) │
-               └───────▲───────────────────▲──────────────────▲──────┘
-                       │ WebSocket (JSON)  │                  │
-               CrimxProxy (Velocity)   CrimxCloudBridge   CrimxCloudBridge
-               Spieler, connect,       in CrimxPaper      in CrimxPaper
-               Fallback, Nachrichten   (Lobby)            (Spielserver)
+            ┌──────────────────── CrimxCloud (Controller) ────────────────────┐
+            │ Tasks (YAML) · Templates · Software · Prozesse · Ports           │
+            │ Registry: Server, Spieler → Proxy/Server, Zustände, Properties    │
+            │ Hub (WebSocket, 127.0.0.1)   ·   Panel + REST (HTTP, 127.0.0.1)   │
+            │ Konsole (JLine)                                                   │
+            └──────▲──────────────────▲──────────────────▲───────────▲──────────┘
+                   │ WS + Token       │                  │           │ HTTPS über Reverse Proxy
+            CrimxProxy (Velocity)  CrimxCloudBridge  CrimxCloudBridge   Browser
+                                   (Lobby)           (Spielserver)
 ```
 
-- Prozesse ohne Docker: `ProcessBuilder`, Arbeitsordner `running/<Server>/`, Logs nach `logs/<Server>.log`.
-- Ein Server wird gebaut aus: Server-Jar (Paper oder AdvancedSlimePaper), Templates in Reihenfolge (z. B. `global/paper` + `bedwars/default`), erzeugte `server.properties`/`paper-global.yml` (Port, Velocity-Secret), Start-Properties als `cloud.json` im Ordner.
-- Dynamische Server werden nach dem Stoppen gelöscht (heute schon so, MongoDB hält alles Wichtige).
-- Der Controller ist der einzige, der Zustand im Speicher hält. Fällt er aus, laufen Server weiter; sie verbinden sich neu und melden ihren Zustand wieder.
-- Authentifizierung: gemeinsamer Token aus der Controller-Config, per Umgebungsvariable an die Prozesse.
+- **Prozesse ohne Docker:** `ProcessBuilder`, Arbeitsordner `running/<Server>/`, Log nach `logs/<Server>.log`
+  (rotierend). Dynamische Server werden nach dem Stoppen gelöscht, statische liegen unter `static/<Server>/`.
+- **Ein Server entsteht aus:** Software-Jar, Templates in Reihenfolge (`global/paper`, `global/all`,
+  `<task>/default`), erzeugte `server.properties` (Port, `online-mode=false`) und `config/paper-global.yml`
+  (Velocity-Forwarding mit Secret), Umgebungsvariablen `CRIMX_CLOUD_URI`, `CRIMX_CLOUD_TOKEN`,
+  `CRIMX_CLOUD_SERVER`, Start-Properties per Hub.
+- **Zustand:** Nur der Controller hält ihn im Speicher. Startet er neu, verbinden sich laufende Server und der
+  Proxy wieder und melden ihren Stand (Hello mit Spielern, Zustand, Properties).
+- **Spielernamen/UUIDs** für Offline-Spieler aus der `users`-Collection (MongoDB), keine eigene Datenhaltung.
+
+## Sicherheit
+
+- Hub und Panel lauschen nur auf `127.0.0.1` (eigene Ports). Fremde Rechner erreichen sie nicht.
+- Hub: Token pro Start zufällig erzeugt (oder aus der Config), per Umgebungsvariable an die Prozesse,
+  zeitkonstant geprüft; jede Verbindung meldet ihren Servernamen, der Controller prüft, dass er ihn gestartet hat.
+  Maximale Nachrichtengröße, unbekannte Nachrichten werden verworfen.
+- Paper-Server: Velocity Modern Forwarding mit Secret, Ports nur auf `127.0.0.1` gebunden; nur der Proxy-Port ist
+  öffentlich.
+- Panel:
+  - Konten aus der Konsole (`user create|delete|password|2fa`), Passwörter als **Argon2id**, optional **TOTP**.
+  - Session-Cookie `HttpOnly`, `Secure`, `SameSite=Strict`, CSRF-Token für alle ändernden Anfragen,
+    Sperre nach Fehlversuchen, Content-Security-Policy, keine Inline-Skripte.
+  - Rollen: `admin` (alles) und `viewer` (nur lesen).
+  - Zugriff von außen nur über einen Reverse Proxy mit HTTPS (z. B. Caddy) oder SSH-Tunnel; `SETUP.md` beschreibt beides.
+  - Oberfläche ohne npm-Build: HTML, CSS und JavaScript-Module im Jar, also keine npm-Lieferkette.
+- Downloads (Paper, Velocity) nur über HTTPS von der PaperMC-API, SHA-256 gegen die API geprüft.
+
+## Technik
+
+| Zweck | Bibliothek |
+|---|---|
+| HTTP, WebSocket-Hub, REST, Panel-Dateien | Javalin 7 (Jetty 12) |
+| WebSocket-Client in Paper und Velocity | `java.net.http.WebSocket` (JDK, keine Abhängigkeit) |
+| JSON | Gson |
+| Konsole | JLine 3 |
+| YAML (Tasks, Config) | SnakeYAML Engine (YAML 1.2, sicheres Laden) |
+| Logging | SLF4J 2 + Logback |
+| Passwörter | Argon2id (Bouncy Castle) |
+| Proxy | Velocity-API (aktuelle Version) |
+
+## Funktionen
+
+**Tasks** (`tasks/<name>.yml`, Befehle `task create|delete|list|info|set|template add/remove|group add/remove`)
+- `software` (paper, velocity, asp), `memory`, `jvm-flags`, `templates`, `groups`, `min-services`,
+  `max-services`, `static`, `maintenance`, `start-port`, `properties` (Standard-Start-Properties), `lobby`
+  (Ziel für Login/Fallback).
+- Gruppen (`groups/<name>.yml`) für gemeinsame Templates und Einstellungen.
+
+**Server** (`start <task> [anzahl] [k=v …]`, `stop`, `restart`, `kill`, `list`, `info`, `screen`, `cmd`, `copy`)
+- `min-services` werden gehalten, statische Server nach Absturz neu gestartet (mit Backoff).
+- Sauberer Shutdown (`stop` an den Server, nach Timeout Kill), Controller-Stopp fährt erst Spielserver, dann
+  Lobbys, dann den Proxy herunter.
+- `info`: Zustand, Port, Spieler, MOTD, Properties, RAM, Laufzeit.
+- `screen <server>`: Log live, Eingaben gehen an den Server; `copy <server> [template]` überträgt den Ordner
+  ohne Logs und Caches zurück ins Template.
+
+**Spieler** (`players`, `player <name>`, `send <spieler|server:x|task:x|all> <ziel>`, `kick`, `alert`)
+
+**Software** (`software list|update <paper|velocity> [version]`)
+
+**Proxy (CrimxProxy)**
+- Server dynamisch registrieren/entfernen, Login auf die leerste Lobby (`lobby: true`), Fallback beim Kick.
+- Header/Footer netzwerkweit (Config mit Platzhaltern), MOTD und Spielerzahl im Server-Ping, Wartungsmodus
+  (global und pro Task) mit Bypass-Permission.
+- Befehle: `/cloud …` (gleiche Befehle wie die Konsole), `/send`, `/find`, `/server`, `/glist`, `/alert`,
+  `/hub`, `/maintenance`. Rechte über LuckPerms auf Velocity.
+- Führt `connect`, `sendMessage`, `broadcast`, `kick` des Controllers aus und meldet Join/Quit/Switch.
+
+**Bridge (`CrimxCloudBridge`)**: alles aus `NetworkBridge` – Spieler, Nachrichten, Connect, Server-Liste,
+Server starten, Start-Properties, Zustand veröffentlichen, Server-Nachrichten, Listener.
+
+**Web-Panel**: Übersicht (Spieler, RAM, Server), Server (starten, stoppen, Log live, Befehl senden), Tasks
+(anlegen, ändern), Spieler (suchen, senden, kicken), Wartung, Konten (nur Admin). REST-API derselben Funktionen
+für das Panel; Live-Daten per WebSocket.
 
 ## Meilensteine
 
-1. **Protokoll und Bridge-Gerüst**
-   Records für alle Nachrichten (Hello, ServerState, Matches, PlayerJoin/Quit/Switch, Connect, Message, StartServer, ...), JSON per Gson. `CrimxCloudBridge implements NetworkBridge` mit WebSocket-Client (JDK `java.net.http.WebSocket`), Reconnect, lokaler Cache der Registry. Auswahl der Bridge in `plugins/CrimxAPI/config.yml`: `network.bridge: cloudnet | crimx`.
-2. **Controller: Tasks, Templates, Prozesse**
-   Task-YAML (`name`, `software`, `templates`, `memory`, `min-services`, `max-services`, `static`, `port-range`, `groups`), Template-Kopie, Port-Vergabe, Start/Stop/Crash-Erkennung, `min-services` halten, Konsole mit `list`, `start <task> [k=v]`, `stop <server>`, `screen <server>` (Log folgen, Befehle senden), `copy <server> [template]`, `maintenance on|off`.
-3. **Controller: WebSocket-Hub und Registry**
-   Server/Proxy melden sich an, Zustände und Matches werden an alle verteilt, Server-Nachrichten weitergeleitet, `startServer`/`startPreparedServer` aus der Lobby.
-4. **CrimxProxy (Velocity)**
-   Server dynamisch registrieren/entfernen, Login auf eine Lobby (`lobby-tasks`), Fallback beim Kick, Spieler-Events an den Controller, `connect`/`sendMessage`/`broadcast` ausführen, Wartungsmodus mit Permission, MOTD und Spielerzahl im Server-Ping. LuckPerms läuft wie heute auf Velocity.
-5. **Feinschliff und Umstieg**
-   `SETUP.md`-Abschnitt „Ohne CloudNet“, Beispiel-Tasks für alle Spiele, Shutdown-Reihenfolge, Logs aufräumen. Die `CloudNetBridge` bleibt bis Welle 4 im Code.
+Jeder Meilenstein endet mit grünem `./gradlew build` und einem Commit.
 
-## Was CloudNet heute leistet und wer es übernimmt
-
-| CloudNet | Neu |
-|---|---|
-| Tasks, Templates, `service copy` | Controller (Meilenstein 2) |
-| Server starten/stoppen, `minServiceCount` | Controller |
-| Bridge: Spieler online, Server des Spielers, connect, Fallback, Nachrichten | CrimxProxy + Controller |
-| Service-Properties, MOTD, Zustand | Registry im Controller |
-| Channel-Messages | Server-Nachrichten über den Hub |
-| Wartungsmodus | CrimxProxy |
-| Konsole | Controller-Konsole |
+1. **Protokoll und Bridge** – `CrimxCloudProtocol`, `CrimxCloudBridge` mit Reconnect und lokalem Cache,
+   Bridge-Auswahl in CrimxPaper, `PaperNetworkBridge` als Dekorator.
+2. **Controller-Kern** – Config, Tasks, Gruppen, Templates, Software-Download, Ports, Prozesse,
+   Konsole mit `task`, `start`, `stop`, `list`, `info`, `screen`, `cmd`, `copy`.
+3. **Hub und Registry** – WebSocket-Hub, Anmeldung, Zustände, Server-Nachrichten, Spieler-Registry,
+   `players`, `send`, `kick`, `alert`, Start aus der Lobby.
+4. **CrimxProxy** – Velocity-Plugin mit Registrierung, Login/Fallback, Tab, MOTD, Wartung, Befehle.
+5. **Web-Panel** – Konten, Login, 2FA, REST, Oberfläche, Live-Log.
+6. **Umstieg** – `SETUP.md` „Ohne CloudNet“, Beispiel-Tasks für alle Spiele, Doku. Nach erfolgreichem Test:
+   CloudNet komplett entfernen (`CloudNetBridge`, Abhängigkeiten, `depend: CloudNet-Bridge`).
 
 ## Fertig, wenn
 
-- `./gradlew build` grün, neue Jars in `CrimxCloud/build/libs` und `CrimxProxy/build/libs`.
-- Mit `network.bridge: cloudnet` verhält sich alles wie heute.
+- `./gradlew build` grün, Jars in `CrimxCloud/build/libs` und `CrimxProxy/build/libs`.
+- Unter CloudNet verhält sich alles wie heute, solange CloudNet noch drin ist.
 - `SETUP.md` beschreibt das Aufsetzen ohne CloudNet Schritt für Schritt.
-
-## Startprompt (pro Meilenstein die Nummer ändern)
-
-```
-Lies CLAUDE.md, docs/roadmap/README.md, docs/roadmap/00-contract.md und docs/roadmap/03-cloud.md.
-Setze Meilenstein 1 von Paket 03 um. Halte dich an „Gehört dir“ und „Nicht anfassen“. Committe nach jedem Schritt.
-Am Ende: kurzer Bericht mit Stand, offenen Punkten und Wünschen an den Vertrag.
-```
