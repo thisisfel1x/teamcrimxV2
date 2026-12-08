@@ -3,6 +3,7 @@ package de.fel1x.teamcrimx.cloud;
 import de.fel1x.teamcrimx.cloud.command.CommandManager;
 import de.fel1x.teamcrimx.cloud.command.GroupCommand;
 import de.fel1x.teamcrimx.cloud.command.HelpCommand;
+import de.fel1x.teamcrimx.cloud.command.PlayerCommands;
 import de.fel1x.teamcrimx.cloud.command.ServerCommands;
 import de.fel1x.teamcrimx.cloud.command.ShutdownCommand;
 import de.fel1x.teamcrimx.cloud.command.SoftwareCommand;
@@ -10,6 +11,7 @@ import de.fel1x.teamcrimx.cloud.command.TaskCommand;
 import de.fel1x.teamcrimx.cloud.command.TemplateCommand;
 import de.fel1x.teamcrimx.cloud.config.CloudConfig;
 import de.fel1x.teamcrimx.cloud.console.Console;
+import de.fel1x.teamcrimx.cloud.hub.Hub;
 import de.fel1x.teamcrimx.cloud.server.ServerManager;
 import de.fel1x.teamcrimx.cloud.software.SoftwareManager;
 import de.fel1x.teamcrimx.cloud.task.TaskRepository;
@@ -37,6 +39,7 @@ public final class CrimxCloud {
     private TaskRepository tasks;
     private SoftwareManager software;
     private ServerManager servers;
+    private Hub hub;
     private CommandManager commands;
     private @Nullable Console console;
 
@@ -68,6 +71,7 @@ public final class CrimxCloud {
         this.tasks.load();
         this.software = new SoftwareManager(this.directory, this.config);
         this.servers = new ServerManager(this.directory, this.config, this.tasks, this.software, this.secrets);
+        this.hub = new Hub(this);
 
         this.commands = new CommandManager();
         this.commands.register(new HelpCommand(this.commands));
@@ -75,10 +79,13 @@ public final class CrimxCloud {
         this.commands.register(new GroupCommand(this));
         this.commands.register(new TemplateCommand(this));
         ServerCommands.registerAll(this, this.commands);
+        PlayerCommands.registerAll(this, this.commands);
         this.commands.register(new SoftwareCommand(this));
         this.commands.register(new ShutdownCommand(this));
 
         Runtime.getRuntime().addShutdownHook(Thread.ofPlatform().name("shutdown").unstarted(this::stop));
+        // the hub first: servers started by min-services connect right away
+        this.hub.start();
         this.servers.start();
         LOGGER.info("CrimxCloud is ready - 'help' lists all commands");
     }
@@ -107,6 +114,9 @@ public final class CrimxCloud {
         LOGGER.info("Stopping CrimxCloud...");
         if (this.servers != null) {
             this.servers.shutdown();
+        }
+        if (this.hub != null) {
+            this.hub.stop();
         }
         LOGGER.info("CrimxCloud stopped");
         if (this.console != null) {
@@ -145,6 +155,10 @@ public final class CrimxCloud {
 
     public ServerManager servers() {
         return this.servers;
+    }
+
+    public Hub hub() {
+        return this.hub;
     }
 
     public CommandManager commands() {

@@ -9,6 +9,7 @@ dependencies {
     implementation(project(":CrimxCloudProtocol"))
     implementation(libs.gson)
     implementation(libs.snakeyaml.engine)
+    implementation(libs.javalin)
     implementation(libs.jline)
     implementation(libs.slf4j.api)
     implementation(libs.logback.classic)
