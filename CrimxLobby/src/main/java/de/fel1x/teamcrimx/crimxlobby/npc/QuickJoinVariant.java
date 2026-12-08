@@ -9,7 +9,7 @@ import java.util.function.Predicate;
  * One option of the quick join, e.g. "MlgWars Team" or "Bingo 4x2".
  *
  * @param id              unique id within the lobby
- * @param task            CloudNet task of the game servers
+ * @param task            CrimxCloud task of the game servers
  * @param displayName     shown in messages ("Bingo 4x2")
  * @param startProperties handed to a newly started server, which configures itself accordingly
  * @param matches         recognises servers of this variant - running ones by what they published,

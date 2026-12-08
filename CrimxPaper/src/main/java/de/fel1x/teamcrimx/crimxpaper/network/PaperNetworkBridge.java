@@ -1,6 +1,5 @@
 package de.fel1x.teamcrimx.crimxpaper.network;
 
-import de.fel1x.teamcrimx.crimxapi.network.CloudNetBridge;
 import de.fel1x.teamcrimx.crimxapi.network.NetworkBridge;
 import de.fel1x.teamcrimx.crimxapi.network.NetworkListener;
 import de.fel1x.teamcrimx.crimxapi.network.ServerInfo;
@@ -13,57 +12,50 @@ import org.bukkit.entity.Player;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.logging.Logger;
 
 /**
- * The network bridge of a Paper server: the bridge of the cloud (CloudNet or CrimxCloud) with
- * shortcuts for players who are on this server - messages are delivered directly and names carry
- * the rank prefix from LuckPerms.
+ * The network bridge of a Paper server: the bridge of CrimxCloud with shortcuts for players who
+ * are on this server - messages are delivered directly and names carry the rank prefix from
+ * LuckPerms.
  */
 public class PaperNetworkBridge implements NetworkBridge {
 
-    private final NetworkBridge cloud;
-    private final Runnable closer;
+    private final CrimxCloudBridge cloud;
 
-    private PaperNetworkBridge(NetworkBridge cloud, Runnable closer) {
+    private PaperNetworkBridge(CrimxCloudBridge cloud) {
         this.cloud = cloud;
-        this.closer = closer;
     }
 
     /**
-     * Picks the bridge of the cloud this server runs in.
+     * Connects to the controller that started this server.
      *
-     * @param setting {@code auto} (CrimxCloud if it started this process, otherwise CloudNet),
-     *                {@code crimx} or {@code cloudnet}
+     * @throws IllegalStateException if the server was not started by CrimxCloud
      */
-    public static PaperNetworkBridge create(String setting, Logger logger) {
-        boolean crimx = switch (setting.toLowerCase(Locale.ROOT)) {
-            case "crimx" -> true;
-            case "cloudnet" -> false;
-            default -> CrimxCloudBridge.isAvailable();
-        };
-        logger.info("Network bridge: " + (crimx ? "CrimxCloud" : "CloudNet"));
-        return crimx ? crimxCloud(logger) : cloudNet();
+    public static PaperNetworkBridge create(Logger logger) {
+        if (!CrimxCloudBridge.isAvailable()) {
+            throw new IllegalStateException("This server was not started by CrimxCloud (environment and crimx-cloud.json missing)");
+        }
+        return new PaperNetworkBridge(new CrimxCloudBridge(logger));
     }
 
-    private static PaperNetworkBridge crimxCloud(Logger logger) {
-        CrimxCloudBridge bridge = new CrimxCloudBridge(logger);
-        return new PaperNetworkBridge(bridge, bridge::close);
-    }
-
-    // own method: the CloudNet classes are only touched when CloudNet is used
-    private static PaperNetworkBridge cloudNet() {
-        CloudNetBridge bridge = new CloudNetBridge();
-        return new PaperNetworkBridge(bridge, bridge::close);
-    }
-
-    /** Disconnects from the cloud */
+    /** The server stops by itself; tells the controller and disconnects */
     public void close() {
-        this.closer.run();
+        this.cloud.close();
+    }
+
+    /** Called on the first tick: the server has started and accepts players */
+    public void markReady() {
+        this.cloud.markReady(net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText()
+                .serialize(Bukkit.motd()), Bukkit.getMaxPlayers());
+    }
+
+    /** @return {@code true} if the task of this server is a lobby ({@code lobby: true}) */
+    public boolean isLobby() {
+        return this.cloud.isLobby();
     }
 
     // ---------------------------------------------------------------- shortcuts

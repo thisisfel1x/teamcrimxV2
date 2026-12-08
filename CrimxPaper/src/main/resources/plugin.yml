@@ -5,9 +5,7 @@ authors: [ fel1x ]
 description: Shared network API (coins, friends, parties, clans, cosmetics) for all Paper servers
 website: teamcrimx.de
 api-version: '26.3'
-# CloudNet-Bridge only exists under CloudNet; under CrimxCloud the plugin connects itself
 softdepend:
-  - CloudNet-Bridge
   - LuckPerms
 
 commands:

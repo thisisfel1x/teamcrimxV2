@@ -18,7 +18,7 @@ import de.fel1x.teamcrimx.crimxpaper.command.MatchCommand;
 import de.fel1x.teamcrimx.crimxpaper.command.PartyCommand;
 import de.fel1x.teamcrimx.crimxpaper.cosmetic.CosmeticManager;
 import de.fel1x.teamcrimx.crimxpaper.event.PlayerCoinsChangeEvent;
-import de.fel1x.teamcrimx.crimxpaper.listener.CloudNetListener;
+import de.fel1x.teamcrimx.crimxpaper.listener.NetworkEventListener;
 import de.fel1x.teamcrimx.crimxpaper.listener.PlayerConnectionListener;
 import de.fel1x.teamcrimx.crimxpaper.network.PaperNetworkBridge;
 import de.fel1x.teamcrimx.crimxpaper.npc.NpcFactory;
@@ -50,7 +50,7 @@ public final class CrimxPaper extends JavaPlugin {
     private NpcFactory npcFactory;
     private RankService rankService;
     private NickManager nickManager;
-    private CloudNetListener cloudNetListener;
+    private NetworkEventListener networkListener;
     private PaperNetworkBridge network;
     private List<String> lobbyTasks = List.of();
 
@@ -64,7 +64,13 @@ public final class CrimxPaper extends JavaPlugin {
         this.saveDefaultConfig();
         this.lobbyTasks = this.getConfig().getStringList("lobby-tasks");
 
-        this.network = PaperNetworkBridge.create(this.getConfig().getString("network.bridge", "auto"), this.getLogger());
+        try {
+            this.network = PaperNetworkBridge.create(this.getLogger());
+        } catch (IllegalStateException exception) {
+            this.getLogger().severe(exception.getMessage() + " - start this server through CrimxCloud");
+            Bukkit.getPluginManager().disablePlugin(this);
+            return;
+        }
         PaperNetworkBridge network = this.network;
         ServerType serverType = this.isLobbyTask(network.getCurrentTaskName())
                 ? ServerType.LOBBY_SERVER : ServerType.GAME_SERVER;
@@ -104,7 +110,7 @@ public final class CrimxPaper extends JavaPlugin {
         }));
 
         Bukkit.getPluginManager().registerEvents(new PlayerConnectionListener(this), this);
-        this.cloudNetListener = new CloudNetListener(this);
+        this.networkListener = new NetworkEventListener(this);
 
         // a setup server started from the lobby stops once the admin has left for a while
         if (SetupMode.isRequested()) {
@@ -124,12 +130,15 @@ public final class CrimxPaper extends JavaPlugin {
         this.register("nickskin", new NickSkinCommand(this));
         this.register("nicklist", new NickListCommand(this));
         this.register("match", new MatchCommand());
+
+        // the first tick runs once the server is done starting: from now on it accepts players
+        Bukkit.getScheduler().runTask(this, network::markReady);
     }
 
     @Override
     public void onDisable() {
-        if (this.cloudNetListener != null) {
-            this.cloudNetListener.unregister();
+        if (this.networkListener != null) {
+            this.networkListener.unregister();
         }
         if (this.cosmeticManager != null) {
             Bukkit.getOnlinePlayers().forEach(this.cosmeticManager::unload);
@@ -152,8 +161,21 @@ public final class CrimxPaper extends JavaPlugin {
         command.setTabCompleter(executor);
     }
 
+    /**
+     * @return {@code true} for tasks with {@code lobby: true} in CrimxCloud, and for the tasks listed
+     * under {@code lobby-tasks}
+     */
     public boolean isLobbyTask(String taskName) {
-        return this.lobbyTasks.stream().anyMatch(task -> task.equalsIgnoreCase(taskName));
+        if (this.lobbyTasks.stream().anyMatch(task -> task.equalsIgnoreCase(taskName))) {
+            return true;
+        }
+        if (this.network == null) {
+            return false;
+        }
+        if (taskName.equalsIgnoreCase(this.network.getCurrentTaskName())) {
+            return this.network.isLobby();
+        }
+        return this.network.getServers().stream().anyMatch(server -> server.lobby() && server.task().equalsIgnoreCase(taskName));
     }
 
     public CrimxAPI getApi() {

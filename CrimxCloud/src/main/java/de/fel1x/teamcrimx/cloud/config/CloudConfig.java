@@ -1,7 +1,6 @@
 package de.fel1x.teamcrimx.cloud.config;
 
 import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -14,27 +13,28 @@ import java.util.Map;
  * @param serverPortStart  first port for Paper servers (bound to 127.0.0.1)
  * @param java             java executable for the servers, empty = the one running the controller
  * @param acceptEula       writes eula.txt with eula=true into every Paper server (Minecraft EULA)
+ * @param maxParallelStarts servers starting at the same time; the others wait until one is ready
  * @param paperVersion     Minecraft version for Paper downloads
  * @param velocityVersion  Velocity version for downloads
  * @param userAgent        sent to the PaperMC download API; add a contact if you like
  */
 public record CloudConfig(String hubHost, int hubPort, String panelHost, int panelPort, int serverPortStart,
-                          String java, boolean acceptEula, int stopTimeoutSeconds, String paperVersion,
+                          String java, boolean acceptEula, int maxParallelStarts, int stopTimeoutSeconds, String paperVersion,
                           String velocityVersion, String userAgent, List<String> paperFlags, List<String> velocityFlags) {
 
     public static final String FILE = "config.yml";
 
     private static final List<String> DEFAULT_PAPER_FLAGS = List.of(
-            // flags recommended by PaperMC (G1)
-            "-XX:+UseG1GC", "-XX:+ParallelRefProcEnabled", "-XX:MaxGCPauseMillis=200", "-XX:+UnlockExperimentalVMOptions",
+            // flags recommended by PaperMC (G1); compact object headers (Java 25) save about a tenth of the heap
+            "-XX:+UseCompactObjectHeaders", "-XX:+UseG1GC", "-XX:+ParallelRefProcEnabled", "-XX:MaxGCPauseMillis=200", "-XX:+UnlockExperimentalVMOptions",
             "-XX:+DisableExplicitGC", "-XX:+AlwaysPreTouch", "-XX:G1NewSizePercent=30", "-XX:G1MaxNewSizePercent=40",
             "-XX:G1HeapRegionSize=8M", "-XX:G1ReservePercent=20", "-XX:G1HeapWastePercent=5", "-XX:G1MixedGCCountTarget=4",
             "-XX:InitiatingHeapOccupancyPercent=15", "-XX:G1MixedGCLiveThresholdPercent=90",
             "-XX:G1RSetUpdatingPauseTimePercent=5", "-XX:SurvivorRatio=32", "-XX:+PerfDisableSharedMem",
             "-XX:MaxTenuringThreshold=1");
     private static final List<String> DEFAULT_VELOCITY_FLAGS = List.of(
-            // flags recommended by the Velocity docs
-            "-XX:+UseG1GC", "-XX:G1HeapRegionSize=4M", "-XX:+UnlockExperimentalVMOptions", "-XX:+ParallelRefProcEnabled",
+            // flags recommended by the Velocity docs, plus compact object headers
+            "-XX:+UseCompactObjectHeaders", "-XX:+UseG1GC", "-XX:G1HeapRegionSize=4M", "-XX:+UnlockExperimentalVMOptions", "-XX:+ParallelRefProcEnabled",
             "-XX:+AlwaysPreTouch", "-XX:MaxInlineLevel=15");
 
     /** Loads the config and writes it back with all defaults, so new options show up */
@@ -53,15 +53,15 @@ public record CloudConfig(String hubHost, int hubPort, String panelHost, int pan
                 Yaml.integer(servers, "port-start", 30000),
                 Yaml.string(servers, "java", ""),
                 Yaml.bool(servers, "accept-eula", false),
+                Yaml.integer(servers, "max-parallel-starts", 3),
                 Yaml.integer(servers, "stop-timeout-seconds", 30),
                 Yaml.string(software, "paper-version", "26.3"),
                 Yaml.string(software, "velocity-version", "4.3.1"),
                 Yaml.string(software, "user-agent", "CrimxCloud/3.0"),
                 servers.containsKey("paper-flags") ? Yaml.strings(servers, "paper-flags") : DEFAULT_PAPER_FLAGS,
                 servers.containsKey("velocity-flags") ? Yaml.strings(servers, "velocity-flags") : DEFAULT_VELOCITY_FLAGS);
-        if (!Files.exists(file) || !root.keySet().containsAll(List.of("hub", "panel", "servers", "software"))) {
-            config.save(directory);
-        }
+        // written back every time, so new options show up with their default
+        config.save(directory);
         return config;
     }
 
@@ -73,6 +73,7 @@ public record CloudConfig(String hubHost, int hubPort, String panelHost, int pan
         servers.put("port-start", this.serverPortStart);
         servers.put("java", this.java);
         servers.put("accept-eula", this.acceptEula);
+        servers.put("max-parallel-starts", this.maxParallelStarts);
         servers.put("stop-timeout-seconds", this.stopTimeoutSeconds);
         servers.put("paper-flags", this.paperFlags);
         servers.put("velocity-flags", this.velocityFlags);
@@ -87,13 +88,13 @@ public record CloudConfig(String hubHost, int hubPort, String panelHost, int pan
 
     public CloudConfig withPaperVersion(String version) {
         return new CloudConfig(this.hubHost, this.hubPort, this.panelHost, this.panelPort, this.serverPortStart, this.java,
-                this.acceptEula, this.stopTimeoutSeconds, version, this.velocityVersion, this.userAgent, this.paperFlags,
+                this.acceptEula, this.maxParallelStarts, this.stopTimeoutSeconds, version, this.velocityVersion, this.userAgent, this.paperFlags,
                 this.velocityFlags);
     }
 
     public CloudConfig withVelocityVersion(String version) {
         return new CloudConfig(this.hubHost, this.hubPort, this.panelHost, this.panelPort, this.serverPortStart, this.java,
-                this.acceptEula, this.stopTimeoutSeconds, this.paperVersion, version, this.userAgent, this.paperFlags,
+                this.acceptEula, this.maxParallelStarts, this.stopTimeoutSeconds, this.paperVersion, version, this.userAgent, this.paperFlags,
                 this.velocityFlags);
     }
 }

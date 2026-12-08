@@ -187,7 +187,7 @@ public final class MongoDB {
     }
 
     /**
-     * Network wide "only once" guard. CloudNet delivers proxy events to every running service;
+     * Network wide "only once" guard. the cloud delivers player events to every running server;
      * the first service that claims {@code key} wins, all others get {@code false} for the
      * next {@code windowMillis} milliseconds.
      */

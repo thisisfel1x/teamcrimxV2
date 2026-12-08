@@ -133,7 +133,7 @@ public final class CrimxProxy {
             online.add(new PlayerSnapshot(player.getUniqueId(), player.getUsername(), this.name, server, null,
                     this.joinedAt.getOrDefault(player.getUniqueId(), System.currentTimeMillis())));
         }
-        return new Packet.Hello(Packet.PROTOCOL_VERSION, ClientKind.PROXY, this.name, null, online);
+        return new Packet.Hello(Packet.PROTOCOL_VERSION, ClientKind.PROXY, this.name, true, null, online);
     }
 
     // network thread of the client

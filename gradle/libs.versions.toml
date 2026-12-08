@@ -1,6 +1,5 @@
 [versions]
 paper = "26.3.build.253-stable"
-cloudnet = "4.0.0-RC17"
 mongodb = "5.14.0"
 adventure = "5.2.0"
 triumph-gui = "3.1.13"
@@ -23,10 +22,6 @@ velocity = "4.3.1"
 
 [libraries]
 paper-api = { module = "io.papermc.paper:paper-api", version.ref = "paper" }
-cloudnet-driver = { module = "eu.cloudnetservice.cloudnet:driver-api", version.ref = "cloudnet" }
-cloudnet-wrapper = { module = "eu.cloudnetservice.cloudnet:wrapper-jvm-api", version.ref = "cloudnet" }
-cloudnet-bridge = { module = "eu.cloudnetservice.cloudnet:bridge-api", version.ref = "cloudnet" }
-cloudnet-inject = { module = "eu.cloudnetservice.cloudnet:platform-inject-api", version.ref = "cloudnet" }
 mongodb-driver-sync = { module = "org.mongodb:mongodb-driver-sync", version.ref = "mongodb" }
 adventure-api = { module = "net.kyori:adventure-api", version.ref = "adventure" }
 adventure-gson = { module = "net.kyori:adventure-text-serializer-gson", version.ref = "adventure" }
@@ -49,9 +44,6 @@ slf4j-api = { module = "org.slf4j:slf4j-api", version.ref = "slf4j" }
 logback-classic = { module = "ch.qos.logback:logback-classic", version.ref = "logback" }
 bouncycastle = { module = "org.bouncycastle:bcprov-jdk18on", version.ref = "bouncycastle" }
 velocity-api = { module = "com.velocitypowered:velocity-api", version.ref = "velocity" }
-
-[bundles]
-cloudnet = ["cloudnet-driver", "cloudnet-wrapper", "cloudnet-bridge", "cloudnet-inject"]
 
 [plugins]
 shadow = { id = "com.gradleup.shadow", version.ref = "shadow" }

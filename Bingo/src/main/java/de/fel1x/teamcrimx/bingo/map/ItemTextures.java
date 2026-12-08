@@ -34,7 +34,7 @@ import java.util.zip.ZipFile;
  * The textures belong to Mojang and are not shipped with the plugin. On the first start the
  * official client jar of the running Minecraft version is downloaded from Mojang, the needed
  * textures are extracted into {@code plugins/Bingo/textures/<version>/} and the jar is deleted
- * again. Later starts only read the cache - copy that folder into the CloudNet template so
+ * again. Later starts only read the cache - copy that folder into the template of the task so
  * game servers never download anything. Items without texture are drawn as text.
  */
 public final class ItemTextures {

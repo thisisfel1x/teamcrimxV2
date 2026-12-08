@@ -22,7 +22,7 @@ matches:
   # an empty match is closed after this many seconds
   empty-close-seconds: 60
 
-# CloudNet task of the lobby servers players are sent to after a round
+# Lobby task players are sent to after a round (tasks with "lobby: true" in CrimxCloud are found anyway)
 lobby-task: Lobby
 
 # Every match creates its own world (<match>_world) and deletes it afterwards

@@ -303,7 +303,7 @@ public final class FriendService {
 
     /**
      * Tells the player which friends are online and informs those friends about the join.
-     * CloudNet fires the login event on every service - only the first caller does the work.
+     * The cloud reports the login to every server - only the first caller does the work.
      *
      * @return {@code false} if another service already handled this login
      */

@@ -53,6 +53,9 @@ public final class CloudServer {
     private volatile int onlineCount;
     private volatile boolean stopRequested;
     private volatile long startedAt;
+    private volatile boolean launching;
+    private volatile boolean restartWhenConnected;
+    private final java.util.concurrent.atomic.AtomicBoolean startPermit = new java.util.concurrent.atomic.AtomicBoolean();
     private @Nullable Process process;
     private @Nullable BufferedWriter stdin;
 
@@ -93,7 +96,10 @@ public final class CloudServer {
             while ((line = reader.readLine()) != null) {
                 log.write(line);
                 log.newLine();
-                log.flush();
+                // chatty servers: flush once the current burst of output is written
+                if (!reader.ready()) {
+                    log.flush();
+                }
                 synchronized (this.recent) {
                     this.recent.addLast(line);
                     if (this.recent.size() > RECENT_LINES) {
@@ -154,6 +160,39 @@ public final class CloudServer {
     public boolean isAlive() {
         Process current = this.process();
         return current != null && current.isAlive();
+    }
+
+    /**
+     * Marks the server as being started; a second call (e.g. two start requests for the same
+     * prepared server) returns {@code false}.
+     */
+    synchronized boolean beginLaunch() {
+        if (this.launching) {
+            return false;
+        }
+        this.launching = true;
+        this.lifecycle = ServerLifecycle.STARTING;
+        return true;
+    }
+
+    /** The server stops by itself (it said so before exiting) - its exit is not a crash */
+    public void markStopping() {
+        this.stopRequested = true;
+        this.lifecycle = ServerLifecycle.STOPPING;
+    }
+
+    /** Velocity wrote its default config on this start; restart once it is up so the config gets patched */
+    public boolean isRestartWhenConnected() {
+        return this.restartWhenConnected;
+    }
+
+    void setRestartWhenConnected(boolean restart) {
+        this.restartWhenConnected = restart;
+    }
+
+    /** Permit of the start limit, held from launch until the server is ready or gone */
+    java.util.concurrent.atomic.AtomicBoolean startPermit() {
+        return this.startPermit;
     }
 
     // ---------------------------------------------------------------- screen

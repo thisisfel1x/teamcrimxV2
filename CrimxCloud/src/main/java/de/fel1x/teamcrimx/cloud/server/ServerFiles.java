@@ -56,6 +56,7 @@ final class ServerFiles {
      * @param copyTemplates {@code false} for a static server that already has its folder
      */
     void prepare(CloudServer server, List<String> templateNames, boolean copyTemplates) throws IOException {
+        server.setRestartWhenConnected(false);
         Path folder = server.directory();
         Files.createDirectories(folder);
         if (copyTemplates) {
@@ -112,9 +113,9 @@ final class ServerFiles {
         Files.writeString(folder.resolve("forwarding.secret"), this.secrets.forwardingSecret());
         Path config = folder.resolve("velocity.toml");
         if (!Files.isRegularFile(config)) {
-            // Velocity writes its default config on the first start; the next start patches it
-            LOGGER.warn("{} has no velocity.toml yet - start it once and copy it into its template ('copy {}')",
-                    server.name(), server.name());
+            // Velocity writes its default config on the first start; the controller restarts it once it is up
+            LOGGER.info("{} has no velocity.toml yet - it is restarted once Velocity has written its default config", server.name());
+            server.setRestartWhenConnected(true);
             return;
         }
         String toml = Files.readString(config);

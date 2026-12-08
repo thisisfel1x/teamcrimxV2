@@ -14,10 +14,6 @@ dependencies:
       load: BEFORE
       required: true
       join-classpath: true
-    CloudNet-Bridge:
-      load: BEFORE
-      required: true
-      join-classpath: false
     # loads the worlds of /world first (the waiting lobby world keeps its generator)
     CrimxUtils:
       load: BEFORE

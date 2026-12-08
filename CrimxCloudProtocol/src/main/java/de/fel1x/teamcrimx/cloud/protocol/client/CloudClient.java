@@ -58,15 +58,29 @@ public final class CloudClient implements WebSocket.Listener {
         this.scheduler.execute(this::connect);
     }
 
-    /** Closes the connection for good */
+    /**
+     * Closes the connection for good. Packets sent before are delivered first (at most two
+     * seconds), so a last message like "stopping" still arrives.
+     */
     public void close() {
         this.closed = true;
         WebSocket current = this.socket;
         if (current != null) {
-            current.sendClose(WebSocket.NORMAL_CLOSURE, "shutdown");
+            CompletableFuture<?> done;
+            synchronized (this.sendLock) {
+                done = this.lastSend.exceptionally(ignored -> null)
+                        .thenCompose(ignored -> current.sendClose(WebSocket.NORMAL_CLOSURE, "shutdown"));
+            }
+            try {
+                done.get(2, TimeUnit.SECONDS);
+            } catch (InterruptedException exception) {
+                Thread.currentThread().interrupt();
+            } catch (java.util.concurrent.ExecutionException | java.util.concurrent.TimeoutException exception) {
+                this.logger.log(Level.FINE, "Closing the hub connection did not finish", exception);
+            }
         }
         this.scheduler.shutdownNow();
-        this.http.close();
+        this.http.shutdownNow();
     }
 
     public boolean isConnected() {

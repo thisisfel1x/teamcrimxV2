@@ -4,7 +4,7 @@ actionbar:
   - "<gray>Lade deine Freunde mit <yellow>/party invite <Name></yellow> ein"
   - "<gray>Keine Zeit? Nutze den <light_purple>QuickJoin</light_purple> bei den Spiel-NPCs"
 
-# CloudNet task whose services are listed in the lobby switcher
+# Task whose servers are listed in the lobby switcher
 lobby-task: Lobby
 
 quickjoin:
@@ -16,11 +16,11 @@ quickjoin:
   queue-timeout: 300
 
 mlgwars:
-  # CloudNet task which runs MlgWars
+  # CrimxCloud task which runs MlgWars
   task: MlgWars
 
 bingo:
-  # CloudNet task which runs Bingo
+  # CrimxCloud task which runs Bingo
   task: Bingo
   # Sizes offered by the Bingo NPC (<teams>x<players per team>)
   sizes: [ "2x1", "4x1", "8x1", "16x1", "2x2", "4x2" ]
@@ -30,7 +30,7 @@ bingo:
     signature: ""
 
 forceitembattle:
-  # CloudNet task which runs ForceItemBattle
+  # CrimxCloud task which runs ForceItemBattle
   task: ForceItemBattle
   # Sizes offered by the ForceItemBattle NPC (<teams>x<players per team>). Admins start other sizes with
   # /forceitembattle <teams> <players per team> (permission crimxlobby.forceitembattle.custom)
@@ -41,7 +41,7 @@ forceitembattle:
     signature: ""
 
 keksturm:
-  # CloudNet task which runs Keksturm (on AdvancedSlimePaper)
+  # CrimxCloud task which runs Keksturm (on AdvancedSlimePaper)
   task: Keksturm
   # Variants offered by the Keksturm NPC (<teams>x<players per team>); a variant needs at least one playable map
   variants: [ "6x1", "4x2", "4x3" ]
@@ -51,7 +51,7 @@ keksturm:
     signature: ""
 
 bedwars:
-  # CloudNet task which runs BedWars (on AdvancedSlimePaper)
+  # CrimxCloud task which runs BedWars (on AdvancedSlimePaper)
   task: BedWars
   # Modes offered by the BedWars NPC (<teams>x<players per team>); a mode needs at least one playable map
   modes: [ "4x1", "4x2", "4x3", "4x4", "8x1", "8x2", "16x1", "16x2" ]

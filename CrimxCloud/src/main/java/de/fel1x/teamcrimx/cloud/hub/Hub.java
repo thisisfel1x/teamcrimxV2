@@ -50,6 +50,7 @@ public final class Hub implements ServerListener {
     private static final long HELLO_TIMEOUT_SECONDS = 10L;
     private static final int CLOSE_REJECTED = 4001;
     private static final int CLOSE_REPLACED = 4002;
+    private static final long UPDATE_DELAY_MILLIS = 100L;
 
     private final CrimxCloud cloud;
     private final byte[] token;
@@ -58,6 +59,9 @@ public final class Hub implements ServerListener {
             Thread.ofPlatform().name("hub").daemon().factory());
     private final Map<String, Connection> bySession = new HashMap<>();
     private final Map<String, Connection> byServer = new HashMap<>();
+    /** servers changed since the last update was sent (hub thread only) */
+    private final Map<String, CloudServer> dirty = new java.util.LinkedHashMap<>();
+    private boolean flushScheduled;
     private @Nullable Javalin app;
 
     /** One WebSocket connection; {@link #name} is set once its hello was accepted */
@@ -228,7 +232,8 @@ public final class Hub implements ServerListener {
         if (proxy) {
             this.send(connection, this.maintenancePacket());
         }
-        if (server.lifecycle() != ServerLifecycle.STOPPING) {
+        // a Paper server is online once it is done starting (Ready), a proxy as soon as it connects
+        if (server.lifecycle() != ServerLifecycle.STOPPING && (proxy || hello.ready())) {
             server.setLifecycle(ServerLifecycle.ONLINE);
         }
         if (hello.state() != null) {
@@ -236,10 +241,33 @@ public final class Hub implements ServerListener {
         }
         this.cloud.servers().fireChanged(server);
         LOGGER.info("{} connected to the hub", server.name());
+        if (server.isRestartWhenConnected()) {
+            LOGGER.info("{} has written its default config, restarting it once to apply the network settings", server.name());
+            this.cloud.servers().restart(server.name());
+        }
     }
 
     private void fromServer(Connection connection, Packet packet) {
         switch (packet) {
+            case Packet.Ready(String motd, int maxPlayers) -> {
+                CloudServer server = this.cloud.servers().server(connection.name);
+                if (server != null && server.lifecycle() != ServerLifecycle.STOPPING) {
+                    server.setLifecycle(ServerLifecycle.ONLINE);
+                    if (server.state() == null) {
+                        // like a fresh server under CloudNet: its own slots and motd, joinable, not in game
+                        server.setState(new ServerState(motd != null ? motd : "", maxPlayers, true, Map.of()));
+                    }
+                    this.cloud.servers().fireChanged(server);
+                    LOGGER.info("{} is ready", server.name());
+                }
+            }
+            case Packet.Stopping ignored -> {
+                CloudServer server = this.cloud.servers().server(connection.name);
+                if (server != null) {
+                    server.markStopping();
+                    this.cloud.servers().fireChanged(server);
+                }
+            }
             case Packet.PublishState(ServerState state) -> {
                 CloudServer server = this.cloud.servers().server(connection.name);
                 if (server != null && state != null) {
@@ -419,14 +447,33 @@ public final class Hub implements ServerListener {
 
     // ---------------------------------------------------------------- server events (any thread)
 
+    // changes come in bursts (player counts, states): every server is sent at most every 100 ms
     @Override
     public void changed(CloudServer server) {
-        this.loop.execute(() -> this.broadcast(new Packet.ServerUpdate(server.snapshot(HOST))));
+        this.loop.execute(() -> {
+            this.dirty.put(key(server.name()), server);
+            if (!this.flushScheduled) {
+                this.flushScheduled = true;
+                this.loop.schedule(this::flushUpdates, UPDATE_DELAY_MILLIS, TimeUnit.MILLISECONDS);
+            }
+        });
+    }
+
+    private void flushUpdates() {
+        this.flushScheduled = false;
+        for (CloudServer server : this.dirty.values()) {
+            this.broadcast(new Packet.ServerUpdate(server.snapshot(HOST)));
+        }
+        this.dirty.clear();
     }
 
     @Override
     public void removed(CloudServer server) {
         this.loop.execute(() -> {
+            CloudServer pending = this.dirty.get(key(server.name()));
+            if (pending == server) {
+                this.dirty.remove(key(server.name()));
+            }
             this.broadcast(new Packet.ServerRemoved(server.name()));
             Connection connection = this.byServer.remove(key(server.name()));
             if (connection != null) {

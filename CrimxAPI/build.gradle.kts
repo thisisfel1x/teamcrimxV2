@@ -5,11 +5,10 @@ dependencies {
     // messages and client of the own cloud system (CrimxCloud)
     api(project(":CrimxCloudProtocol"))
 
-    // Provided by the server (Paper bundles Adventure, CloudNet injects its driver)
+    // Provided by the server (Paper and Velocity bundle Adventure)
     compileOnlyApi(libs.adventure.api)
     compileOnlyApi(libs.adventure.gson)
     compileOnlyApi(libs.jetbrains.annotations)
-    compileOnlyApi(libs.bundles.cloudnet)
 }
 
 dependencies {

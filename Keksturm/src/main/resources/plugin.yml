@@ -7,7 +7,6 @@ description: Teams collect cookies, build machines and fill their tower first
 website: teamcrimx.de
 depend:
   - CrimxAPI
-  - CloudNet-Bridge
 # loads the worlds of /world first (void worlds keep their generator)
 softdepend:
   - CrimxUtils

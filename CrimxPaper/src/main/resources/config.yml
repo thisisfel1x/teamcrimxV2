@@ -3,15 +3,9 @@ mongodb:
   uri: "mongodb://localhost:27017"
   database: "network"
 
-# Cloud system: auto (CrimxCloud if it started this server, otherwise CloudNet), crimx or cloudnet
-network:
-  bridge: auto
-
-# Tasks which count as lobby. Every other task is treated as a game server.
-lobby-tasks:
-  - Lobby
-  - PremiumLobby
-  - SilentLobby
+# Tasks with "lobby: true" in CrimxCloud are lobbies. Further tasks that count as lobby can be listed here;
+# every other task is treated as a game server.
+lobby-tasks: []
 
 # Nicknames on game servers: first word + second word + a number (number-chance in percent).
 # Only names a real player of the network never had are used; skins come from /nickskin add.
@@ -24,5 +18,5 @@ nick:
 setup-idle-minutes: 10
 
 # A game server that stays empty this many minutes while it waits for players stops again (0 = never).
-# Game servers are started on request by the queue of the lobby, CloudNet keeps none running (minServiceCount 0).
+# Game servers are started on request by the queue of the lobby, CrimxCloud keeps none running (min-services 0).
 game-idle-minutes: 5

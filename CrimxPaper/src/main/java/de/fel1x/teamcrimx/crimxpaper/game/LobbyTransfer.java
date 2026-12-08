@@ -10,8 +10,8 @@ import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
- * Sends players from a game server to a random lobby with free slots (or the fallback).
- * The lookup is a blocking cloud request and runs asynchronously.
+ * Sends players from a game server to a random lobby with free slots (or the fallback). Lobbies
+ * are the servers of tasks with {@code lobby: true} and of the configured lobby task.
  */
 public final class LobbyTransfer {
 
@@ -23,7 +23,8 @@ public final class LobbyTransfer {
         CrimxAPI.get().async(() -> {
             NetworkBridge network = CrimxAPI.get().network();
             List<ServerInfo> lobbies = network.getServers().stream()
-                    .filter(server -> server.task().equalsIgnoreCase(lobbyTask) && server.online() && server.freeSlots() > 0)
+                    .filter(server -> (server.lobby() || server.task().equalsIgnoreCase(lobbyTask)) && server.online()
+                            && server.freeSlots() > 0)
                     .toList();
             for (UUID uniqueId : copy) {
                 if (lobbies.isEmpty()) {

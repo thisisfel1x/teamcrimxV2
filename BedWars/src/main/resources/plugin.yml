@@ -7,7 +7,6 @@ description: Classic BedWars with bronze, iron and gold on AdvancedSlimePaper
 website: teamcrimx.de
 depend:
   - CrimxAPI
-  - CloudNet-Bridge
 # loads the worlds of /world first (void worlds keep their generator)
 softdepend:
   - CrimxUtils

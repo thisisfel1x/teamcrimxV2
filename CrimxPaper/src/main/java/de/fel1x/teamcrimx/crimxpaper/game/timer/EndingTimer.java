@@ -10,7 +10,7 @@ import org.bukkit.plugin.Plugin;
 
 /**
  * The round is over: after a countdown everybody is sent to a lobby, then the server stops and
- * CloudNet replaces it with a fresh one.
+ * CrimxCloud replaces it with a fresh one.
  */
 public class EndingTimer<P extends Plugin, S> extends GameTimer<P, S> {
 

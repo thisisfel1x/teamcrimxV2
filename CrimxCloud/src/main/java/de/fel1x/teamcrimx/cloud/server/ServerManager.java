@@ -42,6 +42,8 @@ public final class ServerManager {
     /** a server that ran shorter than this counts as crashed on start */
     private static final long CRASH_WINDOW_MILLIS = 60_000L;
     private static final long MAX_BACKOFF_MILLIS = 5 * 60_000L;
+    /** a server that is not ready after this long no longer blocks other starts */
+    private static final long START_SLOT_TIMEOUT_SECONDS = 120L;
 
     private final Path directory;
     private final CloudConfig config;
@@ -56,6 +58,7 @@ public final class ServerManager {
     private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor(
             Thread.ofPlatform().name("server-manager").daemon().factory());
     private volatile boolean shuttingDown;
+    private final java.util.concurrent.Semaphore startSlots;
 
     public ServerManager(Path directory, CloudConfig config, TaskRepository tasks, SoftwareManager software, Secrets secrets) {
         this.directory = directory;
@@ -64,6 +67,7 @@ public final class ServerManager {
         this.software = software;
         this.secrets = secrets;
         this.files = new ServerFiles(directory, config, secrets);
+        this.startSlots = new java.util.concurrent.Semaphore(Math.max(1, config.maxParallelStarts()));
     }
 
     /** Cleans up folders of a crashed controller and starts keeping {@code min-services} */
@@ -158,11 +162,17 @@ public final class ServerManager {
     /** Starts a prepared server */
     public boolean startPrepared(String name) {
         CloudServer server = this.server(name);
-        if (server == null || server.lifecycle() != ServerLifecycle.PREPARED || server.process() != null) {
+        if (server == null || server.lifecycle() != ServerLifecycle.PREPARED) {
             return false;
         }
         this.launch(server);
         return true;
+    }
+
+    private void releaseStartSlot(CloudServer server) {
+        if (server.startPermit().compareAndSet(true, false)) {
+            this.startSlots.release();
+        }
     }
 
     private synchronized CloudServer create(Task task, Map<String, Object> properties) {
@@ -221,8 +231,21 @@ public final class ServerManager {
 
     // folder, software and process - on a virtual thread, a download must not block the caller
     private void launch(CloudServer server) {
+        if (!server.beginLaunch()) {
+            return;
+        }
+        this.fireChanged(server);
         Thread.ofVirtual().name("start-" + server.name()).start(() -> {
             try {
+                // many servers at once (start of the network, a full queue) would fight for CPU and disk
+                this.startSlots.acquire();
+                server.startPermit().set(true);
+                this.scheduler.schedule(() -> this.releaseStartSlot(server), START_SLOT_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+                if (server.isStopRequested() || this.shuttingDown) {
+                    this.releaseStartSlot(server);
+                    this.remove(server);
+                    return;
+                }
                 Task task = server.task();
                 String java = this.javaExecutable();
                 SoftwareManager.Prepared prepared = this.software.prepare(task.software(), java);
@@ -231,6 +254,9 @@ public final class ServerManager {
                     ServerFiles.deleteTree(server.directory());
                 }
                 this.files.prepare(server, this.tasks.templatesOf(task), copyTemplates);
+                if (server.isStopRequested()) {
+                    throw new IllegalStateException("stopped before its process was started");
+                }
                 server.start(this.command(task, prepared, java), Map.of(
                         CloudEnvironment.ENV_HUB, "ws://" + this.config.hubHost() + ":" + this.config.hubPort() + "/hub",
                         CloudEnvironment.ENV_TOKEN, this.secrets.hubToken()));
@@ -239,10 +265,12 @@ public final class ServerManager {
                 server.process().onExit().thenRun(() -> this.exited(server));
             } catch (IOException | RuntimeException exception) {
                 LOGGER.error("{} could not be started: {}", server.name(), exception.getMessage(), exception);
+                this.releaseStartSlot(server);
                 this.markFailure(server.task());
                 this.remove(server);
             } catch (InterruptedException exception) {
                 Thread.currentThread().interrupt();
+                this.releaseStartSlot(server);
                 this.remove(server);
             }
         });
@@ -288,6 +316,8 @@ public final class ServerManager {
 
     private void stop(CloudServer server) {
         if (server.process() == null) {
+            // not started yet (prepared or waiting for a start slot)
+            server.markStopping();
             this.remove(server);
             return;
         }
@@ -309,6 +339,7 @@ public final class ServerManager {
             return false;
         }
         if (server.process() == null) {
+            server.markStopping();
             this.remove(server);
         } else {
             server.destroy(true);
@@ -416,7 +447,9 @@ public final class ServerManager {
 
     private void exited(CloudServer server) {
         int code = server.process() != null ? server.process().exitValue() : -1;
-        boolean crashed = !server.isStopRequested();
+        this.releaseStartSlot(server);
+        // a server that stops by itself says so first; exit code 0 is a clean stop as well
+        boolean crashed = !server.isStopRequested() && code != 0;
         long ranFor = System.currentTimeMillis() - server.startedAt();
         if (crashed) {
             LOGGER.warn("{} exited unexpectedly (code {}) after {} s", server.name(), code, ranFor / 1000);
@@ -455,6 +488,9 @@ public final class ServerManager {
     }
 
     public void fireChanged(CloudServer server) {
+        if (server.lifecycle() == ServerLifecycle.ONLINE || server.lifecycle() == ServerLifecycle.STOPPING) {
+            this.releaseStartSlot(server);
+        }
         this.listeners.forEach(listener -> listener.changed(server));
     }
 

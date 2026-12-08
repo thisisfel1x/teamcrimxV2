@@ -59,6 +59,7 @@ public class CrimxCloudBridge implements NetworkBridge {
 
     private volatile ServerState state = ServerState.INITIAL;
     private volatile boolean published;
+    private volatile boolean ready;
 
     /**
      * Reads the environment of this process and connects to the hub in the background.
@@ -78,14 +79,34 @@ public class CrimxCloudBridge implements NetworkBridge {
         return CloudEnvironment.isPresent();
     }
 
-    /** Closes the hub connection */
+    /**
+     * Tells the controller that the server stops by itself and closes the hub connection. Without
+     * it a stop looks like a crash.
+     */
     public void close() {
+        this.client.send(new Packet.Stopping());
         this.client.close();
         this.listeners.clear();
     }
 
+    /**
+     * The server has finished starting and accepts players; until then it counts as starting.
+     *
+     * @param motd       default description of the server, until its plugins publish one
+     * @param maxPlayers default slots
+     */
+    public void markReady(String motd, int maxPlayers) {
+        this.ready = true;
+        this.client.send(new Packet.Ready(motd, maxPlayers));
+    }
+
+    /** @return {@code true} if the task of this server is a lobby */
+    public boolean isLobby() {
+        return this.self.lobby();
+    }
+
     private Packet.Hello hello() {
-        return new Packet.Hello(Packet.PROTOCOL_VERSION, ClientKind.SERVER, this.self.name(),
+        return new Packet.Hello(Packet.PROTOCOL_VERSION, ClientKind.SERVER, this.self.name(), this.ready,
                 this.published ? this.state : null, List.of());
     }
 
@@ -306,15 +327,15 @@ public class CrimxCloudBridge implements NetworkBridge {
     // ---------------------------------------------------------------- conversion
 
     private static ServerInfo toServerInfo(ServerSnapshot server) {
-        // requested properties first, published ones win - like the CloudNet bridge
-        // a server that published nothing yet is neither joinable nor "in game"
+        // requested properties first, published ones win
+        // until its plugins publish, the controller keeps the defaults of the ready server (joinable, not in game)
         ServerState published = server.state();
         Map<String, Object> properties = new HashMap<>(server.startProperties());
         if (published != null) {
             properties.putAll(published.properties());
         }
         ServerLifecycle lifecycle = server.lifecycle();
-        return new ServerInfo(server.name(), server.task(), server.taskServiceId(), server.groups(),
+        return new ServerInfo(server.name(), server.task(), server.taskServiceId(), server.groups(), server.lobby(),
                 lifecycle == ServerLifecycle.ONLINE,
                 lifecycle == ServerLifecycle.STARTING,
                 lifecycle == ServerLifecycle.PREPARED,

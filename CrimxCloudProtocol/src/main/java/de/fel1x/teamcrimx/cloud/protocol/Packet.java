@@ -24,10 +24,11 @@ public sealed interface Packet {
     /**
      * First message of a client after connecting (the token is sent as HTTP header).
      *
-     * @param state   last published state of a server, so a restarted controller learns it again
+     * @param ready   the server has finished starting ({@link Ready} was sent before a reconnect)
+     * @param state   last published state of a server, so the controller learns it again after a reconnect
      * @param players players currently connected to a proxy (empty for servers)
      */
-    record Hello(int protocol, ClientKind kind, String name, @Nullable ServerState state,
+    record Hello(int protocol, ClientKind kind, String name, boolean ready, @Nullable ServerState state,
                  List<PlayerSnapshot> players) implements Packet {
     }
 
@@ -40,6 +41,18 @@ public sealed interface Packet {
     }
 
     // ---------------------------------------------------------------- servers
+
+    /**
+     * The server has finished starting and accepts players (first tick after "Done"). Until then
+     * it counts as starting. Motd and slots are the defaults of the server, used as long as its
+     * plugins published nothing.
+     */
+    record Ready(String motd, int maxPlayers) implements Packet {
+    }
+
+    /** The server stops by itself (end of a round, idle); not a crash */
+    record Stopping() implements Packet {
+    }
 
     /** A server publishes motd, slots, joinable and its custom properties */
     record PublishState(ServerState state) implements Packet {

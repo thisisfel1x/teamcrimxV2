@@ -14,12 +14,12 @@ import java.util.UUID;
  * Reacts to network wide player events. The cloud delivers them to every server, so everything
  * which must only happen once is guarded inside the services (see {@code MongoDB#tryClaim}).
  */
-public class CloudNetListener implements NetworkListener {
+public class NetworkEventListener implements NetworkListener {
 
     private final CrimxPaper plugin;
     private final CrimxAPI api = CrimxAPI.get();
 
-    public CloudNetListener(CrimxPaper plugin) {
+    public NetworkEventListener(CrimxPaper plugin) {
         this.plugin = plugin;
         this.api.network().addListener(this);
     }
