@@ -85,6 +85,7 @@ Package-Basis: `de.fel1x.teamcrimx.<modul>`.
 | `game.team` | `TeamSelectorGui` + `SelectableTeam` (Teamauswahl, nur geänderte Slots neu), `PartyTeams` (Party-Mitglieder ins selbe Team) |
 | `game.vote` | `Voting<T>` (Abstimmung der Wartelobby mit erzwingbarer Option), `MapVote<M>` (Map-Voting mit Permission) |
 | `game.combat` | `LegacyCombat` (1.8-Kampf: kein Angriffs-Cooldown, kein Sweep) |
+| `game` (`TestRound`) | Testrunden: Property `test` (Match bzw. Start-Property bei FIB), Argument `/start test`, Permission `<spiel>.start.test` |
 | `world` | `SlimeMaps` (Maps als Slime-Welten in GridFS: Import, schreibgeschützt laden, speichern; nur auf AdvancedSlimePaper), `Position`, `BlockPos`, `Region` (Quader), `SetupMarkers` (schwebende Beschriftungen beim Map-Setup) |
 | `npc` | `NpcFactory` (npc-lib v3) |
 | `rank` | `RankService` (LuckPerms: Prefix, Tab, Nametags; echter Rang genickter Spieler nur für Berechtigte) |
@@ -100,6 +101,7 @@ Package-Basis: `de.fel1x.teamcrimx.<modul>`.
 
 - CloudNet hält keine Spielserver vor (`minServiceCount: 0` in den Spiel-Tasks). Server starten nur, wenn jemand wartet.
 - Ein NPC öffnet das `GameMenu` des Spiels: pro Variante Wartende und laufende/offene Runden. Linksklick setzt den Spieler in die Warteschlange (`queue` in MongoDB) der `QuickJoinVariant`, Rechtsklick öffnet das `ServerMenu` (offene Runden beitreten, laufende zuschauen, Map, Spieler, MOTD aus `ServerInfo#motd`). Die Actionbar zeigt den Status, Hotbar-Slot 6 (Barriere) verlässt die Warteschlange. Von einer Party wartet nur der Leader (mit der Partygröße), die Mitglieder ziehen beim Verbinden nach.
+- Testrunden: Admins mit `<spiel>.start.test` sehen eine eigene Kopie des `GameMenu`; Shift-Klick startet über `TestRoundService` ein neues Match (bzw. bei FIB einen neuen Server) mit der Property `test`, das mit dem ersten Spieler startet. In der Wartelobby geht dasselbe mit `/start test`. Eine Testrunde startet mit einem Spieler, und wer allein (ein Team) gestartet ist, gewinnt nicht als „letztes Team“; sonst ist sie eine normale Runde (Stats, Coins, andere dürfen joinen).
 - Alle 2 s versucht jede Lobby, pro Variante `queue-handling:<id>` zu claimen. Die Gewinner-Lobby verteilt die freien Plätze joinbarer Server (vollster zuerst, längste Wartezeit zuerst) an Spieler aller Lobbys. Für übrige Spieler startet sie einen Server, wenn keiner hochfährt, abgesichert mit `queue-start:<id>` (`quickjoin.start-grace`). Nach `quickjoin.queue-timeout` fliegt ein Eintrag raus.
 - Ein Spielserver, der wartet und `game-idle-minutes` (CrimxAPI-Config) leer bleibt, beendet sich wieder (`IdleShutdown`, nur solange er sich als joinbar meldet).
 - Match-Server (Property `matches`, siehe unten): Die QuickJoin füllt zuerst offene Matches aller Server, legt dann auf Servern mit `match-capacity` > 0 neue Matches an (`MatchIds`, `MatchRouter#sendTo`) und startet erst danach einen neuen Server. Menüs zeigen Matches statt Server.

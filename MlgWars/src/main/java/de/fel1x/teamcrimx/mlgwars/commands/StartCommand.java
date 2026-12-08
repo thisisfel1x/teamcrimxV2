@@ -1,6 +1,7 @@
 package de.fel1x.teamcrimx.mlgwars.commands;
 
 import de.fel1x.teamcrimx.crimxapi.text.Messages;
+import de.fel1x.teamcrimx.crimxpaper.game.TestRound;
 import de.fel1x.teamcrimx.crimxapi.text.Prefix;
 import de.fel1x.teamcrimx.mlgwars.MlgWars;
 import de.fel1x.teamcrimx.mlgwars.MlgWarsMatch;
@@ -35,7 +36,12 @@ public class StartCommand implements TabExecutor {
             sender.sendMessage(Messages.error(Prefix.MLGWARS, "Das Spiel läuft bereits"));
             return true;
         }
-        if (match.getData().getPlayers().size() < 2) {
+        boolean test = args.length > 0 && args[0].equalsIgnoreCase(TestRound.ARGUMENT);
+        if (test && !sender.hasPermission(TestRound.permission("mlgwars"))) {
+            sender.sendMessage(Messages.error(Prefix.MLGWARS, "Du darfst keine Testrunden starten"));
+            return true;
+        }
+        if (!test && match.getData().getPlayers().size() < 2) {
             sender.sendMessage(Messages.error(Prefix.MLGWARS, "Es werden mindestens zwei Spieler benötigt"));
             return true;
         }
@@ -43,13 +49,19 @@ public class StartCommand implements TabExecutor {
             sender.sendMessage(Messages.error(Prefix.MLGWARS, "Der Countdown kann nicht mehr verkürzt werden"));
             return true;
         }
-        match.forceStart();
-        sender.sendMessage(Messages.info(Prefix.MLGWARS, "Der Countdown wurde verkürzt"));
+        match.forceStart(test);
+        sender.sendMessage(test
+                ? Messages.info(Prefix.MLGWARS, "Die ", Messages.hl("Testrunde"), " startet gleich")
+                : Messages.info(Prefix.MLGWARS, "Der Countdown wurde verkürzt"));
         return true;
     }
 
     @Override
     public @NotNull List<String> onTabComplete(@NotNull CommandSender sender, @NotNull Command command, @NotNull String alias, @NotNull String[] args) {
+        if (args.length == 1 && sender.hasPermission(TestRound.permission("mlgwars"))
+                && TestRound.ARGUMENT.startsWith(args[0].toLowerCase(java.util.Locale.ROOT))) {
+            return List.of(TestRound.ARGUMENT);
+        }
         return List.of();
     }
 }

@@ -333,6 +333,7 @@ Für jedes Spiel gilt derselbe Ablauf:
 | `bedwars.mapvote`, `keksturm.mapvote`, `mlgwars.mapvote` | Map-Voting in der Wartelobby | vip |
 | `bedwars.forcemap`, `keksturm.forcemap`, `mlgwars.forcemap` | Forcemap | admin |
 | `bedwars.start`, `bingo.start`, `forceitembattle.start`, `keksturm.start`, `mlgwars.start` | `/start` | vip oder admin |
+| `bedwars.start.test`, `bingo.start.test`, `forceitembattle.start.test`, `keksturm.start.test`, `mlgwars.start.test` | Testrunde allein: `/start test` in der Wartelobby, Shift-Klick auf eine Variante im NPC-Menü der Lobby | admin |
 | `bedwars.setup`, `bingo.setup`, `forceitembattle.setup`, `keksturm.setup`, `mlgwars.setup` | Setup der Spiele | builder |
 | `bingo.settings`, `bingo.force`, `bingo.skipitem` | Bingo-Einstellungen | admin |
 | `forceitembattle.settings`, `forceitembattle.force` | FIB-Einstellungen, Spielzeit festlegen | admin |
