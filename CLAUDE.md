@@ -337,4 +337,5 @@ Die ausführliche Anleitung (CloudNet-Tasks, Templates, LuckPerms, jedes Plugin,
 - FloorIsLava ist entfernt (Entscheidung Dezember 2026), ForceItemBattle bleibt bei einer Runde pro Server (Performance).
 - CaptureTheFlag kann bei der Migration ebenfalls `crimxpaper.world.SlimeMaps` nutzen.
 - Redis nur, falls Live-Updates zwischen Servern nötig werden – dann als weitere `NetworkBridge`-Implementierung bzw. Pub/Sub.
-- Eigenes Cloud-System (CrimxCloud) entsteht auf `feat/crimx-cloud`; bis zum Umstieg bleibt CloudNet.
+- Eigenes Cloud-System (CrimxCloud) auf `feat/crimx-cloud`: Controller, Hub, CrimxProxy und Web-Panel sind gebaut
+  (Anleitung `SETUP.md` Abschnitt 11). CloudNet bleibt drin, bis CrimxCloud getestet ist.

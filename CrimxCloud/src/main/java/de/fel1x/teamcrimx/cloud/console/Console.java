@@ -75,6 +75,12 @@ public final class Console implements CommandSource {
                 }
                 continue;
             } catch (EndOfFileException exception) {
+                if (!isTerminal()) {
+                    // started without a terminal (systemd, nohup): keep running, stop with SIGTERM
+                    this.send("Keine Konsole angeschlossen - Steuerung über Panel und /cloud, beenden mit SIGTERM");
+                    this.waitForever();
+                    return;
+                }
                 this.onEnd.run();
                 return;
             }
@@ -111,6 +117,19 @@ public final class Console implements CommandSource {
             }
         } catch (UserInterruptException | EndOfFileException exception) {
             return null;
+        }
+    }
+
+    private static boolean isTerminal() {
+        java.io.Console console = System.console();
+        return console != null && console.isTerminal();
+    }
+
+    private void waitForever() {
+        try {
+            Thread.currentThread().join();
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
         }
     }
 

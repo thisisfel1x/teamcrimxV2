@@ -127,7 +127,8 @@ für das Panel; Live-Daten per WebSocket.
 
 ## Meilensteine
 
-Jeder Meilenstein endet mit grünem `./gradlew build` und einem Commit.
+Jeder Meilenstein endet mit grünem `./gradlew build` und einem Commit. Stand 08.12.2026: 1 bis 5 fertig, von 6 die
+Doku und die Beispiel-Tasks; CloudNet wird erst nach Felix' Test entfernt.
 
 1. **Protokoll und Bridge** – `CrimxCloudProtocol`, `CrimxCloudBridge` mit Reconnect und lokalem Cache,
    Bridge-Auswahl in CrimxPaper, `PaperNetworkBridge` als Dekorator.

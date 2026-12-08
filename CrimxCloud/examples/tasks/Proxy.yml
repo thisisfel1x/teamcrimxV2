@@ -1,0 +1,14 @@
+software: velocity
+memory: 512
+jvm-flags: []
+templates:
+- global/velocity
+- proxy/default
+groups: []
+min-services: 1
+max-services: 1
+static: true
+lobby: false
+maintenance: false
+port: 25565
+properties: {}

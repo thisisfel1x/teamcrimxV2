@@ -1,0 +1,15 @@
+software: asp
+memory: 4096
+jvm-flags: []
+templates:
+- bingo/default
+groups:
+- paper
+# the lobby starts servers when players wait
+min-services: 0
+max-services: -1
+static: false
+lobby: false
+maintenance: false
+port: 0
+properties: {}

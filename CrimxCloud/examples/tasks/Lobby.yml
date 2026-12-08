@@ -1,0 +1,14 @@
+software: paper
+memory: 2048
+jvm-flags: []
+templates:
+- lobby/default
+groups:
+- paper
+min-services: 1
+max-services: -1
+static: false
+lobby: true
+maintenance: false
+port: 0
+properties: {}

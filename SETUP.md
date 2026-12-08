@@ -370,3 +370,145 @@ Für jedes Spiel gilt derselbe Ablauf:
 | „Die Map wird noch geladen“ beim Join | normal direkt nach dem Start; der Server meldet sich erst danach als betretbar |
 | BedWars/Keksturm/MlgWars: „Die Runde konnte nicht geladen werden“ | Keine vollständige Map des Modus oder die Wartelobby fehlt (Spawn in `spawns.yml` und Weltordner im Template). Log prüfen |
 | BedWars/Keksturm/MlgWars: Spieler landen nach Rundenende kurz unsichtbar am Spawn der Hauptwelt | normal: Warteraum bis zur Lobby-Weiterleitung; nach 15 s ohne Lobby werden sie gekickt |
+
+---
+
+## 11. Ohne CloudNet: CrimxCloud
+
+CrimxCloud ersetzt CloudNet (Branch `feat/crimx-cloud`, Plan in `docs/roadmap/03-cloud.md`). Ein Controller
+startet alle Server als lokale Prozesse auf **einem** Rechner, das Velocity-Plugin `CrimxProxy` verteilt die Spieler.
+Die Spiel- und Lobby-Plugins merken keinen Unterschied: das CrimxAPI-Plugin erkennt den Controller selbst
+(`network.bridge: auto` in `plugins/CrimxAPI/config.yml`). Die CloudNet-Bridge wird nicht gebraucht.
+
+### 11.1 Controller einrichten
+
+1. Ordner anlegen, z. B. `/opt/crimxcloud`, und `CrimxCloud/build/libs/CrimxCloud-*.jar` hineinlegen.
+2. Beispiel-Tasks übernehmen: `CrimxCloud/examples/tasks` und `examples/groups` nach `tasks/` und `groups/` kopieren.
+3. Einmal starten (Java 25), am besten in `tmux`/`screen`:
+   ```
+   cd /opt/crimxcloud && java -jar CrimxCloud-*.jar
+   ```
+   Es entstehen `config.yml`, `network.yml`, `hub.token`, `forwarding.secret` (beide nur für den Besitzer lesbar) und
+   die Ordner `tasks/`, `groups/`, `templates/`, `software/`, `running/`, `static/`, `logs/`. Mit `shutdown` beenden.
+4. `config.yml` anpassen:
+   ```yaml
+   hub: { host: 127.0.0.1, port: 7410 }     # nur lokal, Server und Proxy verbinden sich hierher
+   panel: { host: 127.0.0.1, port: 7420 }   # Web-Panel, 0 schaltet es ab
+   servers:
+     port-start: 30000          # Ports der Paper-Server (nur 127.0.0.1)
+     java: ""                   # leer = dieselbe Java wie der Controller
+     accept-eula: true          # Minecraft-EULA für alle Paper-Server akzeptieren
+     stop-timeout-seconds: 30
+   software:
+     paper-version: "26.3"
+     velocity-version: "4.3.1"
+   ```
+5. Server-Software:
+   - Paper und Velocity lädt der Controller beim ersten Start selbst (neuester **stabiler** Build der Version,
+     SHA-256 geprüft). Neuer Build: `software update paper` bzw. `software update velocity [version]`.
+   - AdvancedSlimePaper als `software/asp.jar` ablegen.
+   - Paper-Jars werden einmal pro Build gepatcht (`software/cache/`), danach starten neue Server ohne Wartezeit.
+
+### 11.2 Templates
+
+Ein Server entsteht aus den Templates seiner Gruppen und seines Tasks, in dieser Reihenfolge (`task info <task>`).
+Die Ordner und ihr Inhalt stehen in `CrimxCloud/examples/README.md`. Kurz:
+
+- `templates/global/paper`: CrimxAPI, CrimxUtils, LuckPerms samt Configs (Abschnitte 3 bis 5), **ohne** CloudNet-Bridge
+- `templates/global/velocity`: `CrimxProxy-*.jar` und LuckPerms für Velocity
+- `templates/lobby/default` und `templates/<spiel>/default`: wie in den Abschnitten 6 und 7
+
+Von CloudNet umziehen: den Inhalt von `local/templates/<Task>/default` nach `templates/<task>/default` kopieren und die
+CloudNet-Bridge-Jar entfernen.
+
+Der Controller setzt bei jedem Start selbst: `server.properties` (`server-ip=127.0.0.1`, Port, `online-mode=false`),
+`config/paper-global.yml` (Velocity-Forwarding mit dem Secret), `eula.txt` und `crimx-cloud.json` (wer der Server ist).
+Diese Dateien gehören nicht ins Template.
+
+Wie bei CloudNet ist der Ordner eines dynamischen Servers nach dem Stoppen weg. Zurück ins Template:
+`copy <server> [template]` (ohne Angabe das letzte Template des Tasks; Logs, Caches und erzeugte Dateien bleiben draußen).
+
+### 11.3 Proxy
+
+1. `Proxy` ist statisch (`static/Proxy-1/`) und lauscht auf Port 25565, als einziger Port nach außen.
+2. Velocity schreibt `velocity.toml` beim ersten Start. Danach `restart Proxy-1`: Jetzt trägt der Controller
+   `bind`, `player-info-forwarding-mode = "MODERN"` und `forwarding-secret-file` ein. Wer will, kopiert die fertige
+   `velocity.toml` mit `copy Proxy-1` ins Template.
+3. `plugins/crimxproxy/config.yml`: Tab-Header/-Footer, MOTD, maximale Spielerzahl und Texte (MiniMessage).
+4. Login und Fallback gehen immer auf die leerste Lobby (Tasks mit `lobby: true`). Server aus der `velocity.toml`
+   werden ignoriert.
+
+### 11.4 Bedienung
+
+Konsole, `/cloud <befehl>` am Proxy und die Konsole des Panels kennen dieselben Befehle (`help`):
+
+| Befehl | Wofür |
+|---|---|
+| `task list\|info\|create\|delete\|set\|template\|group` | Tasks; `task set <task> <einstellung> [wert]`, z. B. `memory 4096`, `min-services 1`, `properties.map Foo` |
+| `group list\|create\|delete\|template` | Gruppen mit gemeinsamen Templates |
+| `template list\|create` | Template-Ordner |
+| `start <task> [anzahl] [property=wert …]` | Server starten |
+| `stop <server>\|task:<task>`, `restart`, `kill` | Server stoppen (sauber, nach Timeout Kill), neu starten, sofort beenden |
+| `list [task]`, `info <server>` | Übersicht, Details (Zustand, Port, Spieler, MOTD, Properties, PID, Laufzeit) |
+| `screen <server>`, `cmd <server> <befehl>` | Konsole eines Servers live (`leave` oder Strg+C zurück), einzelner Befehl |
+| `copy <server> [template]` | Ordner zurück ins Template |
+| `players [server\|task:x]`, `player <name>` | Spieler im Netzwerk |
+| `send <spieler\|server:x\|task:x\|all> <server\|lobby>` | Spieler verschieben |
+| `kick <spieler> [grund]`, `alert <nachricht>` | Kicken, Nachricht an alle |
+| `maintenance [an\|aus]`, `maintenance task <task> <an\|aus>` | Wartung des Netzwerks bzw. eines Tasks |
+| `software list\|update` | Server-Jars |
+| `user …` | Konten des Panels (nur Konsole) |
+| `shutdown` | erst Spielserver, dann Lobbys, dann Proxy stoppen und beenden |
+
+`min-services` hält der Controller, abgestürzte statische Server startet er mit wachsendem Abstand neu. Stürzt der
+Controller selbst ab, beendet er beim nächsten Start die übrig gebliebenen Server.
+
+Ohne Terminal (z. B. als systemd-Dienst) läuft der Controller weiter, gesteuert über Panel und `/cloud`, beendet
+wird er mit SIGTERM (fährt alles sauber herunter):
+```ini
+[Service]
+WorkingDirectory=/opt/crimxcloud
+ExecStart=/usr/bin/java -jar CrimxCloud-3.0.0-SNAPSHOT.jar
+User=crimx
+TimeoutStopSec=180
+```
+
+### 11.5 Web-Panel
+
+1. In der Konsole ein Konto anlegen: `user create <name> admin` (Passwort mit mindestens 10 Zeichen wird abgefragt).
+2. Zweiter Faktor (empfohlen): `user 2fa <name>`, Schlüssel in die Authenticator-App, Code bestätigen.
+3. Zugriff, das Panel lauscht nur auf `127.0.0.1`:
+   - **SSH-Tunnel:** `ssh -L 7420:127.0.0.1:7420 <user>@<server>`, dann `http://localhost:7420`
+   - **Reverse Proxy mit HTTPS**, z. B. Caddy (Zertifikat automatisch, WebSockets gehen durch):
+     ```
+     cloud.example.de {
+         reverse_proxy 127.0.0.1:7420
+     }
+     ```
+4. Rollen: `admin` darf alles, `viewer` nur sehen. Nach 5 Fehlversuchen ist ein Konto 15 Minuten gesperrt
+   (`user unlock <name>`). Jede Aktion im Panel steht im Log des Controllers (`logs/controller.log`).
+
+### 11.6 Permissions am Proxy (LuckPerms Velocity)
+
+| Permission | Wofür |
+|---|---|
+| `crimxcloud.command` | `/cloud` (alle Befehle des Controllers) |
+| `crimxcloud.find` | `/find <spieler>` |
+| `crimxcloud.alert` | `/alert <nachricht>` |
+| `crimxcloud.maintenance` | `/maintenance` |
+| `crimxcloud.maintenance.bypass` | Join trotz Wartung |
+| `velocity.command.server`, `velocity.command.glist`, `velocity.command.send` | eingebaute Befehle von Velocity |
+
+`/hub` (`/lobby`, `/l`) braucht kein Recht.
+
+### 11.7 Test
+
+1. `maintenance an`, Controller starten: Proxy und Lobby kommen hoch (`list`), beide melden sich beim Hub
+   (`list` zeigt `ONLINE`).
+2. Joinen: Du landest in der Lobby, `players` zeigt dich. Tab-Header/-Footer zeigt Spieler und Server.
+3. Schnellsuche in der Lobby: Der Controller startet einen Spielserver, du wirst verbunden.
+4. `stop` auf deinem Spielserver: Du landest wieder in einer Lobby.
+5. Freunde, Party, JoinMe, Server-Menüs wie unter CloudNet prüfen.
+6. `maintenance aus`.
+
+Läuft alles, fliegt CloudNet raus (`CloudNetBridge`, Abhängigkeit, `softdepend: CloudNet-Bridge`).
