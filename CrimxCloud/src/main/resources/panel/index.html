@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>CrimxCloud</title>
+    <link rel="stylesheet" href="/style.css">
+    <script type="module" src="/app.js"></script>
+</head>
+<body>
+<section id="login" class="login hidden">
+    <form id="login-form" class="card login-card" autocomplete="on">
+        <h1>CrimxCloud</h1>
+        <label>Name <input id="login-name" name="username" autocomplete="username" required maxlength="32"></label>
+        <label>Passwort <input id="login-password" name="password" type="password" autocomplete="current-password" required maxlength="256"></label>
+        <label id="login-code-row" class="hidden">Code aus der Authenticator-App
+            <input id="login-code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}">
+        </label>
+        <button type="submit">Anmelden</button>
+        <p id="login-error" class="error"></p>
+    </form>
+</section>
+
+<section id="app" class="hidden">
+    <header>
+        <span class="brand">CrimxCloud</span>
+        <nav>
+            <a href="#overview">Übersicht</a>
+            <a href="#tasks">Tasks</a>
+            <a href="#players">Spieler</a>
+            <a href="#console" class="admin-only">Konsole</a>
+            <a href="#accounts">Konto</a>
+        </nav>
+        <span id="whoami" class="muted"></span>
+        <button id="logout" class="secondary">Abmelden</button>
+    </header>
+    <main id="view"></main>
+</section>
+
+<div id="toast" class="toast hidden"></div>
+</body>
+</html>

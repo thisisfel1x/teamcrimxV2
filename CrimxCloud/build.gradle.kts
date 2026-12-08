@@ -11,6 +11,8 @@ dependencies {
     implementation(libs.snakeyaml.engine)
     implementation(libs.javalin)
     implementation(libs.jline)
+    // Argon2id for the passwords of the web panel
+    implementation(libs.bouncycastle)
     implementation(libs.slf4j.api)
     implementation(libs.logback.classic)
     compileOnly(libs.jetbrains.annotations)
@@ -25,6 +27,8 @@ tasks {
         archiveBaseName.set("CrimxCloud")
         archiveClassifier.set("")
         mergeServiceFiles()
+        // signatures of Bouncy Castle do not fit the merged jar any more
+        exclude("META-INF/*.SF", "META-INF/*.DSA", "META-INF/*.RSA", "META-INF/*.EC")
         // JLine talks to the terminal over the FFM API
         manifest { attributes("Enable-Native-Access" to "ALL-UNNAMED") }
     }

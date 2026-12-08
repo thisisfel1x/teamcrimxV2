@@ -91,6 +91,29 @@ public final class Console implements CommandSource {
         }
     }
 
+    /**
+     * Asks for input on the console thread (only from a command that runs there).
+     *
+     * @param mask {@code true} for passwords: the input is not shown and not kept in the history
+     * @return {@code null} if the admin cancelled with Ctrl+C
+     */
+    public @Nullable String ask(String prompt, boolean mask) {
+        try {
+            if (!mask) {
+                return this.reader.readLine(prompt);
+            }
+            // passwords never end up in .console_history
+            this.reader.setVariable(LineReader.DISABLE_HISTORY, true);
+            try {
+                return this.reader.readLine(prompt, '*');
+            } finally {
+                this.reader.setVariable(LineReader.DISABLE_HISTORY, false);
+            }
+        } catch (UserInterruptException | EndOfFileException exception) {
+            return null;
+        }
+    }
+
     // ---------------------------------------------------------------- screen
 
     /** Shows the console of the server until {@code leave} */
