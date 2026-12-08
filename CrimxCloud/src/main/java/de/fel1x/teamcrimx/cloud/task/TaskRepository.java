@@ -26,6 +26,10 @@ public final class TaskRepository {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(TaskRepository.class);
 
+    private static final List<String> DEFAULT_TASKS =
+            List.of("Proxy", "Lobby", "MlgWars", "Bingo", "BedWars", "ForceItemBattle", "Keksturm");
+    private static final List<String> DEFAULT_GROUPS = List.of("paper");
+
     private final Path tasksFolder;
     private final Path groupsFolder;
     private final Map<String, Task> tasks = new ConcurrentHashMap<>();
@@ -38,6 +42,9 @@ public final class TaskRepository {
     }
 
     public void load() throws IOException {
+        if (!Files.exists(this.tasksFolder) && !Files.exists(this.groupsFolder)) {
+            this.writeDefaults();
+        }
         Files.createDirectories(this.tasksFolder);
         Files.createDirectories(this.groupsFolder);
         for (Path file : yamlFiles(this.tasksFolder)) {
@@ -60,6 +67,36 @@ public final class TaskRepository {
             }
         }
         LOGGER.info("Loaded {} tasks and {} groups", this.tasks.size(), this.groups.size());
+    }
+
+    // first start: the tasks of the network (proxy, lobby, all games) and the shared group, ready to use
+    private void writeDefaults() throws IOException {
+        Files.createDirectories(this.tasksFolder);
+        Files.createDirectories(this.groupsFolder);
+        for (String task : DEFAULT_TASKS) {
+            copyDefault("tasks/" + task + ".yml", this.tasksFolder.resolve(task + ".yml"));
+        }
+        for (String group : DEFAULT_GROUPS) {
+            copyDefault("groups/" + group + ".yml", this.groupsFolder.resolve(group + ".yml"));
+        }
+        LOGGER.info("First start: created the tasks {} and the groups {}", DEFAULT_TASKS, DEFAULT_GROUPS);
+    }
+
+    private static void copyDefault(String resource, Path target) throws IOException {
+        try (java.io.InputStream in = TaskRepository.class.getResourceAsStream("/defaults/" + resource)) {
+            if (in == null) {
+                throw new IOException("Default file missing in the jar: " + resource);
+            }
+            Files.copy(in, target);
+        }
+    }
+
+    /** All templates used by tasks and groups */
+    public java.util.Set<String> usedTemplates() {
+        java.util.Set<String> templates = new java.util.TreeSet<>();
+        this.tasks.values().forEach(task -> templates.addAll(task.templates()));
+        this.groups.values().forEach(group -> templates.addAll(group.templates()));
+        return templates;
     }
 
     /** Called after a task was saved or deleted, e.g. to push maintenance to the proxies */

@@ -23,6 +23,13 @@ application {
 }
 
 tasks {
+    // the example tasks and groups are written on the first start
+    processResources {
+        from("examples") {
+            into("defaults")
+            exclude("README.md")
+        }
+    }
     shadowJar {
         archiveBaseName.set("CrimxCloud")
         archiveClassifier.set("")

@@ -1,6 +1,6 @@
 # teamcrimxV2 – Leitfaden
 
-Minecraft-Minigames-Netzwerk für **Paper 26.3** (Java 25) auf **CloudNet 4.0.0-RC17**, Daten in **MongoDB**, Ränge über **LuckPerms**.
+Minecraft-Minigames-Netzwerk für **Paper 26.3** (Java 25) auf dem eigenen Cloud-System **CrimxCloud** (Branch `feat/crimx-cloud`; die anderen Branches laufen noch auf CloudNet 4.0.0-RC17), Daten in **MongoDB**, Ränge über **LuckPerms**.
 Diese Datei beschreibt, wie das Projekt aufgebaut ist und wie hier Code geschrieben wird. Sie ist der Einstieg für jeden neuen Chat.
 
 ## Zusammenarbeit
@@ -20,7 +20,7 @@ Diese Datei beschreibt, wie das Projekt aufgebaut ist und wie hier Code geschrie
 | `master` | Letzter Release des alten Stands |
 | `feature/game-framework` | Letzter Stand mit CloudNet und einer Runde pro Server (Rückfallebene) |
 | `feat/new-cloud-system` | Umbau: mehrere Matches pro Server (ForceItemBattle bleibt bei einer Runde pro Server) |
-| `feat/crimx-cloud` | Eigenes Cloud-System statt CloudNet (Plan: `docs/roadmap/03-cloud.md`) |
+| `feat/crimx-cloud` | Eigenes Cloud-System, CloudNet ist hier entfernt (Plan: `docs/roadmap/03-cloud.md`) |
 | `ws/<paket>` | Ein Arbeitspaket des Umbaus in einem eigenen Worktree, wird nach `feat/new-cloud-system` gemergt |
 
 ## Roadmap (Branch `feat/new-cloud-system`)
@@ -59,7 +59,7 @@ Package-Basis: `de.fel1x.teamcrimx.<modul>`.
 |---|---|
 | `CrimxAPI`, `CrimxConfig` | Einstiegspunkt, genau eine Instanz pro JVM (`CrimxAPI.get()`), besitzt den einzigen MongoClient |
 | `database` | `MongoDB` (Helfer, immer per `_id` + atomaren Operatoren), `MongoDBCollection` |
-| `network` | `NetworkBridge` (Interface zur Cloud), `CloudNetBridge` (einzige Klasse mit CloudNet-Imports), `ServerInfo`, `NetworkListener` |
+| `network` | `NetworkBridge` (Interface zur Cloud), `cloud.CrimxCloudBridge` (einzige Implementierung, spricht mit dem Hub von CrimxCloud), `ServerInfo` (inkl. `lobby`), `NetworkListener` |
 | `user` | `UserService`, `NetworkUser` (Collection `users`) |
 | `coins` | `CoinService` (atomar, nie negativ) |
 | `friends` | `FriendService`, `FriendSetting`, `FriendResult` |
@@ -80,7 +80,7 @@ Package-Basis: `de.fel1x.teamcrimx.<modul>`.
 | `cosmetic` | Cosmetic-Framework (`BaseCosmetic`, `Gadget`, `CosmeticRegistry`, `CosmeticManager`) und Implementierungen |
 | `event` | Bukkit-Events: `PlayerCoinsChangeEvent`, `FriendStatusEvent`, `ClanUpdateEvent` |
 | `listener` | Join/Quit, Netzwerk-Events |
-| `network` | `PaperNetworkBridge` (lokale Abkürzungen über der CloudNetBridge) |
+| `network` | `PaperNetworkBridge` (lokale Abkürzungen über der `CrimxCloudBridge`, meldet „bereit“ beim ersten Tick und „stoppt“ beim Abschalten) |
 | `game` | Gemeinsames Spiel-Gerüst: `WaitingLobby` (Wartelobby mit Top-3-NPCs), `GamePlayers` (Join-/Quit-Meldung, Reset), `LobbyTransfer`, `SetupMode` (Start-Property `setup`), `IdleShutdown` (leere Server beenden) |
 | `game.timer` | `GameTimer<Plugin, State>` (eine Phase), `GameTimers` (aktive Phase), `EndingTimer` (Countdown, Lobby-Transfer, Shutdown) |
 | `game.chat` | `GameChatListener` + `GameChatRules`: Spectator-Chat, Team-Chat mit `@a`, gg/bg-Coins |
@@ -102,7 +102,7 @@ Package-Basis: `de.fel1x.teamcrimx.<modul>`.
 
 ### Matchmaking (QuickJoin)
 
-- CloudNet hält keine Spielserver vor (`minServiceCount: 0` in den Spiel-Tasks). Server starten nur, wenn jemand wartet.
+- CrimxCloud hält keine Spielserver vor (`min-services: 0` in den Spiel-Tasks). Server starten nur, wenn jemand wartet.
 - Ein NPC öffnet das `GameMenu` des Spiels: pro Variante Wartende und laufende/offene Runden. Linksklick setzt den Spieler in die Warteschlange (`queue` in MongoDB) der `QuickJoinVariant`, Rechtsklick öffnet das `ServerMenu` (offene Runden beitreten, laufende zuschauen, Map, Spieler, MOTD aus `ServerInfo#motd`). Die Actionbar zeigt den Status, Hotbar-Slot 6 (Barriere) verlässt die Warteschlange. Von einer Party wartet nur der Leader (mit der Partygröße), die Mitglieder ziehen beim Verbinden nach.
 - Alle 2 s versucht jede Lobby, pro Variante `queue-handling:<id>` zu claimen. Die Gewinner-Lobby verteilt die freien Plätze joinbarer Server (vollster zuerst, längste Wartezeit zuerst) an Spieler aller Lobbys. Für übrige Spieler startet sie einen Server, wenn keiner hochfährt, abgesichert mit `queue-start:<id>` (`quickjoin.start-grace`). Nach `quickjoin.queue-timeout` fliegt ein Eintrag raus.
 - Ein Spielserver, der wartet und `game-idle-minutes` (CrimxAPI-Config) leer bleibt, beendet sich wieder (`IdleShutdown`, nur solange er sich als joinbar meldet).
@@ -194,6 +194,14 @@ Läuft auf **AdvancedSlimePaper**. Teams sammeln Cookies (Goldblöcke der Mitte,
 - Skins: `/nickskin add [spieler]`, `count`, `clear` (`crimxapi.nick.admin`). `/nicklist` zeigt genickte Spieler des Servers.
 - Gespeicherte Namen (users, Stats) sind immer die echten: `NickManager#getRealName`, `StatsRepository` erledigt das selbst.
 
+### CrimxCloud (`de.fel1x.teamcrimx.cloud`)
+
+Eigenständige Anwendung, ersetzt CloudNet. `CrimxCloudProtocol` (Pakete als sealed `Packet`-Records, JSON über Gson, `CloudClient` auf dem JDK-WebSocket), `CrimxCloud` (Controller), `CrimxProxy` (Velocity-Plugin).
+
+- Controller: `task` (YAML-Tasks und Gruppen), `software` (Paper/Velocity über die Fill-API, ASP aus `software/asp.jar`), `server` (`ServerManager`: Start aus Templates, `min-services`, Startplätze `max-parallel-starts`, Start-Timeout, Absturzerkennung, geordnetes Herunterfahren; `ServerFiles` setzt `server.properties`, Forwarding, `velocity.toml`), `hub` (WebSocket-Hub mit Token, Spieler-Registry, gebündelte `ServerUpdate`s), `command` (Konsole, `/cloud`, Panel), `console` (JLine), `panel` (Javalin, Argon2id, TOTP, CSRF, Live-WebSocket).
+- Lebenszyklus eines Servers: `PREPARED` → `STARTING` (bis `Ready` beim ersten Tick) → `ONLINE` → `STOPPING`. Ein Server, der sich selbst beendet, schickt vorher `Stopping`; Exit-Code 0 gilt ebenfalls als sauber.
+- Neue Pakete: Record in `Packet` ergänzen (sealed, Switches meckern), Controller (`Hub`), `CrimxCloudBridge` und `CrimxProxy` anpassen; bei inkompatiblen Änderungen `PROTOCOL_VERSION` erhöhen.
+
 ### CrimxUtils (`crimxutils`)
 
 Eigenes Admin-Plugin für jeden Server (`depend: CrimxAPI` nur für das Nachrichtenformat). `/world` (Permission `crimxutils.world`):
@@ -208,8 +216,8 @@ Eigenes Admin-Plugin für jeden Server (`depend: CrimxAPI` nur für das Nachrich
 
 0. **Neue Spiele bauen auf `crimxpaper.game` auf** (Timer, Ende, Chat, Stats, Scoreboard, Teamauswahl, Wartelobby) statt eigene Kopien anzulegen.
 
-1. **`CrimxAPI` bleibt frei von Paper/Bukkit.** Nur Adventure, MongoDB und CloudNet (ausschließlich in `CloudNetBridge`) sind erlaubt.
-2. **Cloud nur über `NetworkBridge`.** Kein Plugin importiert CloudNet direkt. Fehlt etwas, wird das Interface erweitert.
+1. **`CrimxAPI` bleibt frei von Paper/Bukkit.** Nur Adventure, MongoDB und `CrimxCloudProtocol` (ausschließlich in `network.cloud`) sind erlaubt.
+2. **Cloud nur über `NetworkBridge`.** Kein Spiel- oder Lobby-Plugin spricht direkt mit dem Hub. Fehlt etwas, werden Interface und Protokoll (`Packet`) erweitert.
 3. **Nie blockierend auf dem Main-Thread.** Alle Services, `NetworkBridge`-Abfragen und MongoDB-Aufrufe blockieren. Muster:
    ```java
    Tasks.async(() -> api.coins().get(uuid), coins -> player.sendMessage(...)); // Supplier async, Callback auf Main-Thread
@@ -277,26 +285,27 @@ Strings werden in der Grundfarbe gesetzt, Components behalten ihre eigene Farbe.
 | Alles bauen | `./gradlew build` |
 | Ein Modul kompilieren | `./gradlew :MlgWars:compileJava` |
 | Versionen | `gradle/libs.versions.toml` (neue Abhängigkeiten immer dort eintragen) |
-| Jars | `CrimxPaper/build/libs/CrimxAPI-*.jar`, `CrimxLobby/build/libs`, `MlgWars/build/libs`, `Bingo/build/libs`, `BedWars/build/libs`, `ForceItemBattle/build/libs`, `Keksturm/build/libs`, `CrimxUtils/build/libs` |
+| Jars | `CrimxPaper/build/libs/CrimxAPI-*.jar`, `CrimxLobby/build/libs`, `MlgWars/build/libs`, `Bingo/build/libs`, `BedWars/build/libs`, `ForceItemBattle/build/libs`, `Keksturm/build/libs`, `CrimxUtils/build/libs`, `CrimxCloud/build/libs/CrimxCloud-*.jar`, `CrimxProxy/build/libs` |
 | Integrationstests | `CRIMX_TEST_MONGO_URI=mongodb://… ./gradlew :CrimxAPI:test` (ohne Variable übersprungen) |
 
 - Gradle 9.7.1 mit Kotlin-DSL, Toolchain Java 25.
-- `CrimxPaper` wird mit Shadow gebaut und bündelt `CrimxAPI`, MongoDB-Treiber, triumph-gui, npc-lib (inkl. relocated PacketEvents), scoreboard-library und den Slime-Loader für MongoDB (die ASP-API liefert der AdvancedSlimePaper-Server). Adventure, Gson und Annotations liefert Paper.
+- `CrimxPaper` wird mit Shadow gebaut und bündelt `CrimxAPI` (mit `CrimxCloudProtocol`), MongoDB-Treiber, triumph-gui, npc-lib (inkl. relocated PacketEvents), scoreboard-library und den Slime-Loader für MongoDB (die ASP-API liefert der AdvancedSlimePaper-Server). Adventure, Gson und Annotations liefert Paper.
 - `CrimxLobby`, `MlgWars`, `Bingo`, `BedWars`, `ForceItemBattle` und `Keksturm` nutzen `CrimxPaper` nur `compileOnly` – zur Laufzeit kommt alles aus dem CrimxAPI-Plugin.
 
 ## Server-Setup (Kurzfassung)
 
-Die ausführliche Anleitung (CloudNet-Tasks, Templates, LuckPerms, jedes Plugin, Permissions, Tests) steht in `SETUP.md`; bei Änderungen an Configs, Befehlen oder Permissions dort mitpflegen.
+Die ausführliche Anleitung (Controller, Tasks, Templates, Proxy, LuckPerms, jedes Plugin, Permissions, Tests) steht in `SETUP.md`; bei Änderungen an Configs, Befehlen oder Permissions dort mitpflegen.
 
-
-- Jeder Paper-Server: `CrimxAPI-*.jar`, CloudNet-Bridge, LuckPerms.
+- Controller: `java -jar CrimxCloud-*.jar` in einem eigenen Ordner; der erste Start legt Tasks, Gruppe `paper` und Template-Ordner an. Paper/Velocity lädt er selbst, AdvancedSlimePaper liegt als `software/asp.jar` bereit.
+- Proxy: Task `Proxy` (statisch, 25565) mit `CrimxProxy-*.jar` und LuckPerms Velocity im Template `global/velocity`.
+- Jeder Paper-Server (Template `global/paper` über die Gruppe `paper`): `CrimxAPI-*.jar`, `CrimxUtils-*.jar`, LuckPerms.
 - MlgWars: **AdvancedSlimePaper** statt Paper, dazu LibsDisguises und FastAsyncWorldEdit. Maps: `/setup`, dann `/setup import <ordner> <map> <größe>` oder `/setup migrate` (übernimmt die alten `plugins/MlgWars/maps/*.yml` samt Weltordnern), Positionen mit `/setup edit <map>` und `setspawn`/`setspectator`/`setloc`/`setmiddle`.
 - BedWars: **AdvancedSlimePaper** statt Paper (CrimxAPI-Plugin läuft dort unverändert), dazu `BedWars-*.jar`. Ein eigener Setup-Server (`setup-server: true` in `plugins/BedWars/config.yml`) zum Einrichten der Maps.
-- Bingo: **AdvancedSlimePaper**. Lädt die Item-Texturen für die Karte einmalig von Mojang nach `plugins/Bingo/textures/<version>/` – den Ordner ins CloudNet-Template legen. Wartelobby auf einem Setup-Server mit `/setup setlobby`, `settop`, `lobbyimport`.
+- Bingo: **AdvancedSlimePaper**. Lädt die Item-Texturen für die Karte einmalig von Mojang nach `plugins/Bingo/textures/<version>/` – den Ordner mit `copy` ins Template legen. Wartelobby auf einem Setup-Server mit `/setup setlobby`, `settop`, `lobbyimport`.
 - ForceItemBattle: `ForceItemBattle-*.jar` neben `CrimxAPI-*.jar`. Das Template enthält die Wartelobby-Welt, aber **nicht** die Spielwelt (`world`, `world_nether`, `world_the_end`) – sie wird bei jedem Start neu generiert, mit kleineren Biomen (`world.biome-size`). Wartelobby: `/setup`, `/setup setlobby`, `/setup settop <1-3>`.
 - Keksturm: **AdvancedSlimePaper**, dazu `Keksturm-*.jar`; ein Setup-Server (`setup-server: true` in `plugins/Keksturm/config.yml`) für Maps und Maschinen. Wartelobby: `/kt setup lobby`, `/kt setup top <1-3>`.
-- Datenbank: `plugins/CrimxAPI/config.yml` (`mongodb.uri`, `mongodb.database`, `lobby-tasks`, `game-idle-minutes`).
-- Spiel-Tasks in CloudNet mit `minServiceCount: 0`; die Queue der Lobby startet Server bei Bedarf.
+- Datenbank: `plugins/CrimxAPI/config.yml` (`mongodb.uri`, `mongodb.database`, `game-idle-minutes`; Lobbys kommen aus `lobby: true` der Tasks, `lobby-tasks` nur zusätzlich).
+- Spiel-Tasks mit `min-services: 0`; die Queue der Lobby startet Server bei Bedarf.
 - Lobby einrichten: Welten mit `/world` (CrimxUtils, z. B. `create lobby void`), dann `/setup` in der Lobby. Das Menü zeigt alle Positionen (gesetzt/fehlt, Welt, Koordinaten); Linksklick setzt, Rechtsklick teleportiert, Shift-Rechtsklick entfernt. NPCs spawnen sofort neu, „Markierungen“ zeigt schwebende Beschriftungen. Kurzformen: `/setup <POSITION>`, `/setup tp|remove <POSITION>`, `/setup markers`, `/setup check`, `/setup npcs`.
 - Setup ohne Config-Änderung: `/setupserver <mlgwars|bingo|bedwars|forceitembattle|keksturm>` in der Lobby (Permission `crimxlobby.setupserver`) startet einen Server mit der Start-Property `setup: true`. Er spielt keine Runden, die QuickJoin nutzt ihn nie, der Admin wird verbunden, sobald er läuft; leer beendet er sich nach `setup-idle-minutes` (CrimxAPI-Config). BedWars/Keksturm/MlgWars/Bingo laufen dann als Setup-Server, ForceItemBattle startet mit aktivem `/setup`-Modus.
 
@@ -337,5 +346,5 @@ Die ausführliche Anleitung (CloudNet-Tasks, Templates, LuckPerms, jedes Plugin,
 - FloorIsLava ist entfernt (Entscheidung Dezember 2026), ForceItemBattle bleibt bei einer Runde pro Server (Performance).
 - CaptureTheFlag kann bei der Migration ebenfalls `crimxpaper.world.SlimeMaps` nutzen.
 - Redis nur, falls Live-Updates zwischen Servern nötig werden – dann als weitere `NetworkBridge`-Implementierung bzw. Pub/Sub.
-- Eigenes Cloud-System (CrimxCloud) auf `feat/crimx-cloud`: Controller, Hub, CrimxProxy und Web-Panel sind gebaut
-  (Anleitung `SETUP.md` Abschnitt 11). CloudNet bleibt drin, bis CrimxCloud getestet ist.
+- Eigenes Cloud-System (CrimxCloud) auf `feat/crimx-cloud`: Controller, Hub, CrimxProxy und Web-Panel sind gebaut,
+  CloudNet ist auf diesem Branch entfernt. Noch nicht gegen echte Server getestet (Testliste: `SETUP.md` Abschnitt 14).

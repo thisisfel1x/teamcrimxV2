@@ -1,94 +1,257 @@
 # Setup des Netzwerks – Schritt für Schritt
 
-Diese Anleitung richtet teamcrimxV2 von null ein: CloudNet, Datenbank, Ränge und danach jedes Plugin einzeln.
-Gebaut wird mit `./gradlew build`, die Jars liegen danach unter `<Modul>/build/libs/`.
+Diese Anleitung richtet teamcrimxV2 von null ein: Datenbank, das eigene Cloud-System **CrimxCloud**, Proxy, Ränge
+und danach jedes Plugin einzeln. CloudNet wird nicht mehr gebraucht.
 
-> Hinweise in *kursiv* sind Stellen, an denen sich CloudNet- oder Software-Details je nach Version unterscheiden können. Dort lieber einmal mit `help <befehl>` in der CloudNet-Konsole nachsehen.
+Gebaut wird mit `./gradlew build`, die Jars liegen danach unter `<Modul>/build/libs/`.
 
 ---
 
 ## 0. Überblick
 
-| Task | Software | Plugins im Template | `minServiceCount` |
+```
+                 Spieler
+                    │ 25565 (einziger offener Port)
+             ┌──────▼──────┐
+             │   Proxy-1   │  Velocity + CrimxProxy
+             └──────┬──────┘
+                    │ 127.0.0.1:30000+
+     ┌──────────────┼───────────────┐
+ ┌───▼────┐    ┌────▼────┐     ┌────▼─────┐
+ │Lobby-1 │    │BedWars-1│ ... │Keksturm-1│   Paper / AdvancedSlimePaper + CrimxAPI
+ └───┬────┘    └────┬────┘     └────┬─────┘
+     └──────────────┼───────────────┘
+                    │ ws://127.0.0.1:7410/hub
+             ┌──────▼──────┐
+             │ CrimxCloud  │  Controller: startet alle Server, Konsole, Web-Panel (127.0.0.1:7420)
+             └─────────────┘
+                    │
+                 MongoDB  (Spielerdaten, Stats, Maps, Queue, Matches, LuckPerms)
+```
+
+- Der **Controller** (`CrimxCloud`) läuft auf einem Rechner und startet alle Server dort als eigene Prozesse.
+  Er lädt Paper und Velocity selbst herunter, baut jeden Server aus seinen Templates und hält die Mindestanzahl.
+- Jeder Server meldet sich über den **Hub** (WebSocket, nur lokal) beim Controller. Das CrimxAPI-Plugin macht das von selbst.
+- Das Velocity-Plugin **CrimxProxy** meldet alle Server bei Velocity an, schickt Spieler in die leerste Lobby
+  und kümmert sich um Tab-Liste, MOTD, Wartung und `/cloud`.
+
+| Task | Software | Plugins | `min-services` |
 |---|---|---|---|
-| `Proxy` | Velocity | CloudNet-Bridge (kommt von CloudNet), LuckPerms (Velocity) | 1 |
-| `Lobby` | Paper 26.3 | CloudNet-Bridge, LuckPerms, `CrimxAPI`, `CrimxUtils`, `CrimxLobby` | 1 (oder mehr) |
-| `MlgWars` | AdvancedSlimePaper | + LibsDisguises, FastAsyncWorldEdit, `CrimxAPI`, `CrimxUtils`, `MlgWars` | **0** |
-| `Bingo` | AdvancedSlimePaper | `CrimxAPI`, `CrimxUtils`, `Bingo` | **0** |
-| `BedWars` | AdvancedSlimePaper | `CrimxAPI`, `CrimxUtils`, `BedWars` | **0** |
-| `ForceItemBattle` | Paper 26.3 | `CrimxAPI`, `CrimxUtils`, `ForceItemBattle` | **0** |
-| `Keksturm` | AdvancedSlimePaper | `CrimxAPI`, `CrimxUtils`, `Keksturm` | **0** |
+| `Proxy` | Velocity | `CrimxProxy`, LuckPerms (Velocity) | 1 (statisch, Port 25565) |
+| `Lobby` | Paper 26.3 | `CrimxAPI`, `CrimxUtils`, LuckPerms, `CrimxLobby` | 1 (oder mehr) |
+| `MlgWars` | AdvancedSlimePaper | dazu `MlgWars`, LibsDisguises, FastAsyncWorldEdit | **0** |
+| `Bingo` | AdvancedSlimePaper | dazu `Bingo` | **0** |
+| `BedWars` | AdvancedSlimePaper | dazu `BedWars` | **0** |
+| `ForceItemBattle` | Paper 26.3 | dazu `ForceItemBattle` | **0** |
+| `Keksturm` | AdvancedSlimePaper | dazu `Keksturm` | **0** |
 
-Auf jedem Paper-Server laufen CloudNet-Bridge und LuckPerms mit, das gilt auch für die Spielserver in der Tabelle.
-
-Spielserver laufen nicht dauerhaft. Die Warteschlange der Lobby startet sie, sobald jemand ein Spiel sucht, und ein leerer Server beendet sich nach `game-idle-minutes` von selbst.
+Spielserver laufen nicht dauerhaft. Die Warteschlange der Lobby startet sie, sobald jemand ein Spiel sucht, und ein
+leerer Server beendet sich nach `game-idle-minutes` von selbst.
 
 Was wo gespeichert wird – wichtig für alles Weitere:
 
 | Daten | Ort | Hinweis |
 |---|---|---|
-| Spielerdaten, Stats, Coins, Freunde, Party, Clans, Cosmetics, Nicks, Queue | MongoDB | netzwerkweit, nichts zu kopieren |
+| Spielerdaten, Stats, Coins, Freunde, Party, Clans, Cosmetics, Nicks, Queue, Matches | MongoDB | netzwerkweit, nichts zu kopieren |
 | Maps von MlgWars, BedWars, Keksturm (Welt + Positionen) | MongoDB (GridFS) | im Setup-Server eingerichtet, sofort für alle Spielserver da |
+| Wartelobbys von BedWars, Keksturm, MlgWars, Bingo | MongoDB (GridFS) | per `lobbyimport`, beim ersten Match automatisch aus dem Template |
 | Keksturm-Maschinen | MongoDB | ebenso |
-| Lobby-Welt, `plugins/CrimxLobby/spawns.yml` | **Template** `Lobby` | nach dem Einrichten ins Template kopieren |
-| Wartelobby-Welt + `plugins/<Spiel>/spawns.yml` aller Spiele | **Template** des Spiels | nach dem Einrichten ins Template kopieren |
+| Lobby-Welt, `plugins/CrimxLobby/spawns.yml` | **Template** `lobby/default` | nach dem Einrichten ins Template kopieren |
+| Wartelobby-Welt + `plugins/<Spiel>/spawns.yml` | **Template** des Spiels | nach dem Einrichten ins Template kopieren |
 | `plugins/CrimxUtils/worlds.yml` | **Template** | zusammen mit den Welten |
 | Configs (`config.yml`) | **Template** | einmal anpassen |
+| Tasks, Gruppen, Panel-Konten, Wartung | Ordner des Controllers | `tasks/`, `groups/`, `panel-users.json`, `network.yml` |
 
-Faustregel: **Alles, was in MongoDB liegt, bleibt. Alles, was ein Server in seinen eigenen Ordner schreibt, ist bei einem dynamischen Service nach dem Stoppen weg**, außer du kopierst es ins Template zurück.
-*In CloudNet 4 geht das mit `service <Name> copy`. Ohne Angabe landet es im Standard-Template des Tasks, `help service` zeigt die Optionen.*
+Faustregel: **Alles, was in MongoDB liegt, bleibt. Alles, was ein dynamischer Server in seinen eigenen Ordner schreibt,
+ist nach dem Stoppen weg**, außer du kopierst es mit `copy <server>` ins Template zurück.
 
 ---
 
 ## 1. Voraussetzungen
 
-1. **Java 25** auf dem Root-Server (CloudNet-Node und alle Services).
-2. **MongoDB** (ab 6.x), erreichbar für alle Services. Ein Replica-Set ist nicht nötig.
-   - Lege einen Benutzer an, z. B. mit Rechten auf die Datenbanken `network` und `luckperms`.
-   - Die URI notieren, z. B. `mongodb://crimx:<passwort>@127.0.0.1:27017/?authSource=admin`.
-3. **CloudNet 4.0.0-RC17** installiert und gestartet (Node läuft, Konsole erreichbar).
-4. Die Jars des Projekts bauen:
+1. **Ein Linux-Server** (oder macOS zum Testen) mit genug RAM: Proxy 512 MB, Lobby 2 GB, je Spielserver 3–4 GB
+   (Werte pro Task änderbar), dazu etwa 1 GB für den Controller.
+2. **Java 25** (`java -version`). Controller und alle Server nutzen dieselbe Java, solange `servers.java` leer ist.
+3. **MongoDB** (ab 6.x) auf demselben Rechner oder erreichbar. Ein Replica-Set ist nicht nötig.
+   - Benutzer mit Rechten auf die Datenbanken `network` und `luckperms` anlegen.
+   - URI notieren, z. B. `mongodb://crimx:<passwort>@127.0.0.1:27017/?authSource=admin`.
+4. **Firewall:** nach außen nur **25565** (Minecraft). Hub (7410), Panel (7420) und die Server-Ports (ab 30000)
+   lauschen nur auf `127.0.0.1`.
+5. **Jars bauen:**
    ```
    ./gradlew build
    ```
-   Benötigt werden:
-   - `CrimxPaper/build/libs/CrimxAPI-*.jar` → auf **jeden** Paper-Server
-   - `CrimxUtils/build/libs/CrimxUtils-*.jar` → auf jeden Paper-Server (empfohlen)
-   - `CrimxLobby/build/libs/CrimxLobby-*.jar` → Lobby
-   - `MlgWars`, `Bingo`, `BedWars`, `ForceItemBattle`, `Keksturm` (`<Modul>/build/libs/*.jar`) → jeweils ihr Spielserver
-5. Fremd-Plugins herunterladen:
-   - LuckPerms (Bukkit/Paper **und** Velocity)
-   - LibsDisguises, FastAsyncWorldEdit (nur MlgWars)
-6. Server-Software:
-   - Paper 26.3 (Lobby, ForceItemBattle)
-   - AdvancedSlimePaper, Branch `dev/26.3` (MlgWars, Bingo, BedWars, Keksturm)
-
-   *Falls CloudNet eine der beiden Versionen nicht in seiner Versionsliste anbietet, als eigene Version hinterlegen oder die Server-Jar im Template ablegen, so wie es deine CloudNet-Installation vorsieht.*
-
----
-
-## 2. CloudNet: Tasks anlegen
-
-Für jede Zeile der Tabelle aus Abschnitt 0 einen Task anlegen (`tasks setup` bzw. `create by <Task> <Typ>` – *je nach CloudNet-Version*). Pro Task gilt:
-
-1. **Name** exakt wie in der Tabelle. Die Namen stehen auch in den Configs; wenn du andere wählst, dort anpassen:
-   - `lobby-tasks` und `lobby-task` in den Configs
-   - `mlgwars.task`, `bingo.task` usw. in der Lobby-Config
-2. **Software/Version** wie in der Tabelle.
-3. **`minServiceCount`**:
-   - `Proxy` und `Lobby` mindestens 1
-   - **alle Spiel-Tasks 0**
-4. **`maintenance`** zum Einrichten ruhig an, später aus.
-5. **Static** nein (dynamisch). Ausnahme: Wenn du die Lobby lieber direkt auf einem statischen Service baust, kannst du `Lobby` vorerst static machen und das später wieder umstellen.
-
-Die Spiel-Tasks bekommen keinen eigenen Fallback. Spieler landen nach der Runde über `lobby-task` wieder in der Lobby.
+   | Jar | Wohin |
+   |---|---|
+   | `CrimxCloud/build/libs/CrimxCloud-*.jar` | Ordner des Controllers |
+   | `CrimxProxy/build/libs/CrimxProxy-*.jar` | Template `global/velocity` |
+   | `CrimxPaper/build/libs/CrimxAPI-*.jar` | Template `global/paper` (jeder Paper-Server) |
+   | `CrimxUtils/build/libs/CrimxUtils-*.jar` | Template `global/paper` |
+   | `CrimxLobby/build/libs/CrimxLobby-*.jar` | Template `lobby/default` |
+   | `MlgWars`, `Bingo`, `BedWars`, `ForceItemBattle`, `Keksturm` (`<Modul>/build/libs/*.jar`) | Template `<spiel>/default` |
+6. **Fremd-Plugins** herunterladen:
+   - LuckPerms für Paper **und** für Velocity
+   - LibsDisguises und FastAsyncWorldEdit (nur MlgWars)
+7. **AdvancedSlimePaper** (Branch `dev/26.3`) als Jar besorgen bzw. selbst bauen. Paper und Velocity lädt der
+   Controller selbst.
 
 ---
 
-## 3. LuckPerms für alle Server
+## 2. Controller einrichten
 
-1. LuckPerms in das Template **jedes** Paper-Tasks und in das `Proxy`-Template legen.
-2. Alle LuckPerms-Instanzen bekommen dieselbe Datenbank, damit Ränge überall gleich sind. In `plugins/LuckPerms/config.yml` (bzw. auf Velocity `plugins/luckperms/config.yml`):
+### 2.1 Erster Start
+
+```
+mkdir -p /opt/crimxcloud && cd /opt/crimxcloud
+cp <repo>/CrimxCloud/build/libs/CrimxCloud-*.jar .
+java -jar CrimxCloud-*.jar
+```
+
+Beim ersten Start legt der Controller alles an:
+
+| Datei / Ordner | Inhalt |
+|---|---|
+| `config.yml` | Einstellungen des Controllers (2.2) |
+| `network.yml` | Wartungsmodus des Netzwerks |
+| `hub.token`, `forwarding.secret` | Schlüssel für Hub und Velocity-Forwarding, nur für den Besitzer lesbar. Nicht weitergeben |
+| `tasks/` | die sieben Tasks aus Abschnitt 0, fertig eingestellt |
+| `groups/paper.yml` | Gruppe aller Paper-Tasks, bindet das Template `global/paper` ein |
+| `templates/` | leere Template-Ordner für alle Tasks (Abschnitt 3) |
+| `software/` | heruntergeladene Server-Jars |
+| `running/`, `static/` | Ordner der laufenden dynamischen bzw. der statischen Server |
+| `logs/` | `controller.log` und ein Log pro Server (`logs/<server>.log`) |
+
+Solange die Templates leer sind, warnt der Controller beim Start („Empty templates …“). Der Proxy und die Lobby
+starten trotzdem (`min-services: 1`), laufen aber erst sinnvoll, wenn ihre Templates befüllt sind. Am besten den
+Controller nach dem ersten Start mit `shutdown` beenden, Abschnitt 2.2 bis 6 erledigen und dann neu starten.
+
+### 2.2 `config.yml`
+
+```yaml
+hub:
+  host: 127.0.0.1
+  port: 7410               # Server und Proxy verbinden sich hierher
+panel:
+  host: 127.0.0.1
+  port: 7420               # Web-Panel, 0 schaltet es ab
+servers:
+  port-start: 30000        # Ports der Paper-Server (nur 127.0.0.1)
+  java: ""                 # leer = dieselbe Java wie der Controller
+  accept-eula: true        # Minecraft-EULA für alle Paper-Server akzeptieren (sonst stoppen sie sofort)
+  max-parallel-starts: 3   # so viele Server starten gleichzeitig, weitere warten, bis einer bereit ist
+  start-timeout-seconds: 300  # nicht bereit nach dieser Zeit = hängt, wird beendet (0 = nie)
+  stop-timeout-seconds: 30    # nach dieser Zeit wird ein stoppender Server hart beendet
+  paper-flags: [ ... ]     # JVM-Flags (Aikar-Flags + Compact Object Headers), nur bei Bedarf ändern
+  velocity-flags: [ ... ]
+software:
+  paper-version: "26.3"
+  velocity-version: "4.3.1"
+```
+
+Neue Optionen schreibt der Controller bei jedem Start mit ihrem Standardwert dazu.
+
+### 2.3 Server-Software
+
+- **Paper und Velocity:** lädt der Controller beim ersten Bedarf selbst (neuester **stabiler** Build der Version
+  aus der Config, SHA-256 geprüft). Paper wird einmal pro Build vorbereitet (`software/cache/`), danach starten
+  neue Server ohne Wartezeit. Neuer Build: `software update paper` bzw. `software update velocity [version]`.
+- **AdvancedSlimePaper:** die Jar als `software/asp.jar` ablegen. Neue Version: Datei ersetzen.
+- `software list` zeigt, was installiert ist.
+
+### 2.4 Dauerhaft betreiben
+
+Zum Einrichten reicht `tmux`/`screen`. Für den Betrieb als systemd-Dienst (ohne Terminal läuft der Controller
+weiter und wird über Panel und `/cloud` gesteuert; SIGTERM fährt alles sauber herunter):
+
+```ini
+# /etc/systemd/system/crimxcloud.service
+[Unit]
+Description=CrimxCloud
+After=network.target mongod.service
+
+[Service]
+WorkingDirectory=/opt/crimxcloud
+ExecStart=/usr/bin/java -jar CrimxCloud-3.0.0-SNAPSHOT.jar
+User=crimx
+TimeoutStopSec=180
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Stürzt der Controller ab, beendet er beim nächsten Start die übrig gebliebenen Server (`.crimx-cloud.pid`).
+
+### 2.5 Tasks
+
+Ein Task ist eine YAML-Datei in `tasks/`. Ändern per Datei (danach Controller neu starten) oder live mit
+`task set <task> <einstellung> [wert]`:
+
+```yaml
+software: asp              # paper | asp | velocity
+memory: 3072               # MB, -Xms und -Xmx
+jvm-flags: []              # zusätzlich zu den Flags aus config.yml
+templates: [bedwars/default]
+groups: [paper]            # Templates der Gruppen kommen vor denen des Tasks
+min-services: 0            # so viele hält der Controller immer am Laufen
+max-services: -1           # -1 = unbegrenzt
+static: false              # true: fester Ordner unter static/, bleibt erhalten
+lobby: false               # true: Spieler loggen sich hier ein und landen nach Runden hier
+maintenance: false         # nur Spieler mit crimxcloud.maintenance.bypass kommen auf diese Server
+port: 0                    # 0 = automatisch ab port-start
+properties: {}             # Start-Properties jedes Servers, z. B. { map: Foo }
+```
+
+Die Task-Namen stehen auch in den Configs der Plugins (`lobby-task`, `mlgwars.task`, … in der Lobby-Config).
+Wer andere Namen wählt, passt sie dort an.
+
+---
+
+## 3. Templates
+
+Ein Server entsteht aus den Templates seiner Gruppen und seines Tasks, in dieser Reihenfolge (`task info <task>`
+zeigt sie). Spätere Templates überschreiben frühere Dateien.
+
+```
+templates/
+├── global/
+│   ├── paper/              jeder Paper-Server (Gruppe "paper")
+│   │   └── plugins/
+│   │       ├── CrimxAPI-*.jar      + CrimxAPI/config.yml     (Abschnitt 5)
+│   │       ├── CrimxUtils-*.jar
+│   │       └── LuckPerms-*.jar     + LuckPerms/config.yml    (Abschnitt 4)
+│   └── velocity/           der Proxy
+│       └── plugins/
+│           ├── CrimxProxy-*.jar    + crimxproxy/config.yml   (Abschnitt 6)
+│           └── LuckPerms-Velocity-*.jar + luckperms/config.yml
+├── proxy/default/          optional: velocity.toml, weitere Proxy-Configs
+├── lobby/default/          CrimxLobby-*.jar, Lobby-Welt, plugins/CrimxLobby/, plugins/CrimxUtils/worlds.yml
+├── mlgwars/default/        MlgWars-*.jar, LibsDisguises, FAWE, Wartelobby-Welt, plugins/MlgWars/
+├── bingo/default/          Bingo-*.jar, Wartelobby-Welt, plugins/Bingo/ (inkl. textures/)
+├── bedwars/default/        BedWars-*.jar, Wartelobby-Welt, plugins/BedWars/
+├── forceitembattle/default/ ForceItemBattle-*.jar, Wartelobby-Welt, plugins/ForceItemBattle/
+└── keksturm/default/       Keksturm-*.jar, Wartelobby-Welt, plugins/Keksturm/
+```
+
+Der Controller setzt bei jedem Start selbst, diese Dateien gehören **nicht** ins Template:
+
+- `server.properties`: `server-ip=127.0.0.1`, Port, `online-mode=false` (der Proxy prüft die Accounts)
+- `config/paper-global.yml`: Velocity-Forwarding mit dem Secret
+- `eula.txt` (wenn `accept-eula: true`), `crimx-cloud.json` (wer der Server ist)
+- beim Proxy in `velocity.toml`: `bind`, `player-info-forwarding-mode = "MODERN"`, `forwarding-secret-file`
+
+Zurück ins Template: `copy <server> [template]` (ohne Angabe das letzte Template des Tasks; Logs, Caches und
+erzeugte Dateien bleiben draußen). Neue Template-Ordner: `template create <präfix>/<name>`.
+
+---
+
+## 4. LuckPerms
+
+1. LuckPerms für Paper nach `templates/global/paper/plugins/`, LuckPerms für Velocity nach
+   `templates/global/velocity/plugins/`.
+2. Alle Instanzen nutzen dieselbe Datenbank, damit Ränge überall gleich sind
+   (`plugins/LuckPerms/config.yml` bzw. auf Velocity `plugins/luckperms/config.yml`, einmal starten oder die
+   Datei aus dem LuckPerms-Jar übernehmen):
    ```yaml
    storage-method: mongodb
    data:
@@ -99,46 +262,63 @@ Die Spiel-Tasks bekommen keinen eigenen Fallback. Spieler landen nach der Runde 
      mongodb-connection-uri: ''      # alternativ die komplette URI hier
    messaging-service: pluginmsg      # Rangänderungen sofort auf allen Servern
    ```
-3. Gruppen anlegen. Vorschlag: `default`, `vip`, `builder`, `admin`. Prefixe gehen als MiniMessage (`<red>[Admin] `) oder mit `&`-Codes; `RankService` versteht beides:
+3. Gruppen anlegen, z. B. `default`, `vip`, `builder`, `admin`. Prefixe als MiniMessage (`<red>[Admin] `) oder mit
+   `&`-Codes; `RankService` versteht beides:
    ```
    lp creategroup vip
    lp group vip meta setprefix 100 "<gold>[VIP] "
    lp group vip setweight 100
    ```
-   Das Gewicht sortiert die Tab-Liste.
-4. Permissions vergeben (Liste in Abschnitt 9).
+   Das Gewicht sortiert die Tab-Liste. Am Proxy heißt der Befehl `lpv`.
+4. Permissions vergeben (Abschnitt 11). Den ersten Admin über die Konsole eines Servers:
+   `cmd Lobby-1 lp user <name> parent add admin`.
 
 ---
 
-## 4. CrimxAPI – auf jeden Paper-Server
+## 5. CrimxAPI – auf jeden Paper-Server
 
-Template: in **alle** Paper-Tasks (`Lobby`, alle Spiele) `CrimxAPI-*.jar` nach `plugins/`.
+`CrimxAPI-*.jar` liegt in `templates/global/paper/plugins/`, dazu `plugins/CrimxAPI/config.yml`:
 
-1. Einmal starten, damit `plugins/CrimxAPI/config.yml` entsteht, oder die Datei direkt ins Template legen.
-2. Anpassen:
-   ```yaml
-   mongodb:
-     uri: "mongodb://crimx:<passwort>@127.0.0.1:27017/?authSource=admin"
-     database: "network"
-   lobby-tasks:            # Namen aller Lobby-Tasks
-     - Lobby
-   setup-idle-minutes: 10  # Setup-Server beenden sich so lange nach dem letzten Spieler
-   game-idle-minutes: 5    # leere, wartende Spielserver beenden sich
-   nick:                   # Wortlisten für generierte Nicknames
-     number-chance: 60
-     first-words: [ ... ]
-     second-words: [ ... ]
-   ```
-3. Dieselbe `config.yml` in alle Paper-Templates legen. Am einfachsten über ein gemeinsames Template, das alle Tasks zusätzlich einbinden, z. B. `Global/paper` mit `plugins/CrimxAPI*`, LuckPerms und CrimxUtils.
-4. Prüfen: Beim Start eines Services steht im Log keine MongoDB-Fehlermeldung, und beim ersten Join kommt „Willkommen auf teamcrimx.de! Deine Nutzerdaten wurden angelegt“.
+```yaml
+mongodb:
+  uri: "mongodb://crimx:<passwort>@127.0.0.1:27017/?authSource=admin"
+  database: "network"
+lobby-tasks: []          # Lobbys kommen aus den Tasks (lobby: true), hier nur zusätzliche
+setup-idle-minutes: 10   # Setup-Server beenden sich so lange nach dem letzten Spieler
+game-idle-minutes: 5     # leere, wartende Spielserver beenden sich
+nick:                    # Wortlisten für generierte Nicknames
+  number-chance: 60
+  first-words: [ ... ]
+  second-words: [ ... ]
+```
+
+Das Plugin verbindet sich von selbst mit dem Controller, der den Server gestartet hat. Ein Server, der **nicht**
+über CrimxCloud gestartet wurde, schaltet das Plugin mit einer Fehlermeldung ab.
+
+Ein Server zählt als „startet“, bis er fertig geladen hat, und meldet sich erst dann als online. Beendet er sich
+selbst (Rundenende, leer), sagt er das dem Controller vorher; das gilt nicht als Absturz.
 
 ---
 
-## 5. CrimxUtils – Welten verwalten
+## 6. Proxy
 
-Template: `CrimxUtils-*.jar` in jedes Paper-Template (gemeinsames Template, siehe 4.3).
+1. `templates/global/velocity/plugins/`: `CrimxProxy-*.jar` und LuckPerms für Velocity (Abschnitt 4).
+2. Der Task `Proxy` ist statisch (`static/Proxy-1/`, Port 25565). Velocity schreibt `velocity.toml` beim ersten
+   Start; der Controller startet den Proxy danach **einmal von selbst neu** und trägt Bind, Forwarding und Secret
+   ein. Danach ist `velocity.toml` in `static/Proxy-1/` dauerhaft, Änderungen dort bleiben erhalten.
+3. `plugins/crimxproxy/config.yml` (entsteht beim ersten Start, danach mit `copy Proxy-1 global/velocity`
+   ins Template übernehmen oder direkt in `static/Proxy-1/` bearbeiten): Tab-Header/-Footer, MOTD, maximale
+   Spielerzahl und Texte, alles in MiniMessage.
+4. Login und Fallback gehen immer auf die leerste bereite Lobby (Tasks mit `lobby: true`). Server aus der
+   `velocity.toml` werden ignoriert, alle Server kommen vom Controller.
+5. Befehle am Proxy: `/hub` (`/lobby`, `/l`), `/find <spieler>`, `/alert <nachricht>`, `/maintenance`,
+   `/cloud <befehl>` (alle Befehle des Controllers, Abschnitt 12).
 
-Befehle (`crimxutils.world`):
+---
+
+## 7. CrimxUtils – Welten verwalten
+
+`CrimxUtils-*.jar` liegt in `templates/global/paper/plugins/`. Befehle (`crimxutils.world`):
 
 ```
 /world list                              alle Welten, Klick teleportiert
@@ -151,40 +331,42 @@ Befehle (`crimxutils.world`):
 /world remove <welt>                     vergessen, Ordner bleibt
 ```
 
-Welten und `plugins/CrimxUtils/worlds.yml` gehören ins Template des jeweiligen Tasks (siehe Faustregel oben).
+Welten und `plugins/CrimxUtils/worlds.yml` gehören ins Template des jeweiligen Tasks.
 
 ---
 
-## 6. Lobby einrichten
+## 8. Lobby einrichten
 
-### 6.1 Template `Lobby`
+### 8.1 Template `lobby/default`
 
 ```
-plugins/CrimxAPI-*.jar          (+ config.yml aus Schritt 4)
-plugins/CrimxUtils-*.jar
 plugins/CrimxLobby-*.jar
-plugins/LuckPerms-*.jar         (+ config.yml aus Schritt 3)
+plugins/CrimxLobby/config.yml     (entsteht beim ersten Start)
 ```
 
-### 6.2 Config `plugins/CrimxLobby/config.yml`
+CrimxAPI, CrimxUtils und LuckPerms kommen über die Gruppe `paper` aus `global/paper`.
 
-- `lobby-task: Lobby`
+### 8.2 Config `plugins/CrimxLobby/config.yml`
+
+- `lobby-task: Lobby` (Lobby-Switcher)
 - `quickjoin:`
   - `start-timeout` (Wartezeit für `/setupserver`)
   - `start-grace` (Abstand zwischen zwei Serverstarts derselben Variante)
   - `queue-timeout` (maximale Wartezeit in der Warteschlange)
 - Pro Spiel:
-  - `task` muss genau dem CloudNet-Task entsprechen.
+  - `task` muss genau dem Task-Namen entsprechen.
   - Varianten in der Lobby: `bingo.sizes`, `bedwars.modes`, `forceitembattle.sizes`, `keksturm.variants`.
   - Optional `npc-skin` (texture + signature).
 - `actionbar`: rotierende Texte in MiniMessage.
 
-### 6.3 Welt und Positionen
+### 8.3 Welt und Positionen
 
-1. Lobby-Service starten (Wartungsmodus an), als Admin joinen.
+Die Lobby ist dynamisch: Alles, was du einrichtest, muss am Ende mit `copy` ins Template.
+
+1. `maintenance an`, Controller läuft, `Lobby-1` ist online (`list`). Als Admin joinen.
 2. Welt anlegen oder übernehmen:
    - neu: `/world create lobby void`, dann `/world tp lobby` und bauen bzw. mit FAWE einfügen
-   - alt: Ordner in den Service kopieren, dann `/world load <ordner>`
+   - alt: Weltordner nach `templates/lobby/default/` legen, `restart Lobby-1`, dann `/world load <ordner>`
 3. `/world setspawn` an der Stelle, an der neue Spieler erscheinen sollen.
 4. `/setup` öffnen und alle **roten** Einträge setzen:
    - **Allgemein:** `Spawn`
@@ -192,36 +374,39 @@ plugins/LuckPerms-*.jar         (+ config.yml aus Schritt 3)
    - **Navigator-Ziele:** wohin der Kompass teleportiert
    - Bedienung: Linksklick setzt, Rechtsklick teleportiert, Shift-Rechtsklick entfernt.
    - „Markierungen“ zeigt alle Positionen schwebend an, der rote/grüne Knopf listet, was noch fehlt.
-5. Die Lobby-Welt muss beim Start geladen sein. Wenn sie nicht die Hauptwelt ist, `/world autoload lobby an` (Standard bei `create`/`load`).
-6. **Ins Template zurückkopieren** (Welt, `plugins/CrimxLobby/spawns.yml`, `plugins/CrimxUtils/worlds.yml`):
-   *`service Lobby-1 copy`*
-7. Service neu starten und prüfen: Spawn, NPCs, Navigator, Scoreboard.
+5. Ist die Lobby-Welt nicht die Hauptwelt: `/world autoload lobby an` (Standard bei `create`/`load`).
+6. **Ins Template kopieren:** `copy Lobby-1` (Welt, `plugins/CrimxLobby/spawns.yml`, `plugins/CrimxUtils/worlds.yml`).
+7. `restart Lobby-1` und prüfen: Spawn, NPCs, Navigator, Scoreboard.
 
 ---
 
-## 7. Spielserver einrichten
+## 9. Spielserver einrichten
 
 Für jedes Spiel gilt derselbe Ablauf:
 
-1. **Template** des Tasks befüllen (Plugins siehe Tabelle in Abschnitt 0, plus Config aus Schritt 4).
-2. **Config** des Spiels prüfen (`plugins/<Spiel>/config.yml`, `lobby-task: Lobby`).
+1. **Template** `<spiel>/default` befüllen: Jar des Spiels (MlgWars zusätzlich LibsDisguises und FAWE).
+2. **Config** des Spiels prüfen (`plugins/<Spiel>/config.yml`, `lobby-task: Lobby`). Fehlt sie, entsteht sie beim
+   ersten Start; dann aus dem Setup-Server mit `copy` übernehmen.
 3. In der Lobby **`/setupserver <spiel>`** (`crimxlobby.setupserver`).
-   - Es startet ein Service desselben Tasks im Setup-Modus, und du wirst automatisch verbunden.
-   - Der QuickJoin nutzt diesen Server nie.
-   - Leer beendet er sich nach `setup-idle-minutes`.
-4. **Wartelobby** einrichten (eigene Welt im Template) und Maps einrichten (siehe unten).
-5. Wartelobby-Welt, `plugins/<Spiel>/spawns.yml` und ggf. `plugins/CrimxUtils/worlds.yml` **ins Template kopieren** (*`service <Name> copy`*).
-   - Maps von MlgWars, BedWars und Keksturm liegen in MongoDB und müssen nicht kopiert werden.
+   - Der Controller startet einen Server des Tasks im Setup-Modus; du wirst verbunden, sobald er bereit ist.
+   - Der QuickJoin nutzt diesen Server nie. Leer beendet er sich nach `setup-idle-minutes`.
+   - Alternativ in der Konsole: `start <Task> 1 setup=true`.
+4. **Wartelobby** einrichten (eigene Welt) und Maps einrichten (siehe unten).
+5. **Ins Template kopieren**, solange der Setup-Server läuft: `copy <Server>` (z. B. `copy BedWars-1`).
+   Wartelobby-Welt, `plugins/<Spiel>/spawns.yml`, ggf. `plugins/CrimxUtils/worlds.yml`.
+   Maps von MlgWars, BedWars und Keksturm liegen in MongoDB und müssen nicht kopiert werden.
 6. In der Lobby über den NPC eine Runde testen.
 
-**Map-Ordner zum Importieren:** Lege die alten Weltordner vor `/setupserver` in das Template des Spiels oder kopiere sie in den laufenden Setup-Service. Nach dem Import liegen sie in MongoDB und können wieder raus.
+**Map-Ordner zum Importieren:** die alten Weltordner vor `/setupserver` nach `templates/<spiel>/default/` legen.
+Nach dem Import liegen sie in MongoDB und können wieder aus dem Template raus.
 
-### 7.1 MlgWars (AdvancedSlimePaper)
+### 9.1 MlgWars (AdvancedSlimePaper)
 
-- Plugins: `CrimxAPI`, `CrimxUtils`, `MlgWars`, LibsDisguises, FastAsyncWorldEdit, LuckPerms.
 - `/setupserver mlgwars` startet als Setup-Server (alternativ `setup-server: true`); `/setup` geht nur dort.
-- Wartelobby: `/setup setlobby`, `/setup settop <1-3>` (Top-3-NPCs), danach `/setup lobbyimport` (Bucket `mlgwars_lobby`; beim ersten Match passiert das automatisch aus dem Ordner aus `spawns.yml`).
-- **Mehrere Runden pro Server** wie bei BedWars (Abschnitt 7.3): Config `matches` (`max: 4`, `recycle-after: 20`, …), `/match`. Solo/Team kommt von der QuickJoin, `default-mode` gilt für direkt verbundene Spieler.
+- Wartelobby: `/setup setlobby`, `/setup settop <1-3>` (Top-3-NPCs), danach `/setup lobbyimport` (Bucket
+  `mlgwars_lobby`; beim ersten Match passiert das automatisch aus dem Ordner aus `spawns.yml`).
+- **Mehrere Runden pro Server** wie bei BedWars (9.3): Config `matches` (`max: 4`, `recycle-after: 20`, …), `/match`.
+  Solo/Team kommt von der QuickJoin, `default-mode` gilt für direkt verbundene Spieler.
 - Maps:
   - `/setup import <ordner> <map> <größe>` übernimmt einen Weltordner nach MongoDB.
   - `/setup migrate` übernimmt alle alten `plugins/MlgWars/maps/*.yml` samt Weltordnern.
@@ -230,77 +415,77 @@ Für jedes Spiel gilt derselbe Ablauf:
 - Config: `forcemap.allow-smaller-maps`, `map-vote.options`, `default-mode`, `matches`.
 - Map-Änderungen nutzen erst Spielserver, die danach starten (jeder liest die Maps beim ersten Match).
 
-### 7.2 Bingo (AdvancedSlimePaper)
+### 9.2 Bingo (AdvancedSlimePaper)
 
-- Plugins: `CrimxAPI`, `CrimxUtils`, `Bingo`, LuckPerms. **AdvancedSlimePaper** statt Paper, weil die Wartelobby jeder Runde eine Slime-Kopie ist.
 - `/setupserver bingo` startet als Setup-Server (alternativ `setup-server: true`); `/setup` geht nur dort.
-- Wartelobby: `/setup setlobby`, `/setup settop <1-3>` (Top-3-NPCs), danach `/setup lobbyimport` (Bucket `bingo_lobby`; beim ersten Match passiert das automatisch aus dem Ordner aus `spawns.yml`).
-- **Mehrere Runden pro Server** (Match-System, Abschnitt 7.3): Config `matches` (`max: 2`, `recycle-after: 20`, …), `/match`. Die Größe kommt von der QuickJoin (`bingo-<größe>`), `default-size` gilt für direkt verbundene Spieler.
-- Jede Runde erzeugt ihre eigene Welt (`<match>_world`) und generiert sie vor. Es läuft immer nur eine Vorgenerierung, weitere Runden warten (Scoreboard „Warteschlange“). Die Spieler warten so lange in der Wartelobby; der Countdown startet erst, wenn die Welt fertig ist. Nach der Runde wird der Weltordner gelöscht, Reste nach einem Absturz beim nächsten Start.
-- Nether und End sind gesperrt (Portale führen nirgends hin), weil sich alle Runden eines Servers die Dimensionen teilen würden.
+- Wartelobby: `/setup setlobby`, `/setup settop <1-3>`, danach `/setup lobbyimport` (Bucket `bingo_lobby`; beim
+  ersten Match passiert das automatisch aus dem Ordner aus `spawns.yml`).
+- **Mehrere Runden pro Server** (9.3): Config `matches` (`max: 2`, `recycle-after: 20`, …), `/match`. Die Größe kommt
+  von der QuickJoin (`bingo-<größe>`), `default-size` gilt für direkt verbundene Spieler.
+- Jede Runde erzeugt ihre eigene Welt und generiert sie vor. Es läuft immer nur eine Vorgenerierung, weitere Runden
+  warten (Scoreboard „Warteschlange“). Der Countdown startet erst, wenn die Welt fertig ist.
+- Nether und End sind gesperrt, weil sich alle Runden eines Servers die Dimensionen teilen würden.
 - Wer eine laufende Runde verlässt, kommt mit Team und Inventar zurück.
-- Beim ersten Start lädt Bingo die Item-Texturen nach `plugins/Bingo/textures/<version>/`. **Diesen Ordner ins Template kopieren**, sonst lädt jeder Service sie neu.
+- Beim ersten Start lädt Bingo die Item-Texturen nach `plugins/Bingo/textures/<version>/`. **Diesen Ordner mit
+  `copy` ins Template übernehmen**, sonst lädt jeder Server sie neu.
 - Config: `default-size`, `matches`, `world` (`radius`, `biome-scale`, `parallel-chunks`), `events`, `coins`.
 
-### 7.3 BedWars (AdvancedSlimePaper)
+### 9.3 BedWars (AdvancedSlimePaper)
 
-- Plugins: `CrimxAPI`, `CrimxUtils`, `BedWars`, LuckPerms.
 - `/setupserver bedwars` startet als Setup-Server; alternativ `setup-server: true` in der Config.
-- Wartelobby: `/bw setup lobby`, `/bw setup top <1-3>`.
+- Wartelobby: `/bw setup lobby`, `/bw setup top <1-3>`, danach `/bw setup lobbyimport`.
 - Maps:
   1. `/bw setup import <ordner> <map>` (Weltordner nach MongoDB)
   2. `/bw setup create <map> <modus>` (oder `edit <map>`)
-  3. Mit den Hotbar-Werkzeugen Spielbereich, Spawns, Betten, Shops und Spawner setzen. `/bw setup team <farbe|global>`, `spec`, `builder <name>`, `undo`, `info` helfen dabei.
+  3. Mit den Hotbar-Werkzeugen Spielbereich, Spawns, Betten, Shops und Spawner setzen. `/bw setup team <farbe|global>`,
+     `spec`, `builder <name>`, `undo`, `info` helfen dabei.
   4. `/bw setup save`: Nur vollständige Maps werden für Spielserver freigegeben.
 - Config: `default-mode`, `lobby-countdown`, `map-vote.options`, `coins`, `matches`.
 
-**Mehrere Runden pro Server (Matches):** Ein BedWars-Server spielt bis zu `matches.max` (Standard 4) Runden gleichzeitig. Jede Runde heißt für Spieler wie ein eigener Server (`BedWars-12`) und hat eine eigene Kopie der Wartelobby und der Map; Spieler anderer Runden sind unsichtbar, Chat und Meldungen bleiben in der Runde.
+**Mehrere Runden pro Server (Matches):** Ein BedWars-Server spielt bis zu `matches.max` (Standard 4) Runden
+gleichzeitig. Jede Runde heißt für Spieler wie ein eigener Server (`BedWars-12`) und hat eine eigene Kopie der
+Wartelobby und der Map; Spieler anderer Runden sind unsichtbar, Chat und Meldungen bleiben in der Runde.
 
-- **Wartelobby:** Beim ersten Match übernimmt der Server den Weltordner aus `spawns.yml` (`lobby.World`) automatisch nach MongoDB (Bucket `bedwars_lobby`). Den Ordner und `spawns.yml` also weiter im Template lassen.
-  - Lobby geändert (Setup-Server, Welt mit `/world load` geladen): `/bw setup lobby` bzw. `top <1-3>` setzen, dann `/bw setup lobbyimport`. Danach `spawns.yml` ins Template kopieren.
-  - Auf einem Spielserver geht dasselbe mit `/match lobby import`. Positionen lassen sich dort in der Wartelobby eines Matches setzen (sie gelten für den Weltordner).
-- **Config `matches`:** `max` (gleichzeitige Runden), `min-tps` (darunter keine neuen Runden), `recycle-after` / `recycle-hours` (danach nimmt der Server keine neuen Runden mehr an und beendet sich nach der letzten), `empty-close-seconds` (leere Runde wird geschlossen).
-- **`/match`** (`crimxapi.match.admin`): `list`, `tp <Match>`, `max <Anzahl>` (sofort, bis zum Neustart), `drain` (keine neuen Runden, danach beenden), `lobby import`.
-- `max-players` des Servers setzt das Plugin selbst auf mindestens 200; die Grenze pro Runde ist die Modusgröße.
-- `minServiceCount` bleibt 0: Die QuickJoin legt Runden auf laufenden BedWars-Servern mit freier Kapazität an und startet nur dann einen neuen Server, wenn keiner mehr Platz hat.
+- **Wartelobby:** Beim ersten Match übernimmt der Server den Weltordner aus `spawns.yml` automatisch nach MongoDB.
+  Den Ordner und `spawns.yml` also im Template lassen. Auf einem Spielserver geht der Import auch mit `/match lobby import`.
+- **Config `matches`:** `max` (gleichzeitige Runden), `min-tps` (darunter keine neuen Runden), `recycle-after` /
+  `recycle-hours` (danach nimmt der Server keine neuen Runden mehr an und beendet sich nach der letzten),
+  `empty-close-seconds` (leere Runde wird geschlossen).
+- **`/match`** (`crimxapi.match.admin`): `list`, `tp <Match>`, `max <Anzahl>`, `drain`, `lobby import`.
+- `min-services` bleibt 0: Die QuickJoin legt Runden auf laufenden Servern mit freier Kapazität an und startet nur
+  dann einen neuen Server, wenn keiner mehr Platz hat.
 
-### 7.4 ForceItemBattle (Paper, Paper-Plugin)
+### 9.4 ForceItemBattle (Paper, Paper-Plugin)
 
-- Plugins: `CrimxAPI`, `CrimxUtils`, `ForceItemBattle`, LuckPerms.
-- Das Template enthält die **Wartelobby-Welt**, aber **nicht** `world`, `world_nether`, `world_the_end`. Die Spielwelt wird bei jedem Start mit kleineren Biomen (`world.biome-size`) neu erzeugt.
-- Wartelobby: `/setup`, `/setup setlobby`, `/setup settop <1-3>`.
-- Config:
-  - `default-size`
-  - `duration.options` (Voting der Spielzeit)
-  - `jokers`
-  - `resource-pack.url`/`sha1` (zeigt auf das Pack des alten Repos, Release 1.2.0)
+- Das Template enthält die **Wartelobby-Welt**, aber **nicht** `world`, `world_nether`, `world_the_end`. Die
+  Spielwelt wird bei jedem Start mit kleineren Biomen (`world.biome-size`) neu erzeugt.
+- `/setupserver forceitembattle` startet mit aktivem `/setup`-Modus. Wartelobby: `/setup setlobby`, `/setup settop <1-3>`.
+- Config: `default-size`, `duration.options` (Voting der Spielzeit), `jokers`, `resource-pack.url`/`sha1`.
 - Eigene Größen startet ein Admin in der Lobby mit `/forceitembattle <Teams> <Spieler>`.
+- Eine Runde pro Server; nach der Runde beendet sich der Server, der nächste startet frisch.
 
-### 7.5 Keksturm (AdvancedSlimePaper)
+### 9.5 Keksturm (AdvancedSlimePaper)
 
-- Plugins: `CrimxAPI`, `CrimxUtils`, `Keksturm`, LuckPerms.
 - `/setupserver keksturm` startet als Setup-Server; alternativ `setup-server: true`.
-- Wartelobby: `/kt setup lobby`, `/kt setup top <1-3>`, danach `/kt setup lobbyimport` (Bucket `keksturm_lobby`; beim ersten Match passiert das automatisch aus dem Ordner aus `spawns.yml`).
-- **Mehrere Runden pro Server** wie bei BedWars (Abschnitt 7.3): Config `matches` (`max: 4`, `recycle-after: 20`, …), `/match`.
-- **Maschinen** einmalig (auf einer beliebigen Map):
-  1. Maschine bauen.
-  2. Mit dem Auswahl-Werkzeug markieren.
-  3. `/kt setup machine <typ>`.
+- Wartelobby: `/kt setup lobby`, `/kt setup top <1-3>`, danach `/kt setup lobbyimport`.
+- **Mehrere Runden pro Server** wie bei BedWars (9.3).
+- **Maschinen** einmalig (auf einer beliebigen Map): bauen, mit dem Auswahl-Werkzeug markieren, `/kt setup machine <typ>`.
 - **Maps:**
   1. `/kt setup import <ordner> <map>`
   2. `/kt setup create <map> <variante>` (oder `edit <map>`)
-  3. Mit der Hotbar setzen:
-     - Auswahl: Ecken setzen, mit Sneak-Rechtsklick als Spielbereich, Mitte, Regenbereich, Maschinenfläche oder Maschine verwenden
-     - Spawn, NPC, Lehrling, Spectator, Anzeige, Team wechseln
-  4. Turm: Blöcke mit dem Markierungsblock (`setup.tower-marker`) bauen und einen davon mit dem Turm-Werkzeug abbauen. Alle Türme brauchen gleich viele Blöcke.
-  5. `/kt setup info` zeigt, was fehlt. Mit `/kt setup save` wird die Map gespeichert, freigegeben werden nur vollständige.
+  3. Mit der Hotbar setzen: Auswahl (Sneak-Rechtsklick: Spielbereich, Mitte, Regenbereich, Maschinenfläche oder
+     Maschine), Spawn, NPC, Lehrling, Spectator, Anzeige, Team wechseln
+  4. Turm: Blöcke mit dem Markierungsblock (`setup.tower-marker`) bauen und einen davon mit dem Turm-Werkzeug
+     abbauen. Alle Türme brauchen gleich viele Blöcke.
+  5. `/kt setup info` zeigt, was fehlt. `/kt setup save` speichert, freigegeben werden nur vollständige Maps.
 - Config: alle Zahlen (Preise, Maschinen, Upgrades, Regen, Tipps). Als Annahme markierte Werte noch prüfen.
 
 ---
 
-## 8. Nick-System und Skin-Pool
+## 10. Nick-System und Skin-Pool
 
-1. Spieler mit `crimxapi.nick` sehen in der Lobby auf Slot 4 „Auto-Nick“. Ist er an, bekommen sie auf jedem Spielserver einen generierten Namen und einen Skin aus dem Pool.
+1. Spieler mit `crimxapi.nick` sehen in der Lobby auf Slot 4 „Auto-Nick“. Ist er an, bekommen sie auf jedem
+   Spielserver einen generierten Namen und einen Skin aus dem Pool.
 2. Skin-Pool füllen (`crimxapi.nick.admin`), auf einem beliebigen Server:
    ```
    /nickskin add <spieler>     Skin eines Online-Spielers oder per Name nachschlagen
@@ -312,7 +497,9 @@ Für jedes Spiel gilt derselbe Ablauf:
 
 ---
 
-## 9. Permissions (Vorschlag)
+## 11. Permissions (Vorschlag)
+
+### Paper-Server
 
 | Permission | Wofür | Vorschlag |
 |---|---|---|
@@ -323,13 +510,13 @@ Für jedes Spiel gilt derselbe Ablauf:
 | `crimxapi.joinme.bypass` | `/joinme` ohne Wartezeit | vip |
 | `crimxapi.friend.forcejump` | zu Freunden springen trotz Einstellung | admin |
 | `crimxapi.cosmetic.debug` | `/cosmeticdebug` | admin |
+| `crimxapi.match.admin` | `/match` (Runden eines Match-Servers) | admin |
 | `crimxlobby.vip` | VIP-Sichtbarkeit beim Player-Hider | vip |
 | `crimxlobby.build` | `/build` | builder |
 | `crimxlobby.setup` | `/setup` der Lobby | admin |
 | `crimxlobby.setupserver` | `/setupserver` | admin, builder |
 | `crimxlobby.forceitembattle.custom` | eigene FIB-Größen | admin |
 | `crimxutils.world` | `/world` | admin, builder |
-| `crimxapi.match.admin` | `/match` (Runden eines Match-Servers) | admin |
 | `bedwars.mapvote`, `keksturm.mapvote`, `mlgwars.mapvote` | Map-Voting in der Wartelobby | vip |
 | `bedwars.forcemap`, `keksturm.forcemap`, `mlgwars.forcemap` | Forcemap | admin |
 | `bedwars.start`, `bingo.start`, `forceitembattle.start`, `keksturm.start`, `mlgwars.start` | `/start` | vip oder admin |
@@ -340,140 +527,58 @@ Für jedes Spiel gilt derselbe Ablauf:
 | `mlgwars.forcemode`, `mlgwars.multiplier` | Modus und Item-Multiplikator | admin |
 | `keksturm.addcookies` | Test-Cookies | admin |
 
----
+### Proxy (LuckPerms Velocity, `lpv`)
 
-## 10. Inbetriebnahme und Test
+| Permission | Wofür | Vorschlag |
+|---|---|---|
+| `crimxcloud.command` | `/cloud` (alle Befehle des Controllers) | admin |
+| `crimxcloud.find` | `/find <spieler>` | admin, builder |
+| `crimxcloud.alert` | `/alert <nachricht>` | admin |
+| `crimxcloud.maintenance` | `/maintenance` | admin |
+| `crimxcloud.maintenance.bypass` | Join trotz Wartung | admin, builder |
+| `velocity.command.server`, `velocity.command.glist`, `velocity.command.send` | eingebaute Befehle von Velocity | admin |
 
-1. Wartungsmodus an. Proxy und eine Lobby laufen, alle Spiel-Tasks stehen auf `minServiceCount 0`.
-2. In der Lobby einen NPC anklicken → Linksklick (Schnellsuche):
-   - In der Actionbar erscheint „Warteschlange ● … ● 1 wartend ● 0:03“.
-   - Nach kurzer Zeit startet ein Service des Tasks, und du wirst verbunden.
-3. Rechtsklick auf eine Variante → Serverliste:
-   - grün = offen, beitreten
-   - orange = läuft, zuschauen
-   - grau = startet
-4. Mit einem zweiten Account in einer Party testen: Nur der Leader sucht, das Mitglied wird nachgezogen.
-5. Leeren Spielserver verlassen → er beendet sich nach `game-idle-minutes`.
-6. Nick testen: Auto-Nick an, Spiel betreten → „Dein Nickname ● …“.
-7. Wartungsmodus aus.
-
-### Häufige Fehler
-
-| Problem | Ursache |
-|---|---|
-| Keine Server starten | Task-Name in `CrimxLobby/config.yml` stimmt nicht, oder der Task ist im Wartungsmodus |
-| Spielserver bleibt „startet“ | MlgWars, BedWars und Keksturm finden keine vollständige Map des Modus. FIB generiert noch. Log prüfen |
-| Bingo-Runde startet nicht | Die Welt wird noch generiert oder wartet auf eine andere Runde (Scoreboard „Biom“). Bei vielen Wartenden `matches.max` nicht erhöhen, sondern mehr Server zulassen |
-| Wartelobby-Position nach Neustart weg | `spawns.yml` nicht ins Template kopiert |
-| Void-Welt generiert plötzlich Landschaft | Welt ohne CrimxUtils geladen. CrimxUtils fehlt im Template oder die Welt steht nicht in `worlds.yml` |
-| Ränge unterschiedlich | LuckPerms nutzt nicht überall dieselbe Datenbank |
-| „Die Map wird noch geladen“ beim Join | normal direkt nach dem Start; der Server meldet sich erst danach als betretbar |
-| BedWars/Keksturm/MlgWars: „Die Runde konnte nicht geladen werden“ | Keine vollständige Map des Modus oder die Wartelobby fehlt (Spawn in `spawns.yml` und Weltordner im Template). Log prüfen |
-| BedWars/Keksturm/MlgWars: Spieler landen nach Rundenende kurz unsichtbar am Spawn der Hauptwelt | normal: Warteraum bis zur Lobby-Weiterleitung; nach 15 s ohne Lobby werden sie gekickt |
+`/hub` (`/lobby`, `/l`) braucht kein Recht.
 
 ---
 
-## 11. Ohne CloudNet: CrimxCloud
+## 12. Bedienung des Controllers
 
-CrimxCloud ersetzt CloudNet (Branch `feat/crimx-cloud`, Plan in `docs/roadmap/03-cloud.md`). Ein Controller
-startet alle Server als lokale Prozesse auf **einem** Rechner, das Velocity-Plugin `CrimxProxy` verteilt die Spieler.
-Die Spiel- und Lobby-Plugins merken keinen Unterschied: das CrimxAPI-Plugin erkennt den Controller selbst
-(`network.bridge: auto` in `plugins/CrimxAPI/config.yml`). Die CloudNet-Bridge wird nicht gebraucht.
-
-### 11.1 Controller einrichten
-
-1. Ordner anlegen, z. B. `/opt/crimxcloud`, und `CrimxCloud/build/libs/CrimxCloud-*.jar` hineinlegen.
-2. Beispiel-Tasks übernehmen: `CrimxCloud/examples/tasks` und `examples/groups` nach `tasks/` und `groups/` kopieren.
-3. Einmal starten (Java 25), am besten in `tmux`/`screen`:
-   ```
-   cd /opt/crimxcloud && java -jar CrimxCloud-*.jar
-   ```
-   Es entstehen `config.yml`, `network.yml`, `hub.token`, `forwarding.secret` (beide nur für den Besitzer lesbar) und
-   die Ordner `tasks/`, `groups/`, `templates/`, `software/`, `running/`, `static/`, `logs/`. Mit `shutdown` beenden.
-4. `config.yml` anpassen:
-   ```yaml
-   hub: { host: 127.0.0.1, port: 7410 }     # nur lokal, Server und Proxy verbinden sich hierher
-   panel: { host: 127.0.0.1, port: 7420 }   # Web-Panel, 0 schaltet es ab
-   servers:
-     port-start: 30000          # Ports der Paper-Server (nur 127.0.0.1)
-     java: ""                   # leer = dieselbe Java wie der Controller
-     accept-eula: true          # Minecraft-EULA für alle Paper-Server akzeptieren
-     stop-timeout-seconds: 30
-   software:
-     paper-version: "26.3"
-     velocity-version: "4.3.1"
-   ```
-5. Server-Software:
-   - Paper und Velocity lädt der Controller beim ersten Start selbst (neuester **stabiler** Build der Version,
-     SHA-256 geprüft). Neuer Build: `software update paper` bzw. `software update velocity [version]`.
-   - AdvancedSlimePaper als `software/asp.jar` ablegen.
-   - Paper-Jars werden einmal pro Build gepatcht (`software/cache/`), danach starten neue Server ohne Wartezeit.
-
-### 11.2 Templates
-
-Ein Server entsteht aus den Templates seiner Gruppen und seines Tasks, in dieser Reihenfolge (`task info <task>`).
-Die Ordner und ihr Inhalt stehen in `CrimxCloud/examples/README.md`. Kurz:
-
-- `templates/global/paper`: CrimxAPI, CrimxUtils, LuckPerms samt Configs (Abschnitte 3 bis 5), **ohne** CloudNet-Bridge
-- `templates/global/velocity`: `CrimxProxy-*.jar` und LuckPerms für Velocity
-- `templates/lobby/default` und `templates/<spiel>/default`: wie in den Abschnitten 6 und 7
-
-Von CloudNet umziehen: den Inhalt von `local/templates/<Task>/default` nach `templates/<task>/default` kopieren und die
-CloudNet-Bridge-Jar entfernen.
-
-Der Controller setzt bei jedem Start selbst: `server.properties` (`server-ip=127.0.0.1`, Port, `online-mode=false`),
-`config/paper-global.yml` (Velocity-Forwarding mit dem Secret), `eula.txt` und `crimx-cloud.json` (wer der Server ist).
-Diese Dateien gehören nicht ins Template.
-
-Wie bei CloudNet ist der Ordner eines dynamischen Servers nach dem Stoppen weg. Zurück ins Template:
-`copy <server> [template]` (ohne Angabe das letzte Template des Tasks; Logs, Caches und erzeugte Dateien bleiben draußen).
-
-### 11.3 Proxy
-
-1. `Proxy` ist statisch (`static/Proxy-1/`) und lauscht auf Port 25565, als einziger Port nach außen.
-2. Velocity schreibt `velocity.toml` beim ersten Start. Danach `restart Proxy-1`: Jetzt trägt der Controller
-   `bind`, `player-info-forwarding-mode = "MODERN"` und `forwarding-secret-file` ein. Wer will, kopiert die fertige
-   `velocity.toml` mit `copy Proxy-1` ins Template.
-3. `plugins/crimxproxy/config.yml`: Tab-Header/-Footer, MOTD, maximale Spielerzahl und Texte (MiniMessage).
-4. Login und Fallback gehen immer auf die leerste Lobby (Tasks mit `lobby: true`). Server aus der `velocity.toml`
-   werden ignoriert.
-
-### 11.4 Bedienung
-
-Konsole, `/cloud <befehl>` am Proxy und die Konsole des Panels kennen dieselben Befehle (`help`):
+Konsole, `/cloud <befehl>` am Proxy und die Konsole des Panels kennen dieselben Befehle (`help`, Tab vervollständigt):
 
 | Befehl | Wofür |
 |---|---|
-| `task list\|info\|create\|delete\|set\|template\|group` | Tasks; `task set <task> <einstellung> [wert]`, z. B. `memory 4096`, `min-services 1`, `properties.map Foo` |
+| `task list\|info\|create\|delete\|set\|template\|group` | Tasks; `task create <name> <paper\|asp\|velocity> [mb]`, `task set <task> <einstellung> [wert]`, z. B. `memory 4096`, `min-services 1`, `properties.map Foo` |
 | `group list\|create\|delete\|template` | Gruppen mit gemeinsamen Templates |
-| `template list\|create` | Template-Ordner |
+| `template list\|create <präfix>/<name>` | Template-Ordner |
 | `start <task> [anzahl] [property=wert …]` | Server starten |
-| `stop <server>\|task:<task>`, `restart`, `kill` | Server stoppen (sauber, nach Timeout Kill), neu starten, sofort beenden |
+| `stop <server>\|task:<task>`, `restart`, `kill` | sauber stoppen (nach Timeout hart), neu starten, sofort beenden |
 | `list [task]`, `info <server>` | Übersicht, Details (Zustand, Port, Spieler, MOTD, Properties, PID, Laufzeit) |
 | `screen <server>`, `cmd <server> <befehl>` | Konsole eines Servers live (`leave` oder Strg+C zurück), einzelner Befehl |
 | `copy <server> [template]` | Ordner zurück ins Template |
 | `players [server\|task:x]`, `player <name>` | Spieler im Netzwerk |
 | `send <spieler\|server:x\|task:x\|all> <server\|lobby>` | Spieler verschieben |
-| `kick <spieler> [grund]`, `alert <nachricht>` | Kicken, Nachricht an alle |
+| `kick <spieler> [grund]`, `alert <nachricht>` | kicken, Nachricht an alle |
 | `maintenance [an\|aus]`, `maintenance task <task> <an\|aus>` | Wartung des Netzwerks bzw. eines Tasks |
 | `software list\|update` | Server-Jars |
-| `user …` | Konten des Panels (nur Konsole) |
+| `user list\|create\|delete\|password\|role\|2fa\|unlock` | Konten des Panels (nur Konsole) |
 | `shutdown` | erst Spielserver, dann Lobbys, dann Proxy stoppen und beenden |
 
-`min-services` hält der Controller, abgestürzte statische Server startet er mit wachsendem Abstand neu. Stürzt der
-Controller selbst ab, beendet er beim nächsten Start die übrig gebliebenen Server.
+Zustände in `list`: `PREPARED` (angelegt, nicht gestartet), `STARTING` (startet oder wartet auf einen Startplatz),
+`ONLINE` (fertig geladen, nimmt Spieler an), `STOPPING`.
 
-Ohne Terminal (z. B. als systemd-Dienst) läuft der Controller weiter, gesteuert über Panel und `/cloud`, beendet
-wird er mit SIGTERM (fährt alles sauber herunter):
-```ini
-[Service]
-WorkingDirectory=/opt/crimxcloud
-ExecStart=/usr/bin/java -jar CrimxCloud-3.0.0-SNAPSHOT.jar
-User=crimx
-TimeoutStopSec=180
-```
+Verhalten:
 
-### 11.5 Web-Panel
+- `min-services` hält der Controller. Ein Server, der kurz nach dem Start abstürzt, bremst weitere Starts seines
+  Tasks (wachsender Abstand bis 5 Minuten).
+- Es starten höchstens `max-parallel-starts` Server gleichzeitig, damit ein voller Netzwerkstart oder eine lange
+  Warteschlange den Rechner nicht lahmlegt.
+- Ein Server, der nach `start-timeout-seconds` nicht bereit ist, wird beendet (Log in `logs/<server>.log`).
+- Beendet sich ein Server selbst (Rundenende, leer, `/stop`), ist das kein Absturz.
+
+---
+
+## 13. Web-Panel
 
 1. In der Konsole ein Konto anlegen: `user create <name> admin` (Passwort mit mindestens 10 Zeichen wird abgefragt).
 2. Zweiter Faktor (empfohlen): `user 2fa <name>`, Schlüssel in die Authenticator-App, Code bestätigen.
@@ -485,30 +590,77 @@ TimeoutStopSec=180
          reverse_proxy 127.0.0.1:7420
      }
      ```
-4. Rollen: `admin` darf alles, `viewer` nur sehen. Nach 5 Fehlversuchen ist ein Konto 15 Minuten gesperrt
-   (`user unlock <name>`). Jede Aktion im Panel steht im Log des Controllers (`logs/controller.log`).
+4. Das Panel zeigt Server, Spieler und Tasks live, Logs der Server, Start/Stopp/Neustart, Befehle, Wartung und Alerts.
+5. Rollen: `admin` darf alles, `viewer` nur sehen. Nach 5 Fehlversuchen ist ein Konto 15 Minuten gesperrt
+   (`user unlock <name>`). Jede Aktion im Panel steht in `logs/controller.log`.
 
-### 11.6 Permissions am Proxy (LuckPerms Velocity)
+---
 
-| Permission | Wofür |
+## 14. Inbetriebnahme und Test
+
+Reihenfolge beim ersten Mal:
+
+1. MongoDB läuft, Jars gebaut (Abschnitt 1).
+2. Controller einmal starten und mit `shutdown` beenden (2.1), `config.yml` anpassen (2.2), `software/asp.jar` ablegen.
+3. Templates befüllen (Abschnitte 3 bis 6, 8.1, 9 Schritt 1).
+4. Controller starten. In `network.yml` bzw. mit `maintenance an` die Wartung einschalten.
+5. `list`: `Proxy-1` und `Lobby-1` gehen über `STARTING` auf `ONLINE`. Beim allerersten Start startet der Proxy
+   einmal neu (velocity.toml), das ist gewollt.
+6. Ersten Admin eintragen: `cmd Lobby-1 lp user <name> parent add admin` und am Proxy
+   `cmd Proxy-1 lpv user <name> permission set crimxcloud.maintenance.bypass true`.
+7. Joinen. Lobby einrichten (8.3), dann die Spiele (9).
+
+Test der Systeme:
+
+| # | Test | Erwartet |
+|---|---|---|
+| 1 | Join | Lobby, `players` im Controller zeigt dich, Tab-Header/-Footer mit Spielern und Servern |
+| 2 | `start Lobby` | `Lobby-2` startet; Lobby-Switcher zeigt beide; neue Spieler landen in der leereren |
+| 3 | NPC → Linksklick (Schnellsuche) | Actionbar „Warteschlange ● … ● 1 wartend“, der Controller startet einen Server des Tasks (`list`: `STARTING` → `ONLINE`), du wirst verbunden |
+| 4 | NPC → Rechtsklick | Server-/Match-Menü: grün offen, orange läuft (zuschauen), grau startet |
+| 5 | Party mit zweitem Account | nur der Leader sucht, das Mitglied wird nachgezogen und landet im selben Team |
+| 6 | Runde zu Ende spielen | Coins und Stats, danach zurück in eine Lobby. Match-Server spielt weiter bzw. FIB-Server beendet sich, `list` zeigt keinen Absturz |
+| 7 | Leeren Spielserver verlassen | beendet sich nach `game-idle-minutes`, Log: „stopped“ statt „exited unexpectedly“ |
+| 8 | Freunde, JoinMe, `/find` | Online-Status und Server stimmen, Nachsprung funktioniert |
+| 9 | `/setupserver bedwars` | Setup-Server startet, du wirst verbunden, sobald er bereit ist |
+| 10 | Auto-Nick | „Dein Nickname ● …“ auf dem Spielserver |
+| 11 | `stop Lobby-1` mit Spielern | Spieler wechseln in eine andere Lobby (bzw. werden gekickt, wenn es keine gibt) |
+| 12 | `kill <Spielserver>` | `list` meldet den Absturz, Spieler landen in der Lobby, die Queue startet bei Bedarf einen neuen |
+| 13 | `maintenance task BedWars an` | BedWars nur noch mit Bypass betretbar |
+| 14 | Controller `shutdown` | Spielserver, dann Lobbys, dann Proxy stoppen; beim nächsten Start alles wieder da |
+
+Danach `maintenance aus`.
+
+### Häufige Fehler
+
+| Problem | Ursache |
 |---|---|
-| `crimxcloud.command` | `/cloud` (alle Befehle des Controllers) |
-| `crimxcloud.find` | `/find <spieler>` |
-| `crimxcloud.alert` | `/alert <nachricht>` |
-| `crimxcloud.maintenance` | `/maintenance` |
-| `crimxcloud.maintenance.bypass` | Join trotz Wartung |
-| `velocity.command.server`, `velocity.command.glist`, `velocity.command.send` | eingebaute Befehle von Velocity |
+| Server stoppt sofort nach dem Start | `accept-eula: false` in der `config.yml` des Controllers |
+| Log: „This server was not started by CrimxCloud“, CrimxAPI aus | Server von Hand gestartet; Server nur über den Controller starten |
+| Server hängt in `STARTING` und wird nach 5 min beendet | Fehler beim Laden eines Plugins oder der Welt; `logs/<server>.log` bzw. `screen <server>` |
+| AdvancedSlimePaper-Tasks starten nicht | `software/asp.jar` fehlt |
+| Login: „Gerade ist keine Lobby erreichbar“ | keine Lobby `ONLINE` oder Task ohne `lobby: true` |
+| Login: „Das Netzwerk startet gerade“ | CrimxProxy ist noch nicht mit dem Hub verbunden (Hub-Port belegt? `logs/controller.log`, `screen Proxy-1`) |
+| Spieler fliegen beim Wechsel auf Paper-Server | Forwarding passt nicht: `velocity.toml` nicht gepatcht (Proxy einmal neu starten) oder `paper-global.yml` im Template überschreibt die vom Controller |
+| Keine Spielserver starten | Task-Name in `CrimxLobby/config.yml` stimmt nicht, Task im Wartungsmodus oder `max-services` erreicht |
+| Spielserver bleibt „startet“ im Menü | MlgWars, BedWars und Keksturm finden keine vollständige Map des Modus. FIB generiert noch. Log prüfen |
+| Bingo-Runde startet nicht | Welt wird noch generiert oder wartet auf eine andere Runde (Scoreboard). Bei vielen Wartenden nicht `matches.max` erhöhen, sondern mehr Server zulassen |
+| Wartelobby-Position nach Neustart weg | `spawns.yml` nicht mit `copy` ins Template übernommen |
+| Void-Welt generiert plötzlich Landschaft | Welt ohne CrimxUtils geladen: CrimxUtils fehlt im Template oder die Welt steht nicht in `worlds.yml` |
+| Ränge unterschiedlich | LuckPerms nutzt nicht überall dieselbe Datenbank |
+| „Die Map wird noch geladen“ beim Join | normal direkt nach dem Start einer Runde |
+| BedWars/Keksturm/MlgWars: „Die Runde konnte nicht geladen werden“ | keine vollständige Map des Modus oder die Wartelobby fehlt. Log prüfen |
+| Spieler stehen nach Rundenende kurz unsichtbar am Spawn der Hauptwelt | normal: Warteraum bis zur Lobby-Weiterleitung; nach 15 s ohne Lobby werden sie gekickt |
+| Panel nicht erreichbar | lauscht nur auf `127.0.0.1`: SSH-Tunnel oder Reverse Proxy (13) |
 
-`/hub` (`/lobby`, `/l`) braucht kein Recht.
+---
 
-### 11.7 Test
+## 15. Von CloudNet umziehen
 
-1. `maintenance an`, Controller starten: Proxy und Lobby kommen hoch (`list`), beide melden sich beim Hub
-   (`list` zeigt `ONLINE`).
-2. Joinen: Du landest in der Lobby, `players` zeigt dich. Tab-Header/-Footer zeigt Spieler und Server.
-3. Schnellsuche in der Lobby: Der Controller startet einen Spielserver, du wirst verbunden.
-4. `stop` auf deinem Spielserver: Du landest wieder in einer Lobby.
-5. Freunde, Party, JoinMe, Server-Menüs wie unter CloudNet prüfen.
-6. `maintenance aus`.
-
-Läuft alles, fliegt CloudNet raus (`CloudNetBridge`, Abhängigkeit, `softdepend: CloudNet-Bridge`).
+1. CloudNet stoppen.
+2. Den Inhalt von `local/templates/<Task>/default` nach `templates/<task>/default` kopieren (kleingeschrieben wie
+   in den Tasks), die gemeinsamen Plugins nach `templates/global/paper`.
+3. Aus allen Templates entfernen: die CloudNet-Bridge-Jar samt Ordner, `server.properties`, `config/paper-global.yml`,
+   `eula.txt` und die CloudNet-Wrapper-Dateien.
+4. `plugins/CrimxAPI/config.yml`: `network.bridge` ist entfallen, `lobby-tasks` darf leer sein.
+5. MongoDB, Maps, Stats und LuckPerms bleiben unverändert.

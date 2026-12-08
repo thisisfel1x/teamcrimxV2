@@ -78,6 +78,7 @@ public final class CrimxCloud {
         this.network = NetworkSettings.load(this.directory);
         this.tasks = new TaskRepository(this.directory);
         this.tasks.load();
+        this.checkTemplates();
         this.software = new SoftwareManager(this.directory, this.config);
         this.servers = new ServerManager(this.directory, this.config, this.tasks, this.software, this.secrets);
         this.hub = new Hub(this);
@@ -103,6 +104,26 @@ public final class CrimxCloud {
         this.panel.start();
         this.servers.start();
         LOGGER.info("CrimxCloud is ready - 'help' lists all commands");
+    }
+
+    // missing template folders are created; empty ones are named, they are the usual setup mistake
+    private void checkTemplates() throws IOException {
+        java.util.List<String> empty = new java.util.ArrayList<>();
+        for (String template : this.tasks.usedTemplates()) {
+            Path folder = this.directory.resolve("templates").resolve(template).normalize();
+            if (!folder.startsWith(this.directory.resolve("templates"))) {
+                continue;
+            }
+            java.nio.file.Files.createDirectories(folder);
+            try (java.util.stream.Stream<Path> files = java.nio.file.Files.list(folder)) {
+                if (files.findAny().isEmpty()) {
+                    empty.add(template);
+                }
+            }
+        }
+        if (!empty.isEmpty()) {
+            LOGGER.warn("Empty templates (fill them before starting the servers): {}", String.join(", ", empty));
+        }
     }
 
     private void runConsole() {

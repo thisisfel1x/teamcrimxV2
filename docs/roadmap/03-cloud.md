@@ -27,9 +27,9 @@ Lobby-Plugins merken davon nichts.
 | `CrimxProxy` | Velocity-Plugin |
 | `CrimxAPI/.../network/cloud` | `CrimxCloudBridge implements NetworkBridge` (WebSocket-Client des JDK) |
 
-`CrimxPaper` wählt die Bridge: läuft der Server unter CrimxCloud (Umgebungsvariable `CRIMX_CLOUD_HUB`), die
-`CrimxCloudBridge`, sonst die `CloudNetBridge`. `network.bridge: auto | cloudnet | crimx` in der CrimxAPI-Config
-überschreibt das. `PaperNetworkBridge` wird ein Dekorator um die gewählte Bridge statt einer Unterklasse.
+`PaperNetworkBridge` ist ein Dekorator um die `CrimxCloudBridge`. Die `CloudNetBridge` und die Auswahl
+`network.bridge` sind seit dem Umstieg entfernt (Felix: „Umbau der Plugins auf die neue API“, 08.12.2026); ein
+Server, der nicht vom Controller gestartet wurde, schaltet das CrimxAPI-Plugin ab.
 
 ## Architektur
 
@@ -127,8 +127,8 @@ für das Panel; Live-Daten per WebSocket.
 
 ## Meilensteine
 
-Jeder Meilenstein endet mit grünem `./gradlew build` und einem Commit. Stand 08.12.2026: 1 bis 5 fertig, von 6 die
-Doku und die Beispiel-Tasks; CloudNet wird erst nach Felix' Test entfernt.
+Jeder Meilenstein endet mit grünem `./gradlew build` und einem Commit. Stand 08.12.2026: 1 bis 6 fertig, CloudNet
+ist entfernt. Offen ist Felix' Test auf echten Servern (`SETUP.md` Abschnitt 14).
 
 1. **Protokoll und Bridge** – `CrimxCloudProtocol`, `CrimxCloudBridge` mit Reconnect und lokalem Cache,
    Bridge-Auswahl in CrimxPaper, `PaperNetworkBridge` als Dekorator.
@@ -138,11 +138,14 @@ Doku und die Beispiel-Tasks; CloudNet wird erst nach Felix' Test entfernt.
    `players`, `send`, `kick`, `alert`, Start aus der Lobby.
 4. **CrimxProxy** – Velocity-Plugin mit Registrierung, Login/Fallback, Tab, MOTD, Wartung, Befehle.
 5. **Web-Panel** – Konten, Login, 2FA, REST, Oberfläche, Live-Log.
-6. **Umstieg** – `SETUP.md` „Ohne CloudNet“, Beispiel-Tasks für alle Spiele, Doku. Nach erfolgreichem Test:
-   CloudNet komplett entfernen (`CloudNetBridge`, Abhängigkeiten, `depend: CloudNet-Bridge`).
+6. **Umstieg** – CloudNet entfernt (`CloudNetBridge`, Abhängigkeiten, `depend: CloudNet-Bridge`), `SETUP.md`
+   komplett auf CrimxCloud umgeschrieben, Standard-Tasks im Jar (erster Start legt sie an).
+   Optimierungen: `Ready`/`Stopping` (Zustand „startet“ bis zum ersten Tick, Selbst-Stopp kein Absturz),
+   `max-parallel-starts`, `start-timeout-seconds`, gebündelte `ServerUpdate`s (100 ms), Velocity-Neustart nach
+   dem ersten Start, Compact Object Headers, gepuffertes Server-Log.
 
 ## Fertig, wenn
 
 - `./gradlew build` grün, Jars in `CrimxCloud/build/libs` und `CrimxProxy/build/libs`.
-- Unter CloudNet verhält sich alles wie heute, solange CloudNet noch drin ist.
+- Alle Plugins laufen unter CrimxCloud wie vorher unter CloudNet.
 - `SETUP.md` beschreibt das Aufsetzen ohne CloudNet Schritt für Schritt.
