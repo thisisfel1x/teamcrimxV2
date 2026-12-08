@@ -247,6 +247,10 @@ public final class ServerManager {
                     return;
                 }
                 Task task = server.task();
+                if (!task.isProxy() && !this.config.acceptEula()) {
+                    throw new IllegalStateException("servers.accept-eula is false in config.yml - accept the Minecraft EULA"
+                            + " (https://aka.ms/MinecraftEULA) and restart the controller");
+                }
                 String java = this.javaExecutable();
                 SoftwareManager.Prepared prepared = this.software.prepare(task.software(), java);
                 boolean copyTemplates = !task.staticServer() || !Files.isDirectory(server.directory());
@@ -456,7 +460,8 @@ public final class ServerManager {
         } else {
             LOGGER.info("{} stopped", server.name());
         }
-        if (crashed && ranFor < CRASH_WINDOW_MILLIS) {
+        // exiting right after the start without saying so (even with code 0, e.g. a missing EULA) is a failed start
+        if (!server.isStopRequested() && ranFor < CRASH_WINDOW_MILLIS) {
             this.markFailure(server.task());
         } else if (ranFor >= CRASH_WINDOW_MILLIS) {
             synchronized (this) {

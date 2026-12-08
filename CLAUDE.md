@@ -284,6 +284,8 @@ Strings werden in der Grundfarbe gesetzt, Components behalten ihre eigene Farbe.
 |---|---|
 | Alles bauen | `./gradlew build` |
 | Ein Modul kompilieren | `./gradlew :MlgWars:compileJava` |
+| In einen Cloud-Ordner verteilen | `./gradlew deployCloud [-PcloudDir=…]` (Standard `run/cloud`): Controller als `CrimxCloud.jar`, alle eigenen Plugins in ihre Templates, CrimxAPI-Config einmalig mit dem Login aus `.env` |
+| MongoDB lokal | `compose.yaml` + `.env` (Vorlage `.env.example`), `docker compose up -d` – startet Felix selbst |
 | Versionen | `gradle/libs.versions.toml` (neue Abhängigkeiten immer dort eintragen) |
 | Jars | `CrimxPaper/build/libs/CrimxAPI-*.jar`, `CrimxLobby/build/libs`, `MlgWars/build/libs`, `Bingo/build/libs`, `BedWars/build/libs`, `ForceItemBattle/build/libs`, `Keksturm/build/libs`, `CrimxUtils/build/libs`, `CrimxCloud/build/libs/CrimxCloud-*.jar`, `CrimxProxy/build/libs` |
 | Integrationstests | `CRIMX_TEST_MONGO_URI=mongodb://… ./gradlew :CrimxAPI:test` (ohne Variable übersprungen) |
@@ -296,7 +298,7 @@ Strings werden in der Grundfarbe gesetzt, Components behalten ihre eigene Farbe.
 
 Die ausführliche Anleitung (Controller, Tasks, Templates, Proxy, LuckPerms, jedes Plugin, Permissions, Tests) steht in `SETUP.md`; bei Änderungen an Configs, Befehlen oder Permissions dort mitpflegen.
 
-- Controller: `java -jar CrimxCloud-*.jar` in einem eigenen Ordner; der erste Start legt Tasks, Gruppe `paper` und Template-Ordner an. Paper/Velocity lädt er selbst, AdvancedSlimePaper liegt als `software/asp.jar` bereit.
+- Controller: `./gradlew deployCloud`, dann `java -jar CrimxCloud.jar` im Cloud-Ordner; der erste Start legt Tasks, Gruppe `paper` und Template-Ordner an. Paper/Velocity lädt er selbst, AdvancedSlimePaper liegt als `software/asp.jar` bereit.
 - Proxy: Task `Proxy` (statisch, 25565) mit `CrimxProxy-*.jar` und LuckPerms Velocity im Template `global/velocity`.
 - Jeder Paper-Server (Template `global/paper` über die Gruppe `paper`): `CrimxAPI-*.jar`, `CrimxUtils-*.jar`, LuckPerms.
 - MlgWars: **AdvancedSlimePaper** statt Paper, dazu LibsDisguises und FastAsyncWorldEdit. Maps: `/setup`, dann `/setup import <ordner> <map> <größe>` oder `/setup migrate` (übernimmt die alten `plugins/MlgWars/maps/*.yml` samt Weltordnern), Positionen mit `/setup edit <map>` und `setspawn`/`setspectator`/`setloc`/`setmiddle`.

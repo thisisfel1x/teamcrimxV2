@@ -67,23 +67,63 @@ ist nach dem Stoppen weg**, außer du kopierst es mit `copy <server>` ins Templa
 
 ---
 
+## Schnellstart lokal (macOS): CrimxCloud und Lobby
+
+Für den ersten Test reichen MongoDB, Proxy und eine Lobby. Voraussetzungen: Java 25 (`java -version`) und Docker
+(Docker Desktop oder OrbStack). Alles Weitere erklären die Abschnitte danach ausführlich.
+
+1. **MongoDB starten** (im Repository):
+   ```
+   cp .env.example .env          # MONGO_PASSWORD setzen
+   docker compose up -d
+   docker compose ps             # crimx-mongodb: healthy
+   ```
+2. **Bauen und verteilen:**
+   ```
+   ./gradlew deployCloud
+   ```
+   Legt `run/cloud/CrimxCloud.jar` an und kopiert alle eigenen Plugins in die Templates (`run/` ist von Git
+   ausgenommen). `plugins/CrimxAPI/config.yml` in `templates/global/paper` bekommt die MongoDB-Zugangsdaten aus
+   `.env`. Nach jeder Code-Änderung einfach erneut ausführen: alte Jars werden ersetzt, Welten und Configs bleiben.
+3. **Erster Start des Controllers:**
+   ```
+   cd run/cloud
+   java -jar CrimxCloud.jar
+   ```
+   Er legt Tasks, Gruppe `paper`, `config.yml` und die übrigen Template-Ordner an und lädt Paper und Velocity herunter.
+   Der Proxy startet, die Lobby noch nicht („accept-eula is false“). Mit `shutdown` beenden.
+4. In `run/cloud/config.yml` `servers.accept-eula: true` setzen (damit akzeptierst du die
+   [Minecraft-EULA](https://aka.ms/MinecraftEULA)) und den Controller wieder starten.
+5. `list` zeigt `Proxy-1` und `Lobby-1`, beide nach kurzer Zeit `ONLINE`. Beim allerersten Start startet der Proxy
+   einmal neu (er schreibt dabei seine `velocity.toml`), das ist gewollt.
+6. Im Minecraft-Client mit `localhost` verbinden. Du landest in der Lobby; `players` im Controller zeigt dich.
+7. Rechte ohne LuckPerms: `cmd Lobby-1 op <dein-name>`. Danach Lobby einrichten wie in Abschnitt 8.3 und am Ende
+   `copy Lobby-1`. Den Wartungsmodus lokal aus lassen, ohne LuckPerms am Proxy hat niemand den Bypass.
+
+LuckPerms (Abschnitt 4) brauchst du lokal noch nicht. Für Ränge, Tab-Präfixe und `/cloud` am Proxy kommt es später dazu.
+Die Spiele brauchen zusätzlich `software/asp.jar` (Abschnitt 2.3) und ihre Einrichtung (Abschnitt 9).
+
+---
+
 ## 1. Voraussetzungen
 
 1. **Ein Linux-Server** (oder macOS zum Testen) mit genug RAM: Proxy 512 MB, Lobby 2 GB, je Spielserver 3–4 GB
    (Werte pro Task änderbar), dazu etwa 1 GB für den Controller.
 2. **Java 25** (`java -version`). Controller und alle Server nutzen dieselbe Java, solange `servers.java` leer ist.
 3. **MongoDB** (ab 6.x) auf demselben Rechner oder erreichbar. Ein Replica-Set ist nicht nötig.
-   - Benutzer mit Rechten auf die Datenbanken `network` und `luckperms` anlegen.
-   - URI notieren, z. B. `mongodb://crimx:<passwort>@127.0.0.1:27017/?authSource=admin`.
+   - Am einfachsten mit Docker: `compose.yaml` im Repository (`cp .env.example .env`, Passwort setzen,
+     `docker compose up -d`). Der Benutzer aus `.env` darf alle Datenbanken, lauscht nur auf `127.0.0.1`.
+   - Sonst selbst installieren und einen Benutzer mit Rechten auf `network` und `luckperms` anlegen.
+   - URI: `mongodb://crimx:<passwort>@127.0.0.1:27017/?authSource=admin` (`deployCloud` trägt sie aus `.env` ein).
 4. **Firewall:** nach außen nur **25565** (Minecraft). Hub (7410), Panel (7420) und die Server-Ports (ab 30000)
    lauschen nur auf `127.0.0.1`.
-5. **Jars bauen:**
-   ```
-   ./gradlew build
-   ```
+5. **Jars bauen und verteilen:** `./gradlew deployCloud -PcloudDir=/opt/crimxcloud` baut alles und legt die Jars
+   an die richtige Stelle (ohne `-PcloudDir`: `run/cloud` im Repository). Ältere Versionen derselben Plugins werden
+   ersetzt, alles andere in den Templates bleibt. Von Hand wäre es:
+
    | Jar | Wohin |
    |---|---|
-   | `CrimxCloud/build/libs/CrimxCloud-*.jar` | Ordner des Controllers |
+   | `CrimxCloud/build/libs/CrimxCloud-*.jar` | Ordner des Controllers, als `CrimxCloud.jar` |
    | `CrimxProxy/build/libs/CrimxProxy-*.jar` | Template `global/velocity` |
    | `CrimxPaper/build/libs/CrimxAPI-*.jar` | Template `global/paper` (jeder Paper-Server) |
    | `CrimxUtils/build/libs/CrimxUtils-*.jar` | Template `global/paper` |
@@ -102,9 +142,8 @@ ist nach dem Stoppen weg**, außer du kopierst es mit `copy <server>` ins Templa
 ### 2.1 Erster Start
 
 ```
-mkdir -p /opt/crimxcloud && cd /opt/crimxcloud
-cp <repo>/CrimxCloud/build/libs/CrimxCloud-*.jar .
-java -jar CrimxCloud-*.jar
+./gradlew deployCloud -PcloudDir=/opt/crimxcloud     # im Repository
+cd /opt/crimxcloud && java -jar CrimxCloud.jar
 ```
 
 Beim ersten Start legt der Controller alles an:
@@ -121,9 +160,9 @@ Beim ersten Start legt der Controller alles an:
 | `running/`, `static/` | Ordner der laufenden dynamischen bzw. der statischen Server |
 | `logs/` | `controller.log` und ein Log pro Server (`logs/<server>.log`) |
 
-Solange die Templates leer sind, warnt der Controller beim Start („Empty templates …“). Der Proxy und die Lobby
-starten trotzdem (`min-services: 1`), laufen aber erst sinnvoll, wenn ihre Templates befüllt sind. Am besten den
-Controller nach dem ersten Start mit `shutdown` beenden, Abschnitt 2.2 bis 6 erledigen und dann neu starten.
+Leere Templates nennt der Controller beim Start („Empty templates …“). Paper-Server startet er erst, wenn
+`servers.accept-eula: true` gesetzt ist. Also nach dem ersten Start mit `shutdown` beenden, Abschnitt 2.2 bis 6
+erledigen und neu starten.
 
 ### 2.2 `config.yml`
 
@@ -171,7 +210,7 @@ After=network.target mongod.service
 
 [Service]
 WorkingDirectory=/opt/crimxcloud
-ExecStart=/usr/bin/java -jar CrimxCloud-3.0.0-SNAPSHOT.jar
+ExecStart=/usr/bin/java -jar CrimxCloud.jar
 User=crimx
 TimeoutStopSec=180
 Restart=on-failure
@@ -210,7 +249,9 @@ Wer andere Namen wählt, passt sie dort an.
 ## 3. Templates
 
 Ein Server entsteht aus den Templates seiner Gruppen und seines Tasks, in dieser Reihenfolge (`task info <task>`
-zeigt sie). Spätere Templates überschreiben frühere Dateien.
+zeigt sie). Spätere Templates überschreiben frühere Dateien. Die eigenen Jars (Crimx…, Spiele) und die CrimxAPI-Config
+legt `./gradlew deployCloud` hinein; Fremd-Plugins (LuckPerms, LibsDisguises, FAWE), Welten und weitere Configs
+kommen von Hand dazu.
 
 ```
 templates/
@@ -600,9 +641,9 @@ Verhalten:
 
 Reihenfolge beim ersten Mal:
 
-1. MongoDB läuft, Jars gebaut (Abschnitt 1).
+1. MongoDB läuft, `./gradlew deployCloud` ausgeführt (Abschnitt 1).
 2. Controller einmal starten und mit `shutdown` beenden (2.1), `config.yml` anpassen (2.2), `software/asp.jar` ablegen.
-3. Templates befüllen (Abschnitte 3 bis 6, 8.1, 9 Schritt 1).
+3. Fremd-Plugins und Configs in die Templates (Abschnitte 3 bis 6).
 4. Controller starten. In `network.yml` bzw. mit `maintenance an` die Wartung einschalten.
 5. `list`: `Proxy-1` und `Lobby-1` gehen über `STARTING` auf `ONLINE`. Beim allerersten Start startet der Proxy
    einmal neu (velocity.toml), das ist gewollt.
@@ -635,7 +676,9 @@ Danach `maintenance aus`.
 
 | Problem | Ursache |
 |---|---|
-| Server stoppt sofort nach dem Start | `accept-eula: false` in der `config.yml` des Controllers |
+| Paper-Server starten nicht, Log: „accept-eula is false“ | `servers.accept-eula: true` in der `config.yml` des Controllers setzen, Controller neu starten |
+| Server stoppt sofort nach dem Start | `screen <server>` bzw. `logs/<server>.log`; weitere Starts des Tasks kommen mit wachsendem Abstand |
+| „Exception authenticating“ / MongoDB-Timeout im Log | `mongodb.uri` in `templates/global/paper/plugins/CrimxAPI/config.yml` falsch oder MongoDB läuft nicht (`docker compose ps`) |
 | Log: „This server was not started by CrimxCloud“, CrimxAPI aus | Server von Hand gestartet; Server nur über den Controller starten |
 | Server hängt in `STARTING` und wird nach 5 min beendet | Fehler beim Laden eines Plugins oder der Welt; `logs/<server>.log` bzw. `screen <server>` |
 | AdvancedSlimePaper-Tasks starten nicht | `software/asp.jar` fehlt |

@@ -116,3 +116,6 @@ run/
 .gradle/
 build/
 !gradle/wrapper/gradle-wrapper.jar
+
+# Local secrets (MongoDB login for compose.yaml and deployCloud)
+.env
