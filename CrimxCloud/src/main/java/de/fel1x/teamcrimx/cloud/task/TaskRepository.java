@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.stream.Stream;
 
 /**
@@ -29,6 +30,7 @@ public final class TaskRepository {
     private final Path groupsFolder;
     private final Map<String, Task> tasks = new ConcurrentHashMap<>();
     private final Map<String, Group> groups = new ConcurrentHashMap<>();
+    private final List<Runnable> taskListeners = new CopyOnWriteArrayList<>();
 
     public TaskRepository(Path directory) {
         this.tasksFolder = directory.resolve("tasks");
@@ -60,6 +62,11 @@ public final class TaskRepository {
         LOGGER.info("Loaded {} tasks and {} groups", this.tasks.size(), this.groups.size());
     }
 
+    /** Called after a task was saved or deleted, e.g. to push maintenance to the proxies */
+    public void addTaskListener(Runnable listener) {
+        this.taskListeners.add(listener);
+    }
+
     // ---------------------------------------------------------------- tasks
 
     public @Nullable Task task(String name) {
@@ -73,6 +80,7 @@ public final class TaskRepository {
     public void save(Task task) throws IOException {
         Yaml.write(this.tasksFolder.resolve(task.name() + ".yml"), task.toYaml());
         this.tasks.put(key(task.name()), task);
+        this.taskListeners.forEach(Runnable::run);
     }
 
     public boolean delete(String name) throws IOException {
@@ -81,6 +89,7 @@ public final class TaskRepository {
             return false;
         }
         Files.deleteIfExists(this.tasksFolder.resolve(task.name() + ".yml"));
+        this.taskListeners.forEach(Runnable::run);
         return true;
     }
 

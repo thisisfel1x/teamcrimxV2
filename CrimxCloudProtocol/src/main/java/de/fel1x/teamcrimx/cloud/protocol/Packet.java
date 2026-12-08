@@ -4,6 +4,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -101,5 +102,32 @@ public sealed interface Packet {
 
     /** @param component reason as Adventure JSON */
     record Kick(UUID uniqueId, String component) implements Packet {
+    }
+
+    // ---------------------------------------------------------------- proxy and controller
+
+    /**
+     * Proxy to controller: a player runs a cloud command ({@code /cloud ...}). The proxy has
+     * checked the permission; the output comes back as {@link CommandOutput}.
+     */
+    record CommandRequest(UUID sender, String senderName, String line) implements Packet {
+    }
+
+    /** Controller to proxy: one line of command output for a player */
+    record CommandOutput(UUID target, String line) implements Packet {
+    }
+
+    /** Proxy to controller: tab completion of a cloud command, the last word is being typed */
+    record CompleteRequest(long requestId, String line) implements Packet {
+    }
+
+    record CompleteResult(long requestId, List<String> candidates) implements Packet {
+    }
+
+    /**
+     * Controller to proxies: maintenance of the whole network and of single tasks; only players
+     * with the bypass permission may join.
+     */
+    record Maintenance(boolean network, Set<String> tasks) implements Packet {
     }
 }

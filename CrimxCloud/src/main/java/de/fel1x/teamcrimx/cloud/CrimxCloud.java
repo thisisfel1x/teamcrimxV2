@@ -3,6 +3,7 @@ package de.fel1x.teamcrimx.cloud;
 import de.fel1x.teamcrimx.cloud.command.CommandManager;
 import de.fel1x.teamcrimx.cloud.command.GroupCommand;
 import de.fel1x.teamcrimx.cloud.command.HelpCommand;
+import de.fel1x.teamcrimx.cloud.command.MaintenanceCommand;
 import de.fel1x.teamcrimx.cloud.command.PlayerCommands;
 import de.fel1x.teamcrimx.cloud.command.ServerCommands;
 import de.fel1x.teamcrimx.cloud.command.ShutdownCommand;
@@ -10,6 +11,7 @@ import de.fel1x.teamcrimx.cloud.command.SoftwareCommand;
 import de.fel1x.teamcrimx.cloud.command.TaskCommand;
 import de.fel1x.teamcrimx.cloud.command.TemplateCommand;
 import de.fel1x.teamcrimx.cloud.config.CloudConfig;
+import de.fel1x.teamcrimx.cloud.config.NetworkSettings;
 import de.fel1x.teamcrimx.cloud.console.Console;
 import de.fel1x.teamcrimx.cloud.hub.Hub;
 import de.fel1x.teamcrimx.cloud.server.ServerManager;
@@ -36,6 +38,7 @@ public final class CrimxCloud {
     private final AtomicBoolean stopped = new AtomicBoolean();
     private volatile CloudConfig config;
     private Secrets secrets;
+    private NetworkSettings network;
     private TaskRepository tasks;
     private SoftwareManager software;
     private ServerManager servers;
@@ -67,6 +70,7 @@ public final class CrimxCloud {
             LOGGER.warn("servers.accept-eula is false: Paper servers stop until you accept the Minecraft EULA in config.yml");
         }
         this.secrets = Secrets.load(this.directory);
+        this.network = NetworkSettings.load(this.directory);
         this.tasks = new TaskRepository(this.directory);
         this.tasks.load();
         this.software = new SoftwareManager(this.directory, this.config);
@@ -80,6 +84,7 @@ public final class CrimxCloud {
         this.commands.register(new TemplateCommand(this));
         ServerCommands.registerAll(this, this.commands);
         PlayerCommands.registerAll(this, this.commands);
+        this.commands.register(new MaintenanceCommand(this));
         this.commands.register(new SoftwareCommand(this));
         this.commands.register(new ShutdownCommand(this));
 
@@ -143,6 +148,10 @@ public final class CrimxCloud {
 
     public Secrets secrets() {
         return this.secrets;
+    }
+
+    public NetworkSettings network() {
+        return this.network;
     }
 
     public TaskRepository tasks() {

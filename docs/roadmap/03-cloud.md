@@ -112,8 +112,10 @@ Lobby-Plugins merken davon nichts.
 - Server dynamisch registrieren/entfernen, Login auf die leerste Lobby (`lobby: true`), Fallback beim Kick.
 - Header/Footer netzwerkweit (Config mit Platzhaltern), MOTD und Spielerzahl im Server-Ping, Wartungsmodus
   (global und pro Task) mit Bypass-Permission.
-- Befehle: `/cloud …` (gleiche Befehle wie die Konsole), `/send`, `/find`, `/server`, `/glist`, `/alert`,
-  `/hub`, `/maintenance`. Rechte über LuckPerms auf Velocity.
+- Befehle: `/cloud …` (gleiche Befehle wie die Konsole, `crimxcloud.command`), `/find` (`crimxcloud.find`),
+  `/alert` (`crimxcloud.alert`), `/maintenance` (`crimxcloud.maintenance`), `/hub` (`/lobby`, `/l`, ohne Recht).
+  `/server`, `/glist` und `/send` sind die eingebauten Befehle von Velocity (`velocity.command.*`), sie arbeiten mit
+  den registrierten Servern. Wartungs-Bypass: `crimxcloud.maintenance.bypass`. Rechte über LuckPerms auf Velocity.
 - Führt `connect`, `sendMessage`, `broadcast`, `kick` des Controllers aus und meldet Join/Quit/Switch.
 
 **Bridge (`CrimxCloudBridge`)**: alles aus `NetworkBridge` – Spieler, Nachrichten, Connect, Server-Liste,

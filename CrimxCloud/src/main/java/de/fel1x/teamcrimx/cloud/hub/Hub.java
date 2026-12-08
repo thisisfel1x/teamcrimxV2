@@ -1,6 +1,7 @@
 package de.fel1x.teamcrimx.cloud.hub;
 
 import de.fel1x.teamcrimx.cloud.CrimxCloud;
+import de.fel1x.teamcrimx.cloud.command.CommandSource;
 import de.fel1x.teamcrimx.cloud.protocol.ClientKind;
 import de.fel1x.teamcrimx.cloud.protocol.Packet;
 import de.fel1x.teamcrimx.cloud.protocol.PacketCodec;
@@ -109,6 +110,7 @@ public final class Hub implements ServerListener {
             });
         }).start(this.cloud.config().hubHost(), this.cloud.config().hubPort());
         this.cloud.servers().addListener(this);
+        this.cloud.tasks().addTaskListener(this::pushMaintenance);
         LOGGER.info("Hub listens on {}:{}", this.cloud.config().hubHost(), this.cloud.config().hubPort());
     }
 
@@ -223,6 +225,9 @@ public final class Hub implements ServerListener {
             this.replacePlayersOf(server.name(), hello.players() != null ? hello.players() : List.of());
         }
         this.send(connection, new Packet.Welcome(this.snapshots(), this.players.all()));
+        if (proxy) {
+            this.send(connection, this.maintenancePacket());
+        }
         if (server.lifecycle() != ServerLifecycle.STOPPING) {
             server.setLifecycle(ServerLifecycle.ONLINE);
         }
@@ -287,8 +292,53 @@ public final class Hub implements ServerListener {
                 this.updateCount(server);
             }
             case Packet.ServerMessage message -> this.routeServerMessage(message);
+            case Packet.CommandRequest(UUID sender, String senderName, String line) ->
+                    this.runCommand(connection, sender, senderName, line);
+            case Packet.CompleteRequest(long requestId, String line) ->
+                    this.send(connection, new Packet.CompleteResult(requestId, this.complete(line)));
             default -> this.fromServer(connection, packet);
         }
+    }
+
+    // ---------------------------------------------------------------- cloud commands of the proxy
+
+    // own thread: a command may take a while (files, downloads), the hub must keep routing
+    private void runCommand(Connection proxy, UUID sender, String senderName, String line) {
+        if (sender == null || line == null) {
+            return;
+        }
+        LOGGER.info("{} runs '{}' on {}", senderName, line, proxy.name);
+        CommandSource source = new CommandSource() {
+            @Override
+            public String name() {
+                return senderName + " (" + proxy.name + ")";
+            }
+
+            @Override
+            public void send(String message) {
+                Hub.this.loop.execute(() -> Hub.this.send(proxy, new Packet.CommandOutput(sender, message)));
+            }
+        };
+        Thread.ofVirtual().name("command-" + senderName).start(() -> this.cloud.commands().dispatch(source, line));
+    }
+
+    private List<String> complete(@Nullable String line) {
+        List<String> words = new ArrayList<>(List.of((line != null ? line : "").stripLeading().split(" ", -1)));
+        String last = words.getLast().toLowerCase(Locale.ROOT);
+        return this.cloud.commands().complete(words).stream()
+                .filter(candidate -> candidate.toLowerCase(Locale.ROOT).startsWith(last))
+                .limit(100)
+                .toList();
+    }
+
+    private Packet.Maintenance maintenancePacket() {
+        Set<String> tasks = new HashSet<>();
+        for (Task task : this.cloud.tasks().tasks()) {
+            if (task.maintenance()) {
+                tasks.add(task.name());
+            }
+        }
+        return new Packet.Maintenance(this.cloud.network().maintenance(), tasks);
     }
 
     private Packet.StartServerResult startServer(long requestId, String taskName, @Nullable Map<String, Object> properties) {
@@ -451,6 +501,11 @@ public final class Hub implements ServerListener {
             this.byServer.values().forEach(connection -> names.add(connection.name));
             return names;
         });
+    }
+
+    /** Sends the current maintenance settings to every proxy */
+    public void pushMaintenance() {
+        this.loop.execute(() -> this.toProxies(this.maintenancePacket()));
     }
 
     /** Sends the player to a server, {@code null} = the emptiest lobby */

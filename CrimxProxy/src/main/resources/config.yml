@@ -1,0 +1,22 @@
+# CrimxProxy - texts in MiniMessage (https://docs.papermc.io/adventure/minimessage/format/)
+# Placeholders: <online> (players in the whole network), <max>, <server> (server of the player), <ping>
+
+# shown as maximum in the server list
+max-players: 500
+
+# network-wide tab list header and footer, refreshed every second
+tablist:
+  header: "\n<aqua>teamcrimx</aqua><aqua><bold>DE</bold></aqua>\n"
+  footer: "\n<gray>Spieler</gray><dark_gray> ● </dark_gray><yellow><online></yellow>   <gray>Server</gray><dark_gray> ● </dark_gray><yellow><server></yellow>   <gray>Ping</gray><dark_gray> ● </dark_gray><yellow><ping> ms</yellow>\n"
+
+motd:
+  normal: "<aqua>teamcrimx</aqua><aqua><bold>DE</bold></aqua><dark_gray> ● </dark_gray><gray>Minigames-Netzwerk</gray>\n<gray>BedWars, Keksturm, MlgWars, Bingo und mehr</gray>"
+  maintenance: "<aqua>teamcrimx</aqua><aqua><bold>DE</bold></aqua><dark_gray> ● </dark_gray><red>Wartungsarbeiten</red>\n<gray>Wir sind gleich wieder da</gray>"
+  # replaces the version in the server list during maintenance
+  maintenance-version: "Wartung"
+
+messages:
+  no-lobby: "<red>Gerade ist keine Lobby erreichbar, versuche es gleich noch einmal"
+  not-connected: "<red>Das Netzwerk startet gerade, versuche es gleich noch einmal"
+  maintenance: "<red>Das Netzwerk ist gerade im Wartungsmodus"
+  maintenance-task: "<red>Dieser Spielmodus ist gerade im Wartungsmodus"

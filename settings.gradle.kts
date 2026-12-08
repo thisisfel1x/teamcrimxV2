@@ -25,6 +25,8 @@ dependencyResolutionManagement {
 include("CrimxCloudProtocol")
 // the own cloud system: controller (standalone application)
 include("CrimxCloud")
+// Velocity plugin of the own cloud system
+include("CrimxProxy")
 include("CrimxAPI")
 // Paper implementation shared by all servers (commands, cosmetics, utilities)
 include("CrimxPaper")

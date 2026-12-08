@@ -119,7 +119,7 @@ final class ServerFiles {
         }
         String toml = Files.readString(config);
         toml = replaceOrAppend(toml, TOML_BIND, "bind = \"0.0.0.0:" + server.port() + "\"");
-        toml = replaceOrAppend(toml, TOML_FORWARDING_MODE, "player-info-forwarding-mode = \"modern\"");
+        toml = replaceOrAppend(toml, TOML_FORWARDING_MODE, "player-info-forwarding-mode = \"MODERN\"");
         toml = replaceOrAppend(toml, TOML_SECRET_FILE, "forwarding-secret-file = \"forwarding.secret\"");
         Files.writeString(config, toml);
     }
