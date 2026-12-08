@@ -1,5 +1,11 @@
 package de.fel1x.teamcrimx.crimxapi.user;
 
+import com.mongodb.client.model.Collation;
+import com.mongodb.client.model.CollationStrength;
+import com.mongodb.client.model.Filters;
+import com.mongodb.client.model.IndexOptions;
+import com.mongodb.client.model.Indexes;
+import com.mongodb.client.model.Sorts;
 import com.mongodb.client.model.Updates;
 import de.fel1x.teamcrimx.crimxapi.CrimxAPI;
 import de.fel1x.teamcrimx.crimxapi.database.MongoDB;
@@ -11,16 +17,36 @@ import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Access to the {@code users} collection (one document per player who ever joined the network).
  */
 public final class UserService {
 
+    /** names compare without case, like Minecraft does */
+    private static final Collation NAME_COLLATION = Collation.builder().locale("en")
+            .collationStrength(CollationStrength.SECONDARY).build();
+
     private final MongoDB mongoDB;
+    private final AtomicBoolean nameIndex = new AtomicBoolean();
 
     public UserService(CrimxAPI api) {
         this.mongoDB = api.getMongoDB();
+    }
+
+    /**
+     * @return the unique id of the player who last joined with this name (any case), {@code null} if unknown
+     */
+    public @Nullable UUID findUniqueId(String name) {
+        if (this.nameIndex.compareAndSet(false, true)) {
+            this.mongoDB.collection(MongoDBCollection.USERS)
+                    .createIndex(Indexes.ascending("name"), new IndexOptions().collation(NAME_COLLATION));
+        }
+        Document document = this.mongoDB.collection(MongoDBCollection.USERS)
+                .find(Filters.eq("name", name)).collation(NAME_COLLATION)
+                .sort(Sorts.descending("lastJoin")).first();
+        return document != null ? UUID.fromString(document.getString("_id")) : null;
     }
 
     public @Nullable NetworkUser find(UUID uniqueId) {

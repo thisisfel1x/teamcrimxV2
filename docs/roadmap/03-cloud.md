@@ -27,7 +27,7 @@ Lobby-Plugins merken davon nichts.
 | `CrimxProxy` | Velocity-Plugin |
 | `CrimxAPI/.../network/cloud` | `CrimxCloudBridge implements NetworkBridge` (WebSocket-Client des JDK) |
 
-`CrimxPaper` wählt die Bridge: läuft der Server unter CrimxCloud (Umgebungsvariable `CRIMX_CLOUD_URI`), die
+`CrimxPaper` wählt die Bridge: läuft der Server unter CrimxCloud (Umgebungsvariable `CRIMX_CLOUD_HUB`), die
 `CrimxCloudBridge`, sonst die `CloudNetBridge`. `network.bridge: auto | cloudnet | crimx` in der CrimxAPI-Config
 überschreibt das. `PaperNetworkBridge` wird ein Dekorator um die gewählte Bridge statt einer Unterklasse.
 
@@ -49,8 +49,9 @@ Lobby-Plugins merken davon nichts.
   (rotierend). Dynamische Server werden nach dem Stoppen gelöscht, statische liegen unter `static/<Server>/`.
 - **Ein Server entsteht aus:** Software-Jar, Templates in Reihenfolge (`global/paper`, `global/all`,
   `<task>/default`), erzeugte `server.properties` (Port, `online-mode=false`) und `config/paper-global.yml`
-  (Velocity-Forwarding mit Secret), Umgebungsvariablen `CRIMX_CLOUD_URI`, `CRIMX_CLOUD_TOKEN`,
-  `CRIMX_CLOUD_SERVER`, Start-Properties per Hub.
+  (Velocity-Forwarding mit Secret), Umgebungsvariablen `CRIMX_CLOUD_HUB` und `CRIMX_CLOUD_TOKEN`, die Datei
+  `crimx-cloud.json` (Name, Task, Gruppen, Lobby, Start-Properties), damit die Plugins schon beim Laden wissen,
+  wer sie sind.
 - **Zustand:** Nur der Controller hält ihn im Speicher. Startet er neu, verbinden sich laufende Server und der
   Proxy wieder und melden ihren Stand (Hello mit Spielern, Zustand, Properties).
 - **Spielernamen/UUIDs** für Offline-Spieler aus der `users`-Collection (MongoDB), keine eigene Datenhaltung.

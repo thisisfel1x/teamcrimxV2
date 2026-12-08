@@ -3,7 +3,11 @@ mongodb:
   uri: "mongodb://localhost:27017"
   database: "network"
 
-# CloudNet tasks which count as lobby. Every other task is treated as a game server.
+# Cloud system: auto (CrimxCloud if it started this server, otherwise CloudNet), crimx or cloudnet
+network:
+  bridge: auto
+
+# Tasks which count as lobby. Every other task is treated as a game server.
 lobby-tasks:
   - Lobby
   - PremiumLobby

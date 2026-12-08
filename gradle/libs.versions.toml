@@ -12,6 +12,7 @@ luckperms = "5.5"
 asp = "4.2.0-SNAPSHOT"
 shadow = "9.6.1"
 jetbrains-annotations = "26.1.0"
+gson = "2.15.0"
 
 [libraries]
 paper-api = { module = "io.papermc.paper:paper-api", version.ref = "paper" }
@@ -33,6 +34,7 @@ asp-api = { module = "com.infernalsuite.asp:api", version.ref = "asp" }
 asp-mongo-loader = { module = "com.infernalsuite.asp:mongo-loader", version.ref = "asp" }
 luckperms = { module = "net.luckperms:api", version.ref = "luckperms" }
 jetbrains-annotations = { module = "org.jetbrains:annotations", version.ref = "jetbrains-annotations" }
+gson = { module = "com.google.code.gson:gson", version.ref = "gson" }
 
 [bundles]
 cloudnet = ["cloudnet-driver", "cloudnet-wrapper", "cloudnet-bridge", "cloudnet-inject"]

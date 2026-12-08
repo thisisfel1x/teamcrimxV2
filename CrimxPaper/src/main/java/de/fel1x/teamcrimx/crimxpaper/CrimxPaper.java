@@ -64,7 +64,7 @@ public final class CrimxPaper extends JavaPlugin {
         this.saveDefaultConfig();
         this.lobbyTasks = this.getConfig().getStringList("lobby-tasks");
 
-        this.network = new PaperNetworkBridge();
+        this.network = PaperNetworkBridge.create(this.getConfig().getString("network.bridge", "auto"), this.getLogger());
         PaperNetworkBridge network = this.network;
         ServerType serverType = this.isLobbyTask(network.getCurrentTaskName())
                 ? ServerType.LOBBY_SERVER : ServerType.GAME_SERVER;
