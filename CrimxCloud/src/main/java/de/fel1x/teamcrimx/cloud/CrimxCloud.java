@@ -1,0 +1,157 @@
+package de.fel1x.teamcrimx.cloud;
+
+import de.fel1x.teamcrimx.cloud.command.CommandManager;
+import de.fel1x.teamcrimx.cloud.command.GroupCommand;
+import de.fel1x.teamcrimx.cloud.command.HelpCommand;
+import de.fel1x.teamcrimx.cloud.command.ServerCommands;
+import de.fel1x.teamcrimx.cloud.command.ShutdownCommand;
+import de.fel1x.teamcrimx.cloud.command.SoftwareCommand;
+import de.fel1x.teamcrimx.cloud.command.TaskCommand;
+import de.fel1x.teamcrimx.cloud.command.TemplateCommand;
+import de.fel1x.teamcrimx.cloud.config.CloudConfig;
+import de.fel1x.teamcrimx.cloud.console.Console;
+import de.fel1x.teamcrimx.cloud.server.ServerManager;
+import de.fel1x.teamcrimx.cloud.software.SoftwareManager;
+import de.fel1x.teamcrimx.cloud.task.TaskRepository;
+import org.jetbrains.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.io.IOException;
+import java.nio.file.Path;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+/**
+ * The controller of the own cloud system. Runs in the folder it was started in
+ * ({@code java -jar CrimxCloud.jar}) and keeps everything there: config, tasks, groups,
+ * templates, software, server folders and logs.
+ */
+public final class CrimxCloud {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(CrimxCloud.class);
+
+    private final Path directory;
+    private final AtomicBoolean stopped = new AtomicBoolean();
+    private volatile CloudConfig config;
+    private Secrets secrets;
+    private TaskRepository tasks;
+    private SoftwareManager software;
+    private ServerManager servers;
+    private CommandManager commands;
+    private @Nullable Console console;
+
+    private CrimxCloud(Path directory) {
+        this.directory = directory;
+    }
+
+    public static void main(String[] args) {
+        CrimxCloud cloud = new CrimxCloud(Path.of("").toAbsolutePath());
+        try {
+            cloud.start();
+        } catch (IOException | RuntimeException exception) {
+            LOGGER.error("CrimxCloud could not start", exception);
+            cloud.stop();
+            System.exit(1);
+            return;
+        }
+        cloud.runConsole();
+    }
+
+    private void start() throws IOException {
+        LOGGER.info("Starting CrimxCloud in {}", this.directory);
+        this.config = CloudConfig.load(this.directory);
+        if (!this.config.acceptEula()) {
+            LOGGER.warn("servers.accept-eula is false: Paper servers stop until you accept the Minecraft EULA in config.yml");
+        }
+        this.secrets = Secrets.load(this.directory);
+        this.tasks = new TaskRepository(this.directory);
+        this.tasks.load();
+        this.software = new SoftwareManager(this.directory, this.config);
+        this.servers = new ServerManager(this.directory, this.config, this.tasks, this.software, this.secrets);
+
+        this.commands = new CommandManager();
+        this.commands.register(new HelpCommand(this.commands));
+        this.commands.register(new TaskCommand(this));
+        this.commands.register(new GroupCommand(this));
+        this.commands.register(new TemplateCommand(this));
+        ServerCommands.registerAll(this, this.commands);
+        this.commands.register(new SoftwareCommand(this));
+        this.commands.register(new ShutdownCommand(this));
+
+        Runtime.getRuntime().addShutdownHook(Thread.ofPlatform().name("shutdown").unstarted(this::stop));
+        this.servers.start();
+        LOGGER.info("CrimxCloud is ready - 'help' lists all commands");
+    }
+
+    private void runConsole() {
+        try {
+            this.console = new Console(this.directory, this.commands, this::shutdown);
+        } catch (IOException exception) {
+            LOGGER.error("The console could not be opened; stop the controller with Ctrl+C or SIGTERM", exception);
+            return;
+        }
+        this.console.run();
+    }
+
+    /** Stops every server and the controller */
+    public void shutdown() {
+        this.stop();
+        System.exit(0);
+    }
+
+    // runs once: from the shutdown command or the shutdown hook (Ctrl+C, SIGTERM)
+    private void stop() {
+        if (!this.stopped.compareAndSet(false, true)) {
+            return;
+        }
+        LOGGER.info("Stopping CrimxCloud...");
+        if (this.servers != null) {
+            this.servers.shutdown();
+        }
+        LOGGER.info("CrimxCloud stopped");
+        if (this.console != null) {
+            this.console.close();
+        }
+    }
+
+    // ---------------------------------------------------------------- access for commands, hub, panel
+
+    public Path directory() {
+        return this.directory;
+    }
+
+    public CloudConfig config() {
+        return this.config;
+    }
+
+    /** Replaces the config (e.g. a new software version) and saves it */
+    public void updateConfig(CloudConfig config) throws IOException {
+        config.save(this.directory);
+        this.config = config;
+        this.software.setConfig(config);
+    }
+
+    public Secrets secrets() {
+        return this.secrets;
+    }
+
+    public TaskRepository tasks() {
+        return this.tasks;
+    }
+
+    public SoftwareManager software() {
+        return this.software;
+    }
+
+    public ServerManager servers() {
+        return this.servers;
+    }
+
+    public CommandManager commands() {
+        return this.commands;
+    }
+
+    public @Nullable Console console() {
+        return this.console;
+    }
+}

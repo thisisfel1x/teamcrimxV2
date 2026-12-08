@@ -1,0 +1,99 @@
+package de.fel1x.teamcrimx.cloud.config;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * {@code config.yml} of the controller. Missing values are added with their default on start.
+ *
+ * @param hubHost          address of the hub; keep 127.0.0.1, every process runs on this machine
+ * @param serverPortStart  first port for Paper servers (bound to 127.0.0.1)
+ * @param java             java executable for the servers, empty = the one running the controller
+ * @param acceptEula       writes eula.txt with eula=true into every Paper server (Minecraft EULA)
+ * @param paperVersion     Minecraft version for Paper downloads
+ * @param velocityVersion  Velocity version for downloads
+ * @param userAgent        sent to the PaperMC download API; add a contact if you like
+ */
+public record CloudConfig(String hubHost, int hubPort, String panelHost, int panelPort, int serverPortStart,
+                          String java, boolean acceptEula, int stopTimeoutSeconds, String paperVersion,
+                          String velocityVersion, String userAgent, List<String> paperFlags, List<String> velocityFlags) {
+
+    public static final String FILE = "config.yml";
+
+    private static final List<String> DEFAULT_PAPER_FLAGS = List.of(
+            // flags recommended by PaperMC (G1)
+            "-XX:+UseG1GC", "-XX:+ParallelRefProcEnabled", "-XX:MaxGCPauseMillis=200", "-XX:+UnlockExperimentalVMOptions",
+            "-XX:+DisableExplicitGC", "-XX:+AlwaysPreTouch", "-XX:G1NewSizePercent=30", "-XX:G1MaxNewSizePercent=40",
+            "-XX:G1HeapRegionSize=8M", "-XX:G1ReservePercent=20", "-XX:G1HeapWastePercent=5", "-XX:G1MixedGCCountTarget=4",
+            "-XX:InitiatingHeapOccupancyPercent=15", "-XX:G1MixedGCLiveThresholdPercent=90",
+            "-XX:G1RSetUpdatingPauseTimePercent=5", "-XX:SurvivorRatio=32", "-XX:+PerfDisableSharedMem",
+            "-XX:MaxTenuringThreshold=1");
+    private static final List<String> DEFAULT_VELOCITY_FLAGS = List.of(
+            // flags recommended by the Velocity docs
+            "-XX:+UseG1GC", "-XX:G1HeapRegionSize=4M", "-XX:+UnlockExperimentalVMOptions", "-XX:+ParallelRefProcEnabled",
+            "-XX:+AlwaysPreTouch", "-XX:MaxInlineLevel=15");
+
+    /** Loads the config and writes it back with all defaults, so new options show up */
+    public static CloudConfig load(Path directory) throws IOException {
+        Path file = directory.resolve(FILE);
+        Map<String, Object> root = Yaml.read(file);
+        Map<String, Object> hub = Yaml.section(root, "hub");
+        Map<String, Object> panel = Yaml.section(root, "panel");
+        Map<String, Object> servers = Yaml.section(root, "servers");
+        Map<String, Object> software = Yaml.section(root, "software");
+        CloudConfig config = new CloudConfig(
+                Yaml.string(hub, "host", "127.0.0.1"),
+                Yaml.integer(hub, "port", 7410),
+                Yaml.string(panel, "host", "127.0.0.1"),
+                Yaml.integer(panel, "port", 7420),
+                Yaml.integer(servers, "port-start", 30000),
+                Yaml.string(servers, "java", ""),
+                Yaml.bool(servers, "accept-eula", false),
+                Yaml.integer(servers, "stop-timeout-seconds", 30),
+                Yaml.string(software, "paper-version", "26.3"),
+                Yaml.string(software, "velocity-version", "4.3.1"),
+                Yaml.string(software, "user-agent", "CrimxCloud/3.0"),
+                servers.containsKey("paper-flags") ? Yaml.strings(servers, "paper-flags") : DEFAULT_PAPER_FLAGS,
+                servers.containsKey("velocity-flags") ? Yaml.strings(servers, "velocity-flags") : DEFAULT_VELOCITY_FLAGS);
+        if (!Files.exists(file) || !root.keySet().containsAll(List.of("hub", "panel", "servers", "software"))) {
+            config.save(directory);
+        }
+        return config;
+    }
+
+    public void save(Path directory) throws IOException {
+        Map<String, Object> root = new LinkedHashMap<>();
+        root.put("hub", new LinkedHashMap<>(Map.of("host", this.hubHost, "port", this.hubPort)));
+        root.put("panel", new LinkedHashMap<>(Map.of("host", this.panelHost, "port", this.panelPort)));
+        Map<String, Object> servers = new LinkedHashMap<>();
+        servers.put("port-start", this.serverPortStart);
+        servers.put("java", this.java);
+        servers.put("accept-eula", this.acceptEula);
+        servers.put("stop-timeout-seconds", this.stopTimeoutSeconds);
+        servers.put("paper-flags", this.paperFlags);
+        servers.put("velocity-flags", this.velocityFlags);
+        root.put("servers", servers);
+        Map<String, Object> software = new LinkedHashMap<>();
+        software.put("paper-version", this.paperVersion);
+        software.put("velocity-version", this.velocityVersion);
+        software.put("user-agent", this.userAgent);
+        root.put("software", software);
+        Yaml.write(directory.resolve(FILE), root);
+    }
+
+    public CloudConfig withPaperVersion(String version) {
+        return new CloudConfig(this.hubHost, this.hubPort, this.panelHost, this.panelPort, this.serverPortStart, this.java,
+                this.acceptEula, this.stopTimeoutSeconds, version, this.velocityVersion, this.userAgent, this.paperFlags,
+                this.velocityFlags);
+    }
+
+    public CloudConfig withVelocityVersion(String version) {
+        return new CloudConfig(this.hubHost, this.hubPort, this.panelHost, this.panelPort, this.serverPortStart, this.java,
+                this.acceptEula, this.stopTimeoutSeconds, this.paperVersion, version, this.userAgent, this.paperFlags,
+                this.velocityFlags);
+    }
+}

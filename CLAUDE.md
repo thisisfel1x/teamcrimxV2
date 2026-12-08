@@ -33,6 +33,8 @@ den Vertrag nicht anfassen, am Ende ein Bericht mit offenen Punkten und Wünsche
 
 ```
 teamcrimxV2/
+├── CrimxCloudProtocol/ Protokoll des eigenen Cloud-Systems (Pakete, JSON, WebSocket-Client), nur Gson
+├── CrimxCloud/        Controller des eigenen Cloud-Systems (eigenständige Anwendung, Plan: docs/roadmap/03-cloud.md)
 ├── CrimxAPI/          Plattformunabhängig: Daten, MongoDB, Services. Kennt kein Paper.
 ├── CrimxPaper/        Das Plugin "CrimxAPI" für jeden Paper-Server (bündelt CrimxAPI + Libraries)
 ├── CrimxLobby/        Lobby-Plugin

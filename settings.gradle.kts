@@ -23,6 +23,8 @@ dependencyResolutionManagement {
 
 // Platform independent data layer (MongoDB, coins, friends, parties, cosmetics data)
 include("CrimxCloudProtocol")
+// the own cloud system: controller (standalone application)
+include("CrimxCloud")
 include("CrimxAPI")
 // Paper implementation shared by all servers (commands, cosmetics, utilities)
 include("CrimxPaper")

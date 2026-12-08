@@ -52,8 +52,10 @@ Lobby-Plugins merken davon nichts.
   (Velocity-Forwarding mit Secret), Umgebungsvariablen `CRIMX_CLOUD_HUB` und `CRIMX_CLOUD_TOKEN`, die Datei
   `crimx-cloud.json` (Name, Task, Gruppen, Lobby, Start-Properties), damit die Plugins schon beim Laden wissen,
   wer sie sind.
-- **Zustand:** Nur der Controller hält ihn im Speicher. Startet er neu, verbinden sich laufende Server und der
-  Proxy wieder und melden ihren Stand (Hello mit Spielern, Zustand, Properties).
+- **Zustand:** Nur der Controller hält ihn im Speicher. Stürzt er ab, beendet er beim nächsten Start die übrig
+  gebliebenen Prozesse (PID-Datei im Serverordner) und startet `min-services` neu; ohne Prozess-Handle und Konsole
+  ließen sie sich nicht mehr verwalten. Bricht nur die Hub-Verbindung ab, melden sich Server und Proxy mit ihrem
+  Stand neu an (Hello mit Spielern, Zustand, Properties).
 - **Spielernamen/UUIDs** für Offline-Spieler aus der `users`-Collection (MongoDB), keine eigene Datenhaltung.
 
 ## Sicherheit
