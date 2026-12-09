@@ -101,7 +101,7 @@ Für den ersten Test reichen MongoDB, Proxy und eine Lobby. Voraussetzungen: Jav
    `copy Lobby-1`. Den Wartungsmodus lokal aus lassen, ohne LuckPerms am Proxy hat niemand den Bypass.
 
 LuckPerms (Abschnitt 4) brauchst du lokal noch nicht. Für Ränge, Tab-Präfixe und `/cloud` am Proxy kommt es später dazu.
-Die Spiele brauchen zusätzlich `software/asp.jar` (Abschnitt 2.3) und ihre Einrichtung (Abschnitt 9).
+Die Spiele brauchen zusätzlich AdvancedSlimePaper (lädt der Controller selbst, Abschnitt 2.3) und ihre Einrichtung (Abschnitt 9).
 
 ---
 
@@ -185,6 +185,10 @@ servers:
 software:
   paper-version: "26.3"
   velocity-version: "4.3.1"
+  asp-version: "26.3"        # Minecraft-Version für AdvancedSlimePaper
+  asp-branch: ""             # leer = wie die InfernalSuite-Seite: main, sonst paper_upstream, sonst develop
+  update-check-hours: 6      # so oft nach neuen Builds schauen (0 = nur mit 'software update')
+  keep-builds: 3             # so viele Builds pro Software behalten
 ```
 
 Neue Optionen schreibt der Controller bei jedem Start mit ihrem Standardwert dazu.
@@ -194,8 +198,17 @@ Neue Optionen schreibt der Controller bei jedem Start mit ihrem Standardwert daz
 - **Paper und Velocity:** lädt der Controller beim ersten Bedarf selbst (neuester **stabiler** Build der Version
   aus der Config, SHA-256 geprüft). Paper wird einmal pro Build vorbereitet (`software/cache/`), danach starten
   neue Server ohne Wartezeit. Neuer Build: `software update paper` bzw. `software update velocity [version]`.
-- **AdvancedSlimePaper:** die Jar als `software/asp.jar` ablegen. Neue Version: Datei ersetzen.
-- `software list` zeigt, was installiert ist.
+- **AdvancedSlimePaper:** lädt der Controller ebenfalls selbst, aus der Build-API von InfernalSuite
+  (`api.infernalsuite.com`, SHA-256 geprüft). Für 26.3 gibt es keinen `main`-Branch, automatisch wird also
+  `paper_upstream` genommen; einen anderen Branch (z. B. `dev/26.3`) setzt `software.asp-branch`.
+  ASP-Builds sind Entwicklungsstände, es gibt dort keine Kennzeichnung als stabil.
+  Einen bestimmten Build festhalten: die Jar als `software/asp.jar` ablegen, dann lädt der Controller für ASP nichts.
+  Neuer Build von Hand: `software update asp [version]`.
+- **Automatische Updates:** alle `update-check-hours` (zuerst 10 min nach dem Start) schaut der Controller für
+  jede Software, die ein Task nutzt, nach einem neuen Build und lädt ihn. Neu gestartete Server nutzen ihn,
+  laufende behalten ihren. Ältere Builds über `keep-builds` hinaus werden mit ihrem Cache gelöscht, außer ein
+  Server läuft noch darauf. Von Hand: `software check`.
+- `software list` zeigt Versionen, Einstellungen und was installiert ist.
 
 ### 2.4 Dauerhaft betreiben
 
@@ -643,7 +656,7 @@ Verhalten:
 Reihenfolge beim ersten Mal:
 
 1. MongoDB läuft, `./gradlew deployCloud` ausgeführt (Abschnitt 1).
-2. Controller einmal starten und mit `shutdown` beenden (2.1), `config.yml` anpassen (2.2), `software/asp.jar` ablegen.
+2. Controller einmal starten und mit `shutdown` beenden (2.1), `config.yml` anpassen (2.2).
 3. Fremd-Plugins und Configs in die Templates (Abschnitte 3 bis 6).
 4. Controller starten. In `network.yml` bzw. mit `maintenance an` die Wartung einschalten.
 5. `list`: `Proxy-1` und `Lobby-1` gehen über `STARTING` auf `ONLINE`. Beim allerersten Start startet der Proxy
@@ -682,7 +695,7 @@ Danach `maintenance aus`.
 | „Exception authenticating“ / MongoDB-Timeout im Log | `mongodb.uri` in `templates/global/paper/plugins/CrimxAPI/config.yml` falsch oder MongoDB läuft nicht (`docker compose ps`) |
 | Log: „This server was not started by CrimxCloud“, CrimxAPI aus | Server von Hand gestartet; Server nur über den Controller starten |
 | Server hängt in `STARTING` und wird nach 5 min beendet | Fehler beim Laden eines Plugins oder der Welt; `logs/<server>.log` bzw. `screen <server>` |
-| AdvancedSlimePaper-Tasks starten nicht | `software/asp.jar` fehlt |
+| AdvancedSlimePaper-Tasks starten nicht | Download fehlgeschlagen (`logs/controller.log`): keine Builds für `asp-version` oder `asp-branch` gibt es nicht; zur Not eine Jar als `software/asp.jar` ablegen |
 | Login: „Gerade ist keine Lobby erreichbar“ | keine Lobby `ONLINE` oder Task ohne `lobby: true` |
 | Login: „Das Netzwerk startet gerade“ | CrimxProxy ist noch nicht mit dem Hub verbunden (Hub-Port belegt? `logs/controller.log`, `screen Proxy-1`) |
 | Spieler fliegen beim Wechsel auf Paper-Server | Forwarding passt nicht: `velocity.toml` nicht gepatcht (Proxy einmal neu starten) oder `paper-global.yml` im Template überschreibt die vom Controller |

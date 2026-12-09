@@ -19,6 +19,8 @@ import de.fel1x.teamcrimx.cloud.panel.Panel;
 import de.fel1x.teamcrimx.cloud.panel.UserStore;
 import de.fel1x.teamcrimx.cloud.server.ServerManager;
 import de.fel1x.teamcrimx.cloud.software.SoftwareManager;
+import de.fel1x.teamcrimx.cloud.task.Software;
+import de.fel1x.teamcrimx.cloud.task.Task;
 import de.fel1x.teamcrimx.cloud.task.TaskRepository;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
@@ -26,6 +28,12 @@ import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Set;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
@@ -38,7 +46,12 @@ public final class CrimxCloud {
     private static final Logger LOGGER = LoggerFactory.getLogger(CrimxCloud.class);
 
     private final Path directory;
+    /** first look for new builds a while after the start, the servers need the bandwidth first */
+    private static final long FIRST_UPDATE_CHECK_MINUTES = 10;
+
     private final AtomicBoolean stopped = new AtomicBoolean();
+    private final ScheduledExecutorService updates = Executors.newSingleThreadScheduledExecutor(
+            Thread.ofPlatform().name("software-updates").daemon().factory());
     private volatile CloudConfig config;
     private Secrets secrets;
     private NetworkSettings network;
@@ -103,6 +116,11 @@ public final class CrimxCloud {
         this.hub.start();
         this.panel.start();
         this.servers.start();
+        int hours = this.config.updateCheckHours();
+        if (hours > 0) {
+            this.updates.scheduleWithFixedDelay(this::checkForUpdates, FIRST_UPDATE_CHECK_MINUTES,
+                    TimeUnit.HOURS.toMinutes(hours), TimeUnit.MINUTES);
+        }
         LOGGER.info("CrimxCloud is ready - 'help' lists all commands");
     }
 
@@ -148,6 +166,7 @@ public final class CrimxCloud {
             return;
         }
         LOGGER.info("Stopping CrimxCloud...");
+        this.updates.shutdownNow();
         if (this.servers != null) {
             this.servers.shutdown();
         }
@@ -160,6 +179,38 @@ public final class CrimxCloud {
         LOGGER.info("CrimxCloud stopped");
         if (this.console != null) {
             this.console.close();
+        }
+    }
+
+    /**
+     * Downloads new builds of the software the tasks use (software.update-check-hours). Servers that
+     * start afterwards use them; old builds beyond software.keep-builds go, unless a server runs on them.
+     */
+    public void checkForUpdates() {
+        Set<Software> used = EnumSet.noneOf(Software.class);
+        this.tasks.tasks().stream().map(Task::software).forEach(used::add);
+        for (Software software : used) {
+            if (software == Software.ASP && this.software.isAspPinned()) {
+                continue;
+            }
+            try {
+                SoftwareManager.Update update = this.software.update(software);
+                if (update.downloaded()) {
+                    LOGGER.info("New build {} - servers started from now on use it", update.file());
+                }
+                List<String> deleted = this.software.cleanUp(software, this.servers.jarsInUse());
+                if (!deleted.isEmpty()) {
+                    LOGGER.info("Deleted old builds: {}", String.join(", ", deleted));
+                }
+            } catch (IOException exception) {
+                LOGGER.warn("Looking for a new {} build failed: {}", software.id(), exception.getMessage());
+            } catch (InterruptedException exception) {
+                Thread.currentThread().interrupt();
+                return;
+            } catch (RuntimeException exception) {
+                // an unexpected API answer must not end the schedule
+                LOGGER.warn("Looking for a new {} build failed", software.id(), exception);
+            }
         }
     }
 

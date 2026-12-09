@@ -134,9 +134,6 @@ public final class TaskCommand implements Command {
             this.cloud.servers().createTemplate(template);
         }
         source.send("Task " + name + " angelegt, Templates: " + String.join(", ", task.templates()));
-        if (software == Software.ASP) {
-            source.send("AdvancedSlimePaper: lege die Jar als software/asp.jar ab");
-        }
     }
 
     private void delete(CommandSource source, Task task) throws CommandException, IOException {

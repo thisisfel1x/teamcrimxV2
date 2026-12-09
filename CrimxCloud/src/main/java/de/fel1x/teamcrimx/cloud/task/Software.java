@@ -8,8 +8,8 @@ import java.util.Locale;
 public enum Software {
     /** Paper, downloaded from PaperMC */
     PAPER(false, true),
-    /** AdvancedSlimePaper, {@code software/asp.jar} provided by the admin */
-    ASP(false, false),
+    /** AdvancedSlimePaper, downloaded from InfernalSuite ({@code software/asp.jar} pins a build of the admin) */
+    ASP(false, true),
     /** Velocity proxy, downloaded from PaperMC */
     VELOCITY(true, true);
 

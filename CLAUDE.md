@@ -200,7 +200,7 @@ Läuft auf **AdvancedSlimePaper**. Teams sammeln Cookies (Goldblöcke der Mitte,
 
 Eigenständige Anwendung, ersetzt CloudNet. `CrimxCloudProtocol` (Pakete als sealed `Packet`-Records, JSON über Gson, `CloudClient` auf dem JDK-WebSocket), `CrimxCloud` (Controller), `CrimxProxy` (Velocity-Plugin).
 
-- Controller: `task` (YAML-Tasks und Gruppen), `software` (Paper/Velocity über die Fill-API, ASP aus `software/asp.jar`), `server` (`ServerManager`: Start aus Templates, `min-services`, Startplätze `max-parallel-starts`, Start-Timeout, Absturzerkennung, geordnetes Herunterfahren; `ServerFiles` setzt `server.properties`, Forwarding, `velocity.toml`), `hub` (WebSocket-Hub mit Token, Spieler-Registry, gebündelte `ServerUpdate`s), `command` (Konsole, `/cloud`, Panel), `console` (JLine), `panel` (Javalin, Argon2id, TOTP, CSRF, Live-WebSocket).
+- Controller: `task` (YAML-Tasks und Gruppen), `software` (Paper/Velocity über die Fill-API, ASP über die InfernalSuite-API, regelmäßige Update-Prüfung, alte Builds aufräumen; `software/asp.jar` hält einen ASP-Build fest), `server` (`ServerManager`: Start aus Templates, `min-services`, Startplätze `max-parallel-starts`, Start-Timeout, Absturzerkennung, geordnetes Herunterfahren; `ServerFiles` setzt `server.properties`, Forwarding, `velocity.toml`), `hub` (WebSocket-Hub mit Token, Spieler-Registry, gebündelte `ServerUpdate`s), `command` (Konsole, `/cloud`, Panel), `console` (JLine), `panel` (Javalin, Argon2id, TOTP, CSRF, Live-WebSocket).
 - Lebenszyklus eines Servers: `PREPARED` → `STARTING` (bis `Ready` beim ersten Tick) → `ONLINE` → `STOPPING`. Ein Server, der sich selbst beendet, schickt vorher `Stopping`; Exit-Code 0 gilt ebenfalls als sauber.
 - Neue Pakete: Record in `Packet` ergänzen (sealed, Switches meckern), Controller (`Hub`), `CrimxCloudBridge` und `CrimxProxy` anpassen; bei inkompatiblen Änderungen `PROTOCOL_VERSION` erhöhen.
 
@@ -300,7 +300,7 @@ Strings werden in der Grundfarbe gesetzt, Components behalten ihre eigene Farbe.
 
 Die ausführliche Anleitung (Controller, Tasks, Templates, Proxy, LuckPerms, jedes Plugin, Permissions, Tests) steht in `SETUP.md`; bei Änderungen an Configs, Befehlen oder Permissions dort mitpflegen.
 
-- Controller: `./gradlew deployCloud`, dann `java -jar CrimxCloud.jar` im Cloud-Ordner; der erste Start legt Tasks, Gruppe `paper` und Template-Ordner an. Paper/Velocity lädt er selbst, AdvancedSlimePaper liegt als `software/asp.jar` bereit.
+- Controller: `./gradlew deployCloud`, dann `java -jar CrimxCloud.jar` im Cloud-Ordner; der erste Start legt Tasks, Gruppe `paper` und Template-Ordner an. Paper, Velocity und AdvancedSlimePaper lädt er selbst und schaut regelmäßig nach neuen Builds (`software.update-check-hours`).
 - Proxy: Task `Proxy` (statisch, 25565) mit `CrimxProxy-*.jar` und LuckPerms Velocity im Template `global/velocity`.
 - Jeder Paper-Server (Template `global/paper` über die Gruppe `paper`): `CrimxAPI-*.jar`, `CrimxUtils-*.jar`, LuckPerms.
 - MlgWars: **AdvancedSlimePaper** statt Paper, dazu LibsDisguises und FastAsyncWorldEdit. Maps: `/setup`, dann `/setup import <ordner> <map> <größe>` oder `/setup migrate` (übernimmt die alten `plugins/MlgWars/maps/*.yml` samt Weltordnern), Positionen mit `/setup edit <map>` und `setspawn`/`setspectator`/`setloc`/`setmiddle`.

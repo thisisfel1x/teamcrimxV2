@@ -55,6 +55,7 @@ public final class CloudServer {
     private volatile long startedAt;
     private volatile boolean launching;
     private volatile boolean restartWhenConnected;
+    private volatile @Nullable Path softwareJar;
     private final java.util.concurrent.atomic.AtomicBoolean startPermit = new java.util.concurrent.atomic.AtomicBoolean();
     private @Nullable Process process;
     private @Nullable BufferedWriter stdin;
@@ -179,6 +180,15 @@ public final class CloudServer {
     public void markStopping() {
         this.stopRequested = true;
         this.lifecycle = ServerLifecycle.STOPPING;
+    }
+
+    /** @return the server jar this server was started with, once it is started */
+    public @Nullable Path softwareJar() {
+        return this.softwareJar;
+    }
+
+    void setSoftwareJar(Path jar) {
+        this.softwareJar = jar;
     }
 
     /** Velocity wrote its default config on this start; restart once it is up so the config gets patched */

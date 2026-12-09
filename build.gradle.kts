@@ -111,9 +111,6 @@ tasks.register("deployCloud") {
         if (!File(cloud, "config.yml").exists()) {
             println("  - start the controller once (cd $cloud && java -jar CrimxCloud.jar), then set servers.accept-eula: true")
         }
-        if (!File(cloud, "software/asp.jar").exists()) {
-            println("  - software/asp.jar (AdvancedSlimePaper) for MlgWars, Bingo, BedWars, Keksturm")
-        }
         val luckPerms = File(cloud, "templates/global/paper/plugins").listFiles()?.any { it.name.startsWith("LuckPerms") } == true
         if (!luckPerms) {
             println("  - LuckPerms into templates/global/paper/plugins and templates/global/velocity/plugins (recommended)")

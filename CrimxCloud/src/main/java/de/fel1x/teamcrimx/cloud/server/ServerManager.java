@@ -136,6 +136,17 @@ public final class ServerManager {
         return List.copyOf(this.servers.values());
     }
 
+    /** @return the server jars of all servers, so an update does not delete one in use */
+    public synchronized Set<Path> jarsInUse() {
+        Set<Path> jars = new HashSet<>();
+        for (CloudServer server : this.servers.values()) {
+            if (server.softwareJar() != null) {
+                jars.add(server.softwareJar());
+            }
+        }
+        return jars;
+    }
+
     public synchronized List<CloudServer> serversOf(String task) {
         return this.servers.values().stream().filter(server -> server.task().name().equalsIgnoreCase(task)).toList();
     }
@@ -255,6 +266,7 @@ public final class ServerManager {
                 }
                 String java = this.javaExecutable();
                 SoftwareManager.Prepared prepared = this.software.prepare(task.software(), java);
+                server.setSoftwareJar(prepared.jar());
                 boolean copyTemplates = !task.staticServer() || !Files.isDirectory(server.directory());
                 if (!task.staticServer()) {
                     ServerFiles.deleteTree(server.directory());
