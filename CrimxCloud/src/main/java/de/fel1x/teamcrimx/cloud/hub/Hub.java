@@ -264,8 +264,7 @@ public final class Hub implements ServerListener {
             case Packet.Stopping ignored -> {
                 CloudServer server = this.cloud.servers().server(connection.name);
                 if (server != null) {
-                    server.markStopping();
-                    this.cloud.servers().fireChanged(server);
+                    this.cloud.servers().stopping(server);
                 }
             }
             case Packet.PublishState(ServerState state) -> {

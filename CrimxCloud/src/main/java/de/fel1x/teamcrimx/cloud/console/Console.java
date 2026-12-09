@@ -74,6 +74,12 @@ public final class Console implements CommandSource {
                     this.send("Mit 'shutdown' fährst du die Cloud herunter");
                 }
                 continue;
+            } catch (IllegalStateException exception) {
+                // 'shutdown' runs on its own thread and closes the terminal while this one waits for input
+                if (!this.running) {
+                    return;
+                }
+                throw exception;
             } catch (EndOfFileException exception) {
                 if (!isTerminal()) {
                     // started without a terminal (systemd, nohup): keep running, stop with SIGTERM
@@ -105,7 +111,9 @@ public final class Console implements CommandSource {
      */
     public @Nullable String ask(String prompt, boolean mask) {
         try {
-            if (!mask) {
+            // without a terminal nothing echoes the input anyway, and JLine's masked dumb mode
+            // redraws the prompt in a busy loop
+            if (!mask || !isTerminal()) {
                 return this.reader.readLine(prompt);
             }
             // passwords never end up in .console_history

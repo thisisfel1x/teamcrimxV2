@@ -24,6 +24,9 @@ public record Task(String name, Software software, int memory, List<String> jvmF
                    List<String> groups, int minServices, int maxServices, boolean staticServer, boolean lobby,
                    boolean maintenance, int port, Map<String, Object> properties) {
 
+    /** group with the files every Paper server needs (CrimxAPI, CrimxUtils, LuckPerms) */
+    public static final String PAPER_GROUP = "paper";
+
     public Task {
         jvmFlags = List.copyOf(jvmFlags);
         templates = List.copyOf(templates);
@@ -31,12 +34,18 @@ public record Task(String name, Software software, int memory, List<String> jvmF
         properties = Map.copyOf(properties);
     }
 
-    /** A new task with sensible defaults for its software */
+    /**
+     * A new task with sensible defaults for its software, laid out like the default tasks: Paper and
+     * AdvancedSlimePaper get the shared files through the group {@code paper}, a proxy the template
+     * {@code global/velocity}.
+     */
     public static Task create(String name, Software software, int memory) {
         boolean proxy = software.isProxy();
+        String own = name.toLowerCase(Locale.ROOT) + "/default";
         return new Task(name, software, memory, List.of(),
-                List.of("global/" + software.id(), name.toLowerCase(Locale.ROOT) + "/default"),
-                List.of(), proxy ? 1 : 0, proxy ? 1 : -1, proxy, false, false, proxy ? 25565 : 0, Map.of());
+                proxy ? List.of("global/velocity", own) : List.of(own),
+                proxy ? List.of() : List.of(PAPER_GROUP), proxy ? 1 : 0, proxy ? 1 : -1, proxy, false, false,
+                proxy ? 25565 : 0, Map.of());
     }
 
     static Task fromYaml(String name, Map<String, Object> map) {

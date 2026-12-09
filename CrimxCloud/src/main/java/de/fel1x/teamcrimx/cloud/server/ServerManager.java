@@ -267,7 +267,13 @@ public final class ServerManager {
                 LOGGER.info("Started {} (port {})", server.name(), server.port());
                 this.fireChanged(server);
                 server.process().onExit().thenRun(() -> this.exited(server));
-            } catch (IOException | RuntimeException exception) {
+            } catch (IOException | IllegalStateException exception) {
+                // expected problems (missing jar, EULA, download) - the message says everything
+                LOGGER.error("{} could not be started: {}", server.name(), exception.getMessage());
+                this.releaseStartSlot(server);
+                this.markFailure(server.task());
+                this.remove(server);
+            } catch (RuntimeException exception) {
                 LOGGER.error("{} could not be started: {}", server.name(), exception.getMessage(), exception);
                 this.releaseStartSlot(server);
                 this.markFailure(server.task());
@@ -327,6 +333,25 @@ public final class ServerManager {
         }
         server.requestStop();
         this.fireChanged(server);
+        this.killIfStillAlive(server);
+    }
+
+    /**
+     * The server announced its own stop. It has to exit within the stop timeout: a Paper server
+     * whose CrimxAPI plugin failed to enable says so as well, but keeps running without it.
+     */
+    public void stopping(CloudServer server) {
+        boolean wasReady = server.lifecycle() == ServerLifecycle.ONLINE;
+        server.markStopping();
+        if (!wasReady) {
+            LOGGER.warn("{} stops before it was ready - its log is in logs/", server.name());
+            this.markFailure(server.task());
+        }
+        this.fireChanged(server);
+        this.killIfStillAlive(server);
+    }
+
+    private void killIfStillAlive(CloudServer server) {
         this.scheduler.schedule(() -> {
             if (server.isAlive()) {
                 LOGGER.warn("{} did not stop within {} s, killing it", server.name(), this.config.stopTimeoutSeconds());

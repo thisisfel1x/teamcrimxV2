@@ -11,9 +11,11 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.stream.Stream;
@@ -28,7 +30,7 @@ public final class TaskRepository {
 
     private static final List<String> DEFAULT_TASKS =
             List.of("Proxy", "Lobby", "MlgWars", "Bingo", "BedWars", "ForceItemBattle", "Keksturm");
-    private static final List<String> DEFAULT_GROUPS = List.of("paper");
+    private static final List<String> DEFAULT_GROUPS = List.of(Task.PAPER_GROUP);
 
     private final Path tasksFolder;
     private final Path groupsFolder;
@@ -156,9 +158,9 @@ public final class TaskRepository {
         return true;
     }
 
-    /** @return templates of the groups of the task, then those of the task itself */
+    /** @return the templates of the groups and then of the task, each once, in copy order */
     public List<String> templatesOf(Task task) {
-        List<String> templates = new ArrayList<>();
+        Set<String> templates = new LinkedHashSet<>();
         for (String groupName : task.groups()) {
             Group group = this.group(groupName);
             if (group != null) {
@@ -166,7 +168,7 @@ public final class TaskRepository {
             }
         }
         templates.addAll(task.templates());
-        return templates;
+        return List.copyOf(templates);
     }
 
     // ---------------------------------------------------------------- helper

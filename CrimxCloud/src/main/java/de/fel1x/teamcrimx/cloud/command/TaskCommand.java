@@ -9,6 +9,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
 import java.util.Locale;
 
 /** {@code task list|info|create|delete|set|template|group} */
@@ -163,8 +164,10 @@ public final class TaskCommand implements Command {
             throw new CommandException(exception.getMessage());
         }
         this.cloud.tasks().save(changed);
+        // min/max are kept by the next tick and maintenance is pushed to the proxies at once
+        boolean immediate = Set.of("min-services", "max-services", "maintenance").contains(key);
         source.send(key + " von " + task.name() + (value.isEmpty() ? " entfernt" : " ist jetzt " + value)
-                + " - gilt für neu gestartete Server");
+                + (immediate ? " - gilt sofort" : " - gilt für neu gestartete Server"));
     }
 
     private void template(CommandSource source, List<String> args) throws CommandException, IOException {

@@ -34,6 +34,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.logging.Level;
 
 /**
  * The "CrimxAPI" plugin: boots the platform independent {@link CrimxAPI} and provides everything
@@ -59,6 +60,18 @@ public final class CrimxPaper extends JavaPlugin {
 
     @Override
     public void onEnable() {
+        try {
+            this.enable();
+        } catch (RuntimeException | LinkageError exception) {
+            // every other plugin of the network needs CrimxAPI: a server without it is useless and
+            // must not look like a running one to the cloud
+            this.getLogger().log(Level.SEVERE, "CrimxAPI could not be enabled - stopping the server", exception);
+            Bukkit.getPluginManager().disablePlugin(this);
+            Bukkit.shutdown();
+        }
+    }
+
+    private void enable() {
         instance = this;
         this.saveDefaultConfig();
         this.lobbyTasks = this.getConfig().getStringList("lobby-tasks");
