@@ -4,7 +4,8 @@
 # Only reachable from this machine (127.0.0.1). Data stays in the volume "mongo-data".
 services:
   mongodb:
-    image: mongo:8.0
+    # 8.x refuses to start on Linux kernels 6.19 - 7.0.13 (Docker Desktop ships 7.0.x, SERVER-121912)
+    image: mongo:7.0
     container_name: crimx-mongodb
     restart: unless-stopped
     environment:
