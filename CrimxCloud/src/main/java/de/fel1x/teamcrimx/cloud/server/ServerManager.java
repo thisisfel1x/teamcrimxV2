@@ -54,6 +54,8 @@ public final class ServerManager {
     private final Map<String, CloudServer> servers = new LinkedHashMap<>();
     private final Map<String, Integer> failures = new HashMap<>();
     private final Map<String, Long> blockedUntil = new HashMap<>();
+    // restarts whose replacement is not created yet, per task
+    private final Map<String, Integer> pendingRestarts = new HashMap<>();
     private final List<ServerListener> listeners = new CopyOnWriteArrayList<>();
     private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor(
             Thread.ofPlatform().name("server-manager").daemon().factory());
@@ -341,6 +343,10 @@ public final class ServerManager {
      * whose CrimxAPI plugin failed to enable says so as well, but keeps running without it.
      */
     public void stopping(CloudServer server) {
+        if (server.isStopRequested()) {
+            // the controller asked for it (stop, restart, shutdown) and already watches the exit
+            return;
+        }
         boolean wasReady = server.lifecycle() == ServerLifecycle.ONLINE;
         server.markStopping();
         if (!wasReady) {
@@ -352,6 +358,10 @@ public final class ServerManager {
     }
 
     private void killIfStillAlive(CloudServer server) {
+        if (this.shuttingDown) {
+            // shutdown() waits for every server itself
+            return;
+        }
         this.scheduler.schedule(() -> {
             if (server.isAlive()) {
                 LOGGER.warn("{} did not stop within {} s, killing it", server.name(), this.config.stopTimeoutSeconds());
@@ -387,15 +397,24 @@ public final class ServerManager {
         }
         Task task = this.tasks.task(server.task().name());
         Map<String, Object> properties = server.startProperties();
+        String taskName = server.task().name();
+        // until the replacement exists, min-services must not start one of its own
+        synchronized (this) {
+            this.pendingRestarts.merge(taskName, 1, Integer::sum);
+        }
         this.stop(server);
         Process process = server.process();
         CompletableFuture<?> gone = process != null ? process.onExit() : CompletableFuture.completedFuture(null);
         gone.thenRun(() -> this.scheduler.schedule(() -> {
-            if (task != null && !this.shuttingDown) {
-                try {
+            try {
+                if (task != null && !this.shuttingDown) {
                     this.start(task, properties);
-                } catch (IllegalStateException exception) {
-                    LOGGER.warn("Restart of {} failed: {}", name, exception.getMessage());
+                }
+            } catch (IllegalStateException exception) {
+                LOGGER.warn("Restart of {} failed: {}", name, exception.getMessage());
+            } finally {
+                synchronized (this) {
+                    this.pendingRestarts.computeIfPresent(taskName, (key, count) -> count > 1 ? count - 1 : null);
                 }
             }
         }, 1, TimeUnit.SECONDS));
@@ -530,6 +549,10 @@ public final class ServerManager {
         this.blockedUntil.put(task.name(), System.currentTimeMillis() + backoff);
     }
 
+    private synchronized int pendingRestartsOf(Task task) {
+        return this.pendingRestarts.getOrDefault(task.name(), 0);
+    }
+
     private synchronized long backoffOf(Task task) {
         return Math.max(1_000L, this.blockedUntil.getOrDefault(task.name(), 0L) - System.currentTimeMillis());
     }
@@ -553,7 +576,8 @@ public final class ServerManager {
             this.killStalledStarts();
             for (Task task : this.tasks.tasks()) {
                 long running = this.serversOf(task.name()).stream()
-                        .filter(server -> server.lifecycle() != ServerLifecycle.STOPPING).count();
+                        .filter(server -> server.lifecycle() != ServerLifecycle.STOPPING).count()
+                        + this.pendingRestartsOf(task);
                 if (running < task.minServices()) {
                     this.startIfAllowed(task);
                 }

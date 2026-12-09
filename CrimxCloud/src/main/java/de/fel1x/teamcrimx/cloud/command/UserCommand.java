@@ -7,6 +7,7 @@ import de.fel1x.teamcrimx.cloud.panel.PasswordHasher;
 import de.fel1x.teamcrimx.cloud.panel.Role;
 import de.fel1x.teamcrimx.cloud.panel.Totp;
 import de.fel1x.teamcrimx.cloud.panel.UserStore;
+import de.fel1x.teamcrimx.cloud.task.Names;
 
 import java.io.IOException;
 import java.util.List;
@@ -68,6 +69,13 @@ public final class UserCommand implements Command {
                         throw this.usageError();
                     }
                     Role role = this.role(args.get(2));
+                    // checked again by create, but before typing the password twice
+                    if (!Names.isValid(args.get(1))) {
+                        throw new CommandException("Ungültiger Name: nur Buchstaben, Ziffern, _ und -, höchstens 32 Zeichen");
+                    }
+                    if (users.get(args.get(1)) != null) {
+                        throw new CommandException("Das Konto " + args.get(1) + " gibt es schon");
+                    }
                     String password = this.askPassword(console);
                     PanelUser user = users.create(args.get(1), password, role);
                     console.send("Konto " + user.name() + " (" + role.id() + ") angelegt - 2FA mit 'user 2fa " + user.name() + "'");
