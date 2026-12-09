@@ -3,7 +3,6 @@ paper = "26.3.build.253-stable"
 mongodb = "5.14.0"
 adventure = "5.2.0"
 triumph-gui = "3.1.13"
-npc-lib = "3.0.0-beta.18"
 scoreboard-library = "2.8.3"
 fawe = "2.16.2"
 libsdisguises = "26.11.10"
@@ -26,7 +25,6 @@ mongodb-driver-sync = { module = "org.mongodb:mongodb-driver-sync", version.ref 
 adventure-api = { module = "net.kyori:adventure-api", version.ref = "adventure" }
 adventure-gson = { module = "net.kyori:adventure-text-serializer-gson", version.ref = "adventure" }
 triumph-gui = { module = "dev.triumphteam:triumph-gui", version.ref = "triumph-gui" }
-npc-lib-bukkit = { module = "io.github.juliarn:npc-lib-bukkit", version.ref = "npc-lib" }
 scoreboard-library-api = { module = "net.megavex:scoreboard-library-api", version.ref = "scoreboard-library" }
 scoreboard-library-implementation = { module = "net.megavex:scoreboard-library-implementation", version.ref = "scoreboard-library" }
 fawe-core = { module = "com.fastasyncworldedit:FastAsyncWorldEdit-Core", version.ref = "fawe" }

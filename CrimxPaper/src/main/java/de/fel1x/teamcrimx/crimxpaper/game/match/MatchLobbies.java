@@ -1,6 +1,6 @@
 package de.fel1x.teamcrimx.crimxpaper.game.match;
 
-import com.github.juliarn.npclib.api.Npc;
+import de.fel1x.teamcrimx.crimxpaper.npc.Npc;
 import com.infernalsuite.asp.api.world.SlimeWorld;
 import de.fel1x.teamcrimx.crimxapi.CrimxAPI;
 import de.fel1x.teamcrimx.crimxpaper.game.WaitingLobby;
@@ -80,7 +80,7 @@ public final class MatchLobbies {
                 WaitingLobby.prepareWorld(world, spawn);
                 world.setAutoSave(false);
                 match.addWorld(world);
-                List<Npc<World, Player, ItemStack, Plugin>> npcs = this.waitingLobby.spawnTopPlayers(prepared.top(), world);
+                List<Npc> npcs = this.waitingLobby.spawnTopPlayers(prepared.top(), world);
                 future.complete(new MatchLobby(world, spawn, npcs));
             } catch (RuntimeException exception) {
                 future.completeExceptionally(exception);
@@ -161,14 +161,14 @@ public final class MatchLobbies {
      * The waiting lobby of one match. The world is unloaded with the match; {@link #close()} removes
      * the NPCs, which are not part of the world.
      */
-    public record MatchLobby(World world, Location spawn, List<Npc<World, Player, ItemStack, Plugin>> npcs) {
+    public record MatchLobby(World world, Location spawn, List<Npc> npcs) {
 
         public Location spawn() {
             return this.spawn.clone();
         }
 
         public void close() {
-            this.npcs.forEach(Npc::unlink);
+            this.npcs.forEach(Npc::remove);
         }
     }
 }

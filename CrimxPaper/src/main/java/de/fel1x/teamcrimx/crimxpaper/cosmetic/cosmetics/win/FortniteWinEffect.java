@@ -1,23 +1,17 @@
 package de.fel1x.teamcrimx.crimxpaper.cosmetic.cosmetics.win;
 
-import com.github.juliarn.npclib.api.Npc;
-import com.github.juliarn.npclib.api.protocol.meta.EntityMetadataFactory;
-import com.github.juliarn.npclib.bukkit.util.BukkitPlatformUtil;
 import de.fel1x.teamcrimx.crimxapi.cosmetic.CosmeticCategory;
 import de.fel1x.teamcrimx.crimxapi.text.Messages;
 import de.fel1x.teamcrimx.crimxpaper.CrimxPaper;
 import de.fel1x.teamcrimx.crimxpaper.cosmetic.WinAnimationCosmetic;
+import de.fel1x.teamcrimx.crimxpaper.npc.Npc;
 import de.fel1x.teamcrimx.crimxpaper.utils.MathUtils;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
 import org.bukkit.Location;
 import org.bukkit.Material;
-import org.bukkit.World;
-import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
-import org.bukkit.inventory.ItemStack;
-import org.bukkit.plugin.Plugin;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -27,8 +21,7 @@ import java.util.List;
  */
 public class FortniteWinEffect extends WinAnimationCosmetic {
 
-    private final List<Npc<World, Player, ItemStack, Plugin>> npcs = new ArrayList<>();
-    private final List<Entity> headers = new ArrayList<>();
+    private final List<Npc> npcs = new ArrayList<>();
     private int countdown = 10;
 
     private static final String VALUE = "ewogICJ0aW1lc3RhbXAiIDogMTU5Mzg1OTcyMDU5NSwKICAicHJvZmlsZUlkIiA6ICI5MWYwNGZlOTBmMzY0M2I1OGYyMGUzMzc1Zjg2ZDM5ZSIsCiAgInByb2ZpbGVOYW1lIiA6ICJTdG9ybVN0b3JteSIsCiAgInNpZ25hdHVyZVJlcXVpcmVkIiA6IHRydWUsCiAgInRleHR1cmVzIiA6IHsKICAgICJTS0lOIiA6IHsKICAgICAgInVybCIgOiAiaHR0cDovL3RleHR1cmVzLm1pbmVjcmFmdC5uZXQvdGV4dHVyZS9kZjVjZTk2NmQ5ZjU2MDM0MjVkMjBiMTMxMzgwMWUwNDNlODMyZjE5YjU5ZDMyMzU2Mjg3MDEyOWUzMjU5NzcyIiwKICAgICAgIm1ldGFkYXRhIiA6IHsKICAgICAgICAibW9kZWwiIDogInNsaW0iCiAgICAgIH0KICAgIH0KICB9Cn0=";
@@ -73,9 +66,11 @@ public class FortniteWinEffect extends WinAnimationCosmetic {
     @Override
     public void win() {
         for (Location point : MathUtils.getCirclePoints(this.player.getLocation(), 2.5, 5)) {
-            this.npcs.add(this.plugin.getNpcFactory().spawn(point, VALUE, SIGNATURE, false));
-            this.headers.addAll(this.plugin.getNpcFactory().spawnHeader(point,
-                    Component.text("EPIC WIN", NamedTextColor.AQUA, TextDecoration.BOLD)));
+            this.npcs.add(this.plugin.getNpcManager().builder(point)
+                    .skin(VALUE, SIGNATURE)
+                    .lookAtPlayer(false)
+                    .header(Component.text("EPIC WIN", NamedTextColor.AQUA, TextDecoration.BOLD))
+                    .spawn());
         }
         this.runTaskTimer(this.plugin, 10L, 10L);
     }
@@ -83,15 +78,14 @@ public class FortniteWinEffect extends WinAnimationCosmetic {
     @Override
     public void run() {
         if (this.countdown-- <= 0 || !this.player.isOnline()) {
-            this.npcs.forEach(Npc::unlink);
-            this.headers.forEach(Entity::remove);
+            this.npcs.forEach(Npc::remove);
             this.cancel();
             return;
         }
 
-        for (Npc<World, Player, ItemStack, Plugin> npc : this.npcs) {
-            npc.changeMetadata(EntityMetadataFactory.sneakingMetaFactory(), this.random.nextBoolean()).scheduleForTracked();
-            npc.lookAt(BukkitPlatformUtil.positionFromBukkitLegacy(this.player.getEyeLocation())).scheduleForTracked();
+        for (Npc npc : this.npcs) {
+            npc.setSneaking(this.random.nextBoolean());
+            npc.lookAt(this.player.getEyeLocation());
         }
     }
 }
