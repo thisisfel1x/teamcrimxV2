@@ -1,14 +1,13 @@
 package de.fel1x.teamcrimx.crimxlobby.npc;
 
-import com.github.juliarn.npclib.api.Npc;
-import com.github.juliarn.npclib.api.event.InteractNpcEvent;
 import de.fel1x.teamcrimx.crimxapi.text.Prefix;
 import de.fel1x.teamcrimx.crimxlobby.CrimxLobby;
 import de.fel1x.teamcrimx.crimxlobby.spawn.Spawn;
 import de.fel1x.teamcrimx.crimxlobby.util.LobbyTextures;
 import de.fel1x.teamcrimx.crimxpaper.CrimxPaper;
-import de.fel1x.teamcrimx.crimxpaper.npc.NpcFactory;
-import de.fel1x.teamcrimx.crimxpaper.util.Tasks;
+import de.fel1x.teamcrimx.crimxpaper.event.NpcInteractEvent;
+import de.fel1x.teamcrimx.crimxpaper.npc.Npc;
+import de.fel1x.teamcrimx.crimxpaper.npc.NpcManager;
 import de.fel1x.teamcrimx.crimxpaper.utils.ItemBuilder;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -16,12 +15,13 @@ import net.kyori.adventure.text.format.TextColor;
 import net.kyori.adventure.text.format.TextDecoration;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
-import org.bukkit.World;
+import org.bukkit.Material;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.WanderingTrader;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.plugin.Plugin;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -30,7 +30,7 @@ import java.util.List;
 /**
  * The NPCs of the lobby: coin shop, quick join of MlgWars, Bingo, BedWars, ForceItemBattle and Keksturm and the "Selbsthilfezentrale" trader.
  */
-public final class LobbyNpcs {
+public final class LobbyNpcs implements Listener {
 
     /** the color of the ForceItemBattle prefix */
     private static final TextColor FORCE_ITEM_BATTLE_COLOR = TextColor.color(0xF9A03F);
@@ -38,21 +38,24 @@ public final class LobbyNpcs {
     private static final TextColor KEKSTURM_COLOR = TextColor.color(0xC68642);
 
     private final CrimxLobby plugin;
+    /** size of the spinning item above the NPC headers */
+    private static final float ICON_SCALE = 0.6f;
+
     private final List<Entity> entities = new ArrayList<>();
+    private final List<Npc> spawned = new ArrayList<>();
     private final GameMenu mlgWarsMenu;
     private final GameMenu bingoMenu;
     private final GameMenu bedWarsMenu;
     private final GameMenu forceItemBattleMenu;
     private final GameMenu keksturmMenu;
 
-    private @Nullable Npc<World, Player, ItemStack, Plugin> shopNpc;
-    private @Nullable Npc<World, Player, ItemStack, Plugin> mlgWarsNpc;
-    private @Nullable Npc<World, Player, ItemStack, Plugin> bingoNpc;
-    private @Nullable Npc<World, Player, ItemStack, Plugin> bedWarsNpc;
-    private @Nullable Npc<World, Player, ItemStack, Plugin> forceItemBattleNpc;
-    private @Nullable Npc<World, Player, ItemStack, Plugin> keksturmNpc;
+    private @Nullable Npc shopNpc;
+    private @Nullable Npc mlgWarsNpc;
+    private @Nullable Npc bingoNpc;
+    private @Nullable Npc bedWarsNpc;
+    private @Nullable Npc forceItemBattleNpc;
+    private @Nullable Npc keksturmNpc;
     private @Nullable Entity dealer;
-    private boolean handlerRegistered;
 
     public LobbyNpcs(CrimxLobby plugin) {
         this.plugin = plugin;
@@ -72,50 +75,55 @@ public final class LobbyNpcs {
         // waiting players and servers change all the time: open menus follow every second
         List<GameMenu> menus = List.of(this.mlgWarsMenu, this.bingoMenu, this.bedWarsMenu, this.forceItemBattleMenu, this.keksturmMenu);
         Bukkit.getScheduler().runTaskTimer(plugin, () -> menus.forEach(GameMenu::tick), 20L, 20L);
+        Bukkit.getPluginManager().registerEvents(this, plugin);
     }
 
     public void spawn() {
-        NpcFactory factory = CrimxPaper.getInstance().getNpcFactory();
+        NpcManager npcs = CrimxPaper.getInstance().getNpcManager();
 
         Location shop = this.plugin.getSpawnManager().get(Spawn.SHOP_NPC);
         if (shop != null) {
-            this.shopNpc = factory.spawn(shop, LobbyTextures.SHOP_NPC_TEXTURE, LobbyTextures.SHOP_NPC_SIGNATURE, true);
-            this.entities.addAll(factory.spawnHeader(shop,
-                    Component.text().append(Component.text("teamcrimx", NamedTextColor.AQUA))
-                            .append(Component.text("DE", NamedTextColor.AQUA, TextDecoration.BOLD))
-                            .append(Prefix.SEPARATOR).append(Component.text("Coinshop", NamedTextColor.AQUA)).build(),
-                    Component.text("Heute gute Pleis", NamedTextColor.GRAY)));
+            this.shopNpc = this.track(npcs.builder(shop)
+                    .skin(LobbyTextures.SHOP_NPC_TEXTURE, LobbyTextures.SHOP_NPC_SIGNATURE)
+                    .header(Component.text().append(Component.text("teamcrimx", NamedTextColor.AQUA))
+                                    .append(Component.text("DE", NamedTextColor.AQUA, TextDecoration.BOLD))
+                                    .append(Prefix.SEPARATOR).append(Component.text("Coinshop", NamedTextColor.AQUA)).build(),
+                            Component.text("Heute gute Pleis", NamedTextColor.GRAY))
+                    .icon(new ItemStack(Material.GOLD_INGOT), ICON_SCALE)
+                    .spawn());
         }
 
         Location mlgWars = this.plugin.getSpawnManager().get(Spawn.MLGWARS_NPC);
         if (mlgWars != null) {
-            this.mlgWarsNpc = factory.spawn(mlgWars, LobbyTextures.MLGWARS_NPC_TEXTURE, LobbyTextures.MLGWARS_NPC_SIGNATURE, true);
-            this.entities.addAll(factory.spawnHeader(mlgWars,
-                    Component.text("Keine Zeit?", NamedTextColor.GRAY),
-                    Component.text("Quickjoin!", TextColor.color(0x7417E4)),
-                    Component.text("Falsche Größe?", NamedTextColor.GRAY),
-                    Component.text("Server starten!", TextColor.color(0x03F102))));
+            this.mlgWarsNpc = this.track(npcs.builder(mlgWars)
+                    .skin(LobbyTextures.MLGWARS_NPC_TEXTURE, LobbyTextures.MLGWARS_NPC_SIGNATURE)
+                    .header(Component.text("Keine Zeit?", NamedTextColor.GRAY),
+                            Component.text("Quickjoin!", TextColor.color(0x7417E4)),
+                            Component.text("Falsche Größe?", NamedTextColor.GRAY),
+                            Component.text("Server starten!", TextColor.color(0x03F102)))
+                    .icon(new ItemStack(Material.WATER_BUCKET), ICON_SCALE)
+                    .spawn());
         }
 
         Location bingo = this.plugin.getSpawnManager().get(Spawn.BINGO_NPC);
         if (bingo != null) {
-            this.bingoNpc = this.spawnGameNpc(factory, bingo, "bingo", Component.text("Bingo", NamedTextColor.GREEN));
+            this.bingoNpc = this.spawnGameNpc(npcs, bingo, "bingo", Component.text("Bingo", NamedTextColor.GREEN), Material.FILLED_MAP);
         }
 
         Location bedWars = this.plugin.getSpawnManager().get(Spawn.BEDWARS_NPC);
         if (bedWars != null) {
-            this.bedWarsNpc = this.spawnGameNpc(factory, bedWars, "bedwars", Component.text("BedWars", NamedTextColor.RED));
+            this.bedWarsNpc = this.spawnGameNpc(npcs, bedWars, "bedwars", Component.text("BedWars", NamedTextColor.RED), Material.RED_BED);
         }
 
         Location forceItemBattle = this.plugin.getSpawnManager().get(Spawn.FORCE_ITEM_BATTLE_NPC);
         if (forceItemBattle != null) {
-            this.forceItemBattleNpc = this.spawnGameNpc(factory, forceItemBattle, "forceitembattle",
-                    Component.text("ForceItemBattle", FORCE_ITEM_BATTLE_COLOR));
+            this.forceItemBattleNpc = this.spawnGameNpc(npcs, forceItemBattle, "forceitembattle",
+                    Component.text("ForceItemBattle", FORCE_ITEM_BATTLE_COLOR), Material.ITEM_FRAME);
         }
 
         Location keksturm = this.plugin.getSpawnManager().get(Spawn.KEKSTURM_NPC);
         if (keksturm != null) {
-            this.keksturmNpc = this.spawnGameNpc(factory, keksturm, "keksturm", Component.text("Keksturm", KEKSTURM_COLOR));
+            this.keksturmNpc = this.spawnGameNpc(npcs, keksturm, "keksturm", Component.text("Keksturm", KEKSTURM_COLOR), Material.COOKIE);
         }
 
         Location profile = this.plugin.getSpawnManager().get(Spawn.PROFILE_NPC);
@@ -130,20 +138,6 @@ public final class LobbyNpcs {
             });
             this.entities.add(this.dealer);
         }
-
-        if (this.handlerRegistered) {
-            return;
-        }
-        this.handlerRegistered = true;
-        // npc-lib fires its events off the main thread
-        factory.getPlatform().eventManager().registerEventHandler(InteractNpcEvent.class, event -> {
-            Npc<World, Player, ItemStack, Plugin> npc = event.npc();
-            Player player = event.player();
-            if (event.hand() != InteractNpcEvent.Hand.MAIN_HAND) {
-                return;
-            }
-            Tasks.sync(() -> this.handleInteract(player, npc));
-        });
     }
 
     /** Spawns all NPCs again, e.g. after a position was changed in the setup */
@@ -160,24 +154,8 @@ public final class LobbyNpcs {
     }
 
     public void remove() {
-        if (this.shopNpc != null) {
-            this.shopNpc.unlink();
-        }
-        if (this.mlgWarsNpc != null) {
-            this.mlgWarsNpc.unlink();
-        }
-        if (this.bingoNpc != null) {
-            this.bingoNpc.unlink();
-        }
-        if (this.bedWarsNpc != null) {
-            this.bedWarsNpc.unlink();
-        }
-        if (this.forceItemBattleNpc != null) {
-            this.forceItemBattleNpc.unlink();
-        }
-        if (this.keksturmNpc != null) {
-            this.keksturmNpc.unlink();
-        }
+        this.spawned.forEach(Npc::remove);
+        this.spawned.clear();
         this.entities.forEach(Entity::remove);
         this.entities.clear();
     }
@@ -186,21 +164,24 @@ public final class LobbyNpcs {
         return entity.equals(this.dealer);
     }
 
-    private void handleInteract(Player player, Npc<World, Player, ItemStack, Plugin> npc) {
-        if (!player.isOnline() || this.plugin.getPlayers().isBuilding(player)) {
+    @EventHandler
+    public void onNpcInteract(NpcInteractEvent event) {
+        Player player = event.getPlayer();
+        Npc npc = event.getNpc();
+        if (this.plugin.getPlayers().isBuilding(player)) {
             return;
         }
-        if (this.shopNpc != null && npc.entityId() == this.shopNpc.entityId()) {
+        if (npc == this.shopNpc) {
             this.plugin.getCosmeticInventory().openShop(player);
-        } else if (this.mlgWarsNpc != null && npc.entityId() == this.mlgWarsNpc.entityId()) {
+        } else if (npc == this.mlgWarsNpc) {
             this.mlgWarsMenu.open(player);
-        } else if (this.bingoNpc != null && npc.entityId() == this.bingoNpc.entityId()) {
+        } else if (npc == this.bingoNpc) {
             this.bingoMenu.open(player);
-        } else if (this.bedWarsNpc != null && npc.entityId() == this.bedWarsNpc.entityId()) {
+        } else if (npc == this.bedWarsNpc) {
             this.bedWarsMenu.open(player);
-        } else if (this.forceItemBattleNpc != null && npc.entityId() == this.forceItemBattleNpc.entityId()) {
+        } else if (npc == this.forceItemBattleNpc) {
             this.forceItemBattleMenu.open(player);
-        } else if (this.keksturmNpc != null && npc.entityId() == this.keksturmNpc.entityId()) {
+        } else if (npc == this.keksturmNpc) {
             this.keksturmMenu.open(player);
         }
     }
@@ -208,17 +189,24 @@ public final class LobbyNpcs {
     /**
      * NPC of a game with sizes. The skin comes from {@code <configKey>.npc-skin}, the MlgWars skin is the fallback.
      */
-    private Npc<World, Player, ItemStack, Plugin> spawnGameNpc(NpcFactory factory, Location location, String configKey, Component name) {
+    private Npc spawnGameNpc(NpcManager npcs, Location location, String configKey, Component name, Material icon) {
         String texture = this.plugin.getConfig().getString(configKey + ".npc-skin.texture", "");
         String signature = this.plugin.getConfig().getString(configKey + ".npc-skin.signature", "");
         if (texture.isEmpty() || signature.isEmpty()) {
             texture = LobbyTextures.MLGWARS_NPC_TEXTURE;
             signature = LobbyTextures.MLGWARS_NPC_SIGNATURE;
         }
-        Npc<World, Player, ItemStack, Plugin> npc = factory.spawn(location, texture, signature, true);
-        this.entities.addAll(factory.spawnHeader(location, name,
-                Component.text("Quickjoin!", TextColor.color(0x7417E4)),
-                Component.text("Wähle deine Größe", NamedTextColor.GRAY)));
+        return this.track(npcs.builder(location)
+                .skin(texture, signature)
+                .header(name,
+                        Component.text("Quickjoin!", TextColor.color(0x7417E4)),
+                        Component.text("Wähle deine Größe", NamedTextColor.GRAY))
+                .icon(new ItemStack(icon), ICON_SCALE)
+                .spawn());
+    }
+
+    private Npc track(Npc npc) {
+        this.spawned.add(npc);
         return npc;
     }
 }

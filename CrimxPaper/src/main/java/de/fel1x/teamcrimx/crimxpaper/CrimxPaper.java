@@ -1,6 +1,5 @@
 package de.fel1x.teamcrimx.crimxpaper;
 
-import com.github.juliarn.npclib.bukkit.BukkitPlatform;
 import de.fel1x.teamcrimx.crimxapi.CrimxAPI;
 import de.fel1x.teamcrimx.crimxapi.CrimxConfig;
 import de.fel1x.teamcrimx.crimxapi.server.ServerType;
@@ -21,7 +20,7 @@ import de.fel1x.teamcrimx.crimxpaper.event.PlayerCoinsChangeEvent;
 import de.fel1x.teamcrimx.crimxpaper.listener.CloudNetListener;
 import de.fel1x.teamcrimx.crimxpaper.listener.PlayerConnectionListener;
 import de.fel1x.teamcrimx.crimxpaper.network.PaperNetworkBridge;
-import de.fel1x.teamcrimx.crimxpaper.npc.NpcFactory;
+import de.fel1x.teamcrimx.crimxpaper.npc.NpcManager;
 import de.fel1x.teamcrimx.crimxpaper.rank.RankService;
 import de.fel1x.teamcrimx.crimxpaper.util.Tasks;
 import net.megavex.scoreboardlibrary.api.ScoreboardLibrary;
@@ -47,7 +46,7 @@ public final class CrimxPaper extends JavaPlugin {
     private CrimxAPI api;
     private CosmeticManager cosmeticManager;
     private ScoreboardLibrary scoreboardLibrary;
-    private NpcFactory npcFactory;
+    private NpcManager npcManager;
     private RankService rankService;
     private NickManager nickManager;
     private CloudNetListener cloudNetListener;
@@ -77,11 +76,7 @@ public final class CrimxPaper extends JavaPlugin {
         this.cosmeticManager = new CosmeticManager();
         this.cosmeticManager.setDisplayCosmetics(serverType == ServerType.LOBBY_SERVER);
 
-        this.npcFactory = new NpcFactory(BukkitPlatform.bukkitNpcPlatformBuilder()
-                .extension(this)
-                .actionController(builder -> {
-                })
-                .build());
+        this.npcManager = new NpcManager(this);
 
         try {
             this.scoreboardLibrary = ScoreboardLibrary.loadScoreboardLibrary(this);
@@ -128,6 +123,9 @@ public final class CrimxPaper extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        if (this.npcManager != null) {
+            this.npcManager.removeAll();
+        }
         if (this.cloudNetListener != null) {
             this.cloudNetListener.unregister();
         }
@@ -182,7 +180,7 @@ public final class CrimxPaper extends JavaPlugin {
         return this.rankService;
     }
 
-    public NpcFactory getNpcFactory() {
-        return this.npcFactory;
+    public NpcManager getNpcManager() {
+        return this.npcManager;
     }
 }

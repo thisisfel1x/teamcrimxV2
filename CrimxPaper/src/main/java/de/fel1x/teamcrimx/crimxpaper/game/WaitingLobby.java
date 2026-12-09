@@ -1,11 +1,11 @@
 package de.fel1x.teamcrimx.crimxpaper.game;
 
-import com.github.juliarn.npclib.api.Npc;
 import de.fel1x.teamcrimx.crimxapi.CrimxAPI;
 import de.fel1x.teamcrimx.crimxapi.text.Prefix;
 import de.fel1x.teamcrimx.crimxapi.user.NetworkUser;
 import de.fel1x.teamcrimx.crimxpaper.CrimxPaper;
-import de.fel1x.teamcrimx.crimxpaper.npc.NpcFactory;
+import de.fel1x.teamcrimx.crimxpaper.npc.Npc;
+import de.fel1x.teamcrimx.crimxpaper.npc.NpcManager;
 import de.fel1x.teamcrimx.crimxpaper.util.Tasks;
 import de.fel1x.teamcrimx.crimxpaper.utils.Heads;
 import net.kyori.adventure.text.Component;
@@ -133,11 +133,11 @@ public class WaitingLobby {
     /**
      * Spawns the NPCs of the best players into a world (main thread).
      *
-     * @return the NPCs, to be unlinked when the world goes away
+     * @return the NPCs (with their headers), to be removed when the world goes away
      */
-    public List<Npc<World, Player, ItemStack, Plugin>> spawnTopPlayers(List<TopPlayer> top, World world) {
-        NpcFactory factory = CrimxPaper.getInstance().getNpcFactory();
-        List<Npc<World, Player, ItemStack, Plugin>> npcs = new ArrayList<>();
+    public List<Npc> spawnTopPlayers(List<TopPlayer> top, World world) {
+        NpcManager npcs = CrimxPaper.getInstance().getNpcManager();
+        List<Npc> spawned = new ArrayList<>();
         for (int i = 0; i < 3; i++) {
             Location location = this.getPosition("TOP" + (i + 1), world);
             if (location == null) {
@@ -146,11 +146,13 @@ public class WaitingLobby {
             TopPlayer player = i < top.size() ? top.get(i) : new TopPlayer(
                     Component.text("Nicht besetzt", NamedTextColor.RED),
                     Heads.EMPTY_NPC_TEXTURE, Heads.EMPTY_NPC_SIGNATURE);
-            npcs.add(factory.spawn(location, player.texture(), player.signature(), true));
-            factory.spawnHeader(location, Component.text().append(Component.text("#" + (i + 1), NamedTextColor.GRAY))
-                    .append(Prefix.SEPARATOR).append(player.name()).build());
+            spawned.add(npcs.builder(location)
+                    .skin(player.texture(), player.signature())
+                    .header(Component.text().append(Component.text("#" + (i + 1), NamedTextColor.GRAY))
+                            .append(Prefix.SEPARATOR).append(player.name()).build())
+                    .spawn());
         }
-        return npcs;
+        return spawned;
     }
 
     // ranking and skins come from the database - loaded off the main thread, spawned on it

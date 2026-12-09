@@ -74,7 +74,7 @@ Package-Basis: `de.fel1x.teamcrimx.<modul>`.
 | `CrimxPaper` | Plugin-Hauptklasse, startet `CrimxAPI`, hält Cosmetics, Scoreboard-Library, NPCs, Ränge |
 | `command` | `/coins`, `/friend`, `/party`, `/clan`, `/joinme`, `/cosmeticdebug`, `/nickskin`, `/nicklist` |
 | `cosmetic` | Cosmetic-Framework (`BaseCosmetic`, `Gadget`, `CosmeticRegistry`, `CosmeticManager`) und Implementierungen |
-| `event` | Bukkit-Events: `PlayerCoinsChangeEvent`, `FriendStatusEvent`, `ClanUpdateEvent` |
+| `event` | Bukkit-Events: `PlayerCoinsChangeEvent`, `FriendStatusEvent`, `ClanUpdateEvent`, `NpcInteractEvent` |
 | `listener` | Join/Quit, Netzwerk-Events |
 | `network` | `PaperNetworkBridge` (lokale Abkürzungen über der CloudNetBridge) |
 | `game` | Gemeinsames Spiel-Gerüst: `WaitingLobby` (Wartelobby mit Top-3-NPCs), `GamePlayers` (Join-/Quit-Meldung, Reset), `LobbyTransfer`, `SetupMode` (Start-Property `setup`), `IdleShutdown` (leere Server beenden) |
@@ -87,7 +87,7 @@ Package-Basis: `de.fel1x.teamcrimx.<modul>`.
 | `game.combat` | `LegacyCombat` (1.8-Kampf: kein Angriffs-Cooldown, kein Sweep) |
 | `game` (`TestRound`) | Testrunden: Property `test` (Match bzw. Start-Property bei FIB), Argument `/start test`, Permission `<spiel>.start.test` |
 | `world` | `SlimeMaps` (Maps als Slime-Welten in GridFS: Import, schreibgeschützt laden, speichern; nur auf AdvancedSlimePaper), `Position`, `BlockPos`, `Region` (Quader), `SetupMarkers` (schwebende Beschriftungen beim Map-Setup) |
-| `npc` | `NpcFactory` (npc-lib v3) |
+| `npc` | `NpcManager` + `Npc`: eigene NPCs als `Mannequin`-Entity mit Skin, `TextDisplay`-Kopfzeile und drehendem `ItemDisplay`-Symbol; Kopf folgt Spielern, Nachmachen von Schleichen/Schlagen, Sichtbarkeit pro Spieler, Klicks als `NpcInteractEvent` (`event`) |
 | `rank` | `RankService` (LuckPerms: Prefix, Tab, Nametags; echter Rang genickter Spieler nur für Berechtigte) |
 | `nick` | `NickManager` (Nick beim Login auf Spielservern), `NickNames` (Namensgenerator), `Nick` |
 | `util` | `Tasks` (async/sync-Brücke) |
@@ -216,7 +216,7 @@ Eigenes Admin-Plugin für jeden Server (`depend: CrimxAPI` nur für das Nachrich
 5. **Ein MongoClient pro Server.** `CrimxAPI.init(...)` nur in `CrimxPaper`, sonst überall `CrimxAPI.get()`.
 6. **Netzwerkweite Events** kommen auf jedem Server an. Was nur einmal passieren darf, über `MongoDB#tryClaim` absichern.
 7. **Caching:** Daten einmal beim Join laden und im Speicher halten (z. B. `LobbyPlayer`, `GamePlayer`, `CosmeticManager`). Inventare einmal bauen und nur geänderte Slots aktualisieren. Cloud-Daten in der Lobby über `ServiceCache`.
-8. **Scoreboards** über scoreboard-library (Sidebar, Teams), **Inventare** über triumph-gui, **NPCs** über npc-lib v3. Keine eigenen Packet-Hacks, kein Reflection auf NMS.
+8. **Scoreboards** über scoreboard-library (Sidebar, Teams), **Inventare** über triumph-gui, **NPCs** über `crimxpaper.npc` (echte Entities, kein npc-lib: dessen PacketEvents läuft nicht mit Adventure 5), schwebende Texte und Items über `TextDisplay`/`ItemDisplay`. Keine eigenen Packet-Hacks, kein Reflection auf NMS.
 9. **Ergebnisse statt Exceptions:** Services liefern Enums wie `FriendResult` oder `OptionalInt`; Commands übersetzen sie in Meldungen.
 10. **Kein Polling der Datenbank in Tick-Schleifen.**
 
@@ -279,7 +279,7 @@ Strings werden in der Grundfarbe gesetzt, Components behalten ihre eigene Farbe.
 | Integrationstests | `CRIMX_TEST_MONGO_URI=mongodb://… ./gradlew :CrimxAPI:test` (ohne Variable übersprungen) |
 
 - Gradle 9.7.1 mit Kotlin-DSL, Toolchain Java 25.
-- `CrimxPaper` wird mit Shadow gebaut und bündelt `CrimxAPI`, MongoDB-Treiber, triumph-gui, npc-lib (inkl. relocated PacketEvents), scoreboard-library und den Slime-Loader für MongoDB (die ASP-API liefert der AdvancedSlimePaper-Server). Adventure, Gson und Annotations liefert Paper.
+- `CrimxPaper` wird mit Shadow gebaut und bündelt `CrimxAPI`, MongoDB-Treiber, triumph-gui, scoreboard-library und den Slime-Loader für MongoDB (die ASP-API liefert der AdvancedSlimePaper-Server). Adventure, Gson und Annotations liefert Paper.
 - `CrimxLobby`, `MlgWars`, `Bingo`, `BedWars`, `ForceItemBattle` und `Keksturm` nutzen `CrimxPaper` nur `compileOnly` – zur Laufzeit kommt alles aus dem CrimxAPI-Plugin.
 
 ## Server-Setup (Kurzfassung)
