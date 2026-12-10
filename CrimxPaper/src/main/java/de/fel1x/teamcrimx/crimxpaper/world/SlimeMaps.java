@@ -52,9 +52,15 @@ public final class SlimeMaps {
         }
     }
 
-    /** @return name of the slime world of a map */
+    /**
+     * @return name of the slime world of a map; world keys only allow a-z, 0-9, _ and -, so a map
+     *         like "Müsli" gets the world {@code <prefix>muesli}
+     */
     public static String worldName(String worldPrefix, String mapName) {
-        return worldPrefix + mapName.toLowerCase(Locale.ROOT);
+        String name = mapName.toLowerCase(Locale.ROOT)
+                .replace("ä", "ae").replace("ö", "oe").replace("ü", "ue").replace("ß", "ss")
+                .replaceAll("[^a-z0-9_\\-]", "_");
+        return worldPrefix + name;
     }
 
     public String worldName(String mapName) {
