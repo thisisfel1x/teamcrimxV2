@@ -74,7 +74,7 @@ public class SetupCommand implements TabExecutor {
         }
         World world = Bukkit.getWorld(worldName);
         if (world != null) {
-            world.save();
+            world.save(true); // flush: the import reads the region files right after
         }
         player.sendMessage(Messages.info(Prefix.BINGO, "Die Wartelobby ", Messages.hl(worldName), " wird übernommen"));
         Tasks.async(() -> this.bingo.getLobbies().importFolder(), imported -> player.sendMessage(imported

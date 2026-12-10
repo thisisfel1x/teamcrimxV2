@@ -13,8 +13,14 @@ import org.bukkit.World;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.stream.Stream;
 
 /**
  * Game maps as slime worlds (AdvancedSlimePaper), stored in a GridFS bucket of the network
@@ -85,10 +91,94 @@ public final class SlimeMaps {
             if (this.loader.worldExists(this.worldName(mapName))) {
                 return false;
             }
-            SlimeWorld world = this.asp.readVanillaWorld(worldFolder, this.worldName(mapName), this.loader);
-            this.asp.saveWorld(world);
+            Path copy = null;
+            File source = worldFolder;
+            if (!new File(worldFolder, "level.dat").isFile()) {
+                copy = classicCopy(worldFolder.getName());
+                if (copy == null) {
+                    throw new IllegalStateException(worldFolder + " is no world folder");
+                }
+                source = copy.toFile();
+            }
+            try {
+                SlimeWorld world = this.asp.readVanillaWorld(source, this.worldName(mapName), this.loader);
+                this.asp.saveWorld(world);
+            } finally {
+                if (copy != null) {
+                    deleteTree(copy);
+                }
+            }
             return true;
         });
+    }
+
+    /**
+     * @return whether {@link #importWorld} finds a world under this folder name: a classic world
+     *         folder or a world Paper moved into the main world after loading it
+     */
+    public static boolean isImportable(String folderName) {
+        return new File(new File(Bukkit.getWorldContainer(), folderName), "level.dat").isFile()
+                || movedWorld(folderName) != null;
+    }
+
+    /*
+     * Since 26.1 Paper moves every world it loads into the main world (world/dimensions/minecraft/<key>,
+     * without level.dat), e.g. the waiting lobby on a setup server. ASP only reads the classic layout,
+     * so region/ and entities/ are copied next to the level.dat of the main world. The world must be
+     * saved before, and every chunk must have the version of that level.dat (convert old worlds first).
+     */
+    private static @Nullable Path classicCopy(String folderName) throws IOException {
+        Path dimension = movedWorld(folderName);
+        if (dimension == null) {
+            return null;
+        }
+        Path levelDat = dimension.getParent().getParent().getParent().resolve("level.dat");
+        Path copy = Files.createTempDirectory("slime-import-");
+        Files.copy(levelDat, copy.resolve("level.dat"));
+        for (String part : List.of("region", "entities")) {
+            Path from = dimension.resolve(part);
+            if (Files.isDirectory(from)) {
+                Path to = Files.createDirectories(copy.resolve(part));
+                try (Stream<Path> files = Files.list(from)) {
+                    for (Path file : files.toList()) {
+                        Files.copy(file, to.resolve(file.getFileName()));
+                    }
+                }
+            }
+        }
+        return copy;
+    }
+
+    // world/dimensions/minecraft/<key> of a moved world, null if there is none
+    private static @Nullable Path movedWorld(String folderName) {
+        World loaded = Bukkit.getWorld(folderName);
+        List<Path> candidates = new ArrayList<>();
+        if (loaded != null) {
+            candidates.add(loaded.getWorldPath());
+        }
+        if (!Bukkit.getWorlds().isEmpty()) {
+            Path main = Bukkit.getWorlds().getFirst().getWorldPath();
+            // the main world is world/ or world/dimensions/minecraft/overworld
+            Path root = main.getFileName() != null && main.getFileName().toString().equals("overworld")
+                    ? main.getParent().getParent().getParent() : main;
+            candidates.add(root.resolve("dimensions").resolve("minecraft").resolve(folderName.toLowerCase(Locale.ROOT)));
+        }
+        for (Path candidate : candidates) {
+            Path root = candidate.getParent() != null && candidate.getParent().getParent() != null
+                    ? candidate.getParent().getParent().getParent() : null;
+            if (Files.isDirectory(candidate.resolve("region")) && root != null && Files.isRegularFile(root.resolve("level.dat"))) {
+                return candidate;
+            }
+        }
+        return null;
+    }
+
+    private static void deleteTree(Path folder) throws IOException {
+        try (Stream<Path> paths = Files.walk(folder)) {
+            for (Path path : paths.sorted(Comparator.reverseOrder()).toList()) {
+                Files.deleteIfExists(path);
+            }
+        }
     }
 
     /**

@@ -100,14 +100,20 @@ public final class MatchLobbies {
         if (folderName == null) {
             return false;
         }
-        File folder = new File(Bukkit.getWorldContainer(), folderName);
-        if (!new File(folder, "level.dat").isFile()) {
+        // on a setup server Paper has moved the loaded lobby world, SlimeMaps finds it there
+        if (!SlimeMaps.isImportable(folderName)) {
             return false;
         }
+        File folder = new File(Bukkit.getWorldContainer(), folderName);
         this.worlds.delete(TEMPLATE);
         boolean imported = this.worlds.importWorld(folder, TEMPLATE);
         this.template = null;
         return imported;
+    }
+
+    /** @return name of the lobby world folder from {@code spawns.yml}, {@code null} if not set up */
+    public @Nullable String lobbyWorldName() {
+        return this.waitingLobby.getWorldName();
     }
 
     /** @return the name of a world of a match, e.g. {@code bedwars-12_lobby} */
