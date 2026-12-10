@@ -199,7 +199,7 @@ public class KeksturmCommand implements TabExecutor {
         }
         org.bukkit.World world = org.bukkit.Bukkit.getWorld(worldName);
         if (world != null) {
-            world.save();
+            world.save(true); // flush: the import reads the region files right after
         }
         player.sendMessage(Messages.info(Keksturm.PREFIX, "Die Wartelobby ", Messages.hl(worldName), " wird übernommen"));
         Tasks.async(() -> this.plugin.getLobbies().importFolder(), imported -> player.sendMessage(imported

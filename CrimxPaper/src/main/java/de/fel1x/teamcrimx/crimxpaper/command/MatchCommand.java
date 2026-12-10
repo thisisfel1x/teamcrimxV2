@@ -129,6 +129,11 @@ public final class MatchCommand implements TabExecutor {
             return;
         }
         sender.sendMessage(Messages.info(PREFIX, "Die Wartelobby wird übernommen"));
+        String worldName = lobbies.lobbyWorldName();
+        org.bukkit.World world = worldName != null ? org.bukkit.Bukkit.getWorld(worldName) : null;
+        if (world != null) {
+            world.save(true); // flush: the import reads the region files right after
+        }
         Tasks.async(() -> {
             try {
                 return lobbies.importFolder();

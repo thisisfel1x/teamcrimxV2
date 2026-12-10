@@ -142,7 +142,7 @@ public class SetupCommand implements TabExecutor {
         }
         World world = Bukkit.getWorld(worldName);
         if (world != null) {
-            world.save();
+            world.save(true); // flush: the import reads the region files right after
         }
         sender.sendMessage(Messages.info(Prefix.MLGWARS, "Die Wartelobby ", Messages.hl(worldName), " wird übernommen"));
         Tasks.async(() -> this.mlgWars.getLobbies().importFolder(), imported -> sender.sendMessage(imported

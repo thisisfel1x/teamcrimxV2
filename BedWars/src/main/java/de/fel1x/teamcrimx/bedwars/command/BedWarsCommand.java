@@ -198,7 +198,7 @@ public class BedWarsCommand implements TabExecutor {
         }
         org.bukkit.World world = org.bukkit.Bukkit.getWorld(worldName);
         if (world != null) {
-            world.save();
+            world.save(true); // flush: the import reads the region files right after
         }
         player.sendMessage(Messages.info(BedWars.PREFIX, "Die Wartelobby ", Messages.hl(worldName), " wird übernommen"));
         Tasks.async(() -> this.bedWars.getLobbies().importFolder(), imported -> player.sendMessage(imported
