@@ -60,21 +60,40 @@ public class SetupCommand implements TabExecutor {
 
     @Override
     public boolean onCommand(@NotNull CommandSender sender, @NotNull Command command, @NotNull String label, @NotNull String[] args) {
-        if (!(sender instanceof Player player)) {
-            return true;
-        }
         if (!this.mlgWars.isSetupServer()) {
-            player.sendMessage(Messages.error(Prefix.MLGWARS, "Das Setup geht nur auf einem Setup-Server (",
+            sender.sendMessage(Messages.error(Prefix.MLGWARS, "Das Setup geht nur auf einem Setup-Server (",
                     Messages.hl("/setupserver mlgwars"), " in der Lobby)"));
             return true;
         }
         if (args.length == 0) {
-            player.sendMessage(usage("<" + String.join("|", SUB_COMMANDS) + ">"));
+            sender.sendMessage(usage("<" + String.join("|", SUB_COMMANDS) + ">"));
             return true;
         }
 
         String subCommand = args[0].toLowerCase(Locale.ROOT);
         MapManager maps = this.mlgWars.getMapManager();
+        // the migration of an old server also runs from the console (cloud console or panel)
+        switch (subCommand) {
+            case "lobbyimport" -> {
+                this.importLobby(sender);
+                return true;
+            }
+            case "migrate" -> {
+                this.migrate(sender, maps);
+                return true;
+            }
+            case "list" -> {
+                sender.sendMessage(Messages.info(Prefix.MLGWARS, "Maps: ", Messages.hl(maps.getMaps().isEmpty() ? "keine"
+                        : String.join(", ", maps.getMaps().stream().map(map -> map.name() + " (" + map.size().getName() + ")").toList()))));
+                return true;
+            }
+            default -> {
+            }
+        }
+        if (!(sender instanceof Player player)) {
+            sender.sendMessage(Messages.error(Prefix.MLGWARS, "Das geht nur im Spiel"));
+            return true;
+        }
         switch (subCommand) {
             case "setlobby" -> player.sendMessage(this.saved("lobby", this.mlgWars.getLobbyWorld().saveLocation("lobby", player.getLocation())));
             case "settop" -> {
@@ -82,22 +101,7 @@ public class SetupCommand implements TabExecutor {
                 player.sendMessage(place < 1 || place > 3 ? usage("settop <1-3>")
                         : this.saved("TOP" + place, this.mlgWars.getLobbyWorld().saveLocation("TOP" + place, player.getLocation())));
             }
-            case "lobbyimport" -> this.importLobby(player);
             case "import" -> this.importMap(player, args);
-            case "migrate" -> {
-                player.sendMessage(Messages.info(Prefix.MLGWARS, "Die alten Maps werden importiert"));
-                CrimxAPI.get().async(maps::migrateLegacyMaps).whenComplete((results, throwable) -> Tasks.sync(() -> {
-                    if (throwable != null) {
-                        this.mlgWars.getLogger().log(Level.SEVERE, "Migration failed", throwable);
-                        player.sendMessage(Messages.error(Prefix.MLGWARS, "Die Migration ist fehlgeschlagen, siehe Konsole"));
-                        return;
-                    }
-                    results.forEach(line -> player.sendMessage(Component.text().append(Prefix.BULLET)
-                            .append(Component.text(line, NamedTextColor.GRAY)).build()));
-                }));
-            }
-            case "list" -> player.sendMessage(Messages.info(Prefix.MLGWARS, "Maps: ", Messages.hl(maps.getMaps().isEmpty() ? "keine"
-                    : String.join(", ", maps.getMaps().stream().map(map -> map.name() + " (" + map.size().getName() + ")").toList()))));
             default -> {
                 if (!MAP_COMMANDS.contains(subCommand)) {
                     player.sendMessage(usage("<" + String.join("|", SUB_COMMANDS) + ">"));
@@ -117,18 +121,31 @@ public class SetupCommand implements TabExecutor {
     /**
      * Saves the lobby world and stores it in the database for the waiting lobbies of the matches.
      */
-    private void importLobby(Player player) {
+    private void migrate(CommandSender sender, MapManager maps) {
+        sender.sendMessage(Messages.info(Prefix.MLGWARS, "Die alten Maps werden importiert"));
+        CrimxAPI.get().async(maps::migrateLegacyMaps).whenComplete((results, throwable) -> Tasks.sync(() -> {
+            if (throwable != null) {
+                this.mlgWars.getLogger().log(Level.SEVERE, "Migration failed", throwable);
+                sender.sendMessage(Messages.error(Prefix.MLGWARS, "Die Migration ist fehlgeschlagen, siehe Konsole"));
+                return;
+            }
+            results.forEach(line -> sender.sendMessage(Component.text().append(Prefix.BULLET)
+                    .append(Component.text(line, NamedTextColor.GRAY)).build()));
+        }));
+    }
+
+    private void importLobby(CommandSender sender) {
         String worldName = this.mlgWars.getLobbyWorld().getWorldName();
         if (worldName == null) {
-            player.sendMessage(Messages.error(Prefix.MLGWARS, "Setze zuerst den Spawn der Wartelobby mit ", Messages.hl("/setup setlobby")));
+            sender.sendMessage(Messages.error(Prefix.MLGWARS, "Setze zuerst den Spawn der Wartelobby mit ", Messages.hl("/setup setlobby")));
             return;
         }
         World world = Bukkit.getWorld(worldName);
         if (world != null) {
             world.save();
         }
-        player.sendMessage(Messages.info(Prefix.MLGWARS, "Die Wartelobby ", Messages.hl(worldName), " wird übernommen"));
-        Tasks.async(() -> this.mlgWars.getLobbies().importFolder(), imported -> player.sendMessage(imported
+        sender.sendMessage(Messages.info(Prefix.MLGWARS, "Die Wartelobby ", Messages.hl(worldName), " wird übernommen"));
+        Tasks.async(() -> this.mlgWars.getLobbies().importFolder(), imported -> sender.sendMessage(imported
                 ? Messages.success(Prefix.MLGWARS, "Die Wartelobby wurde übernommen, neue Matches nutzen sie")
                 : Messages.error(Prefix.MLGWARS, "Die Wartelobby konnte nicht übernommen werden, siehe Konsole")));
     }
