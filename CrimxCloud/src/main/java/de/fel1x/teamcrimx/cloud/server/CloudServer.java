@@ -53,6 +53,7 @@ public final class CloudServer {
     private volatile int onlineCount;
     private volatile boolean stopRequested;
     private volatile long startedAt;
+    private volatile long startedNanos;
     private volatile boolean launching;
     private volatile boolean restartWhenConnected;
     private volatile @Nullable Path softwareJar;
@@ -86,6 +87,7 @@ public final class CloudServer {
         Files.writeString(this.directory.resolve(PID_FILE), String.valueOf(started.pid()));
         this.stdin = new BufferedWriter(new OutputStreamWriter(started.getOutputStream(), StandardCharsets.UTF_8));
         this.startedAt = System.currentTimeMillis();
+        this.startedNanos = System.nanoTime();
         this.lifecycle = ServerLifecycle.STARTING;
         Thread.ofVirtual().name("output-" + this.name).start(() -> this.pumpOutput(started));
     }
@@ -293,5 +295,16 @@ public final class CloudServer {
     /** @return when the process was started, 0 if never */
     public long startedAt() {
         return this.startedAt;
+    }
+
+    /**
+     * How long the process has been running, for timeouts. Unlike {@link #startedAt()} this
+     * does not count time the machine was asleep (the monotonic clock stops on macOS and
+     * Linux), so a laptop waking up does not kill servers that were frozen mid-start.
+     *
+     * @return milliseconds since the start, 0 if never started
+     */
+    public long runningMillis() {
+        return this.startedAt == 0 ? 0 : (System.nanoTime() - this.startedNanos) / 1_000_000L;
     }
 }

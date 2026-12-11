@@ -510,7 +510,7 @@ public final class ServerManager {
         this.releaseStartSlot(server);
         // a server that stops by itself says so first; exit code 0 is a clean stop as well
         boolean crashed = !server.isStopRequested() && code != 0;
-        long ranFor = System.currentTimeMillis() - server.startedAt();
+        long ranFor = server.runningMillis();
         if (crashed) {
             LOGGER.warn("{} exited unexpectedly (code {}) after {} s", server.name(), code, ranFor / 1000);
         } else {
@@ -605,10 +605,9 @@ public final class ServerManager {
         if (timeout <= 0) {
             return;
         }
-        long now = System.currentTimeMillis();
         for (CloudServer server : this.servers()) {
             if (server.lifecycle() == ServerLifecycle.STARTING && server.process() != null && !server.isStopRequested()
-                    && now - server.startedAt() > timeout * 1000L) {
+                    && server.runningMillis() > timeout * 1000L) {
                 LOGGER.warn("{} is not ready after {} s - killing it, its log is in logs/", server.name(), timeout);
                 this.markFailure(server.task());
                 server.destroy(true);
