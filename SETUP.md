@@ -83,8 +83,10 @@ Für den ersten Test reichen MongoDB, Proxy und eine Lobby. Voraussetzungen: Jav
    ./gradlew deployCloud
    ```
    Legt `run/cloud/CrimxCloud.jar` an und kopiert alle eigenen Plugins in die Templates (`run/` ist von Git
-   ausgenommen). `plugins/CrimxAPI/config.yml` in `templates/global/paper` bekommt die MongoDB-Zugangsdaten aus
-   `.env`. Nach jeder Code-Änderung einfach erneut ausführen: alte Jars werden ersetzt, Welten und Configs bleiben.
+   ausgenommen). LuckPerms für Paper und Velocity wird in `global/paper` bzw. `global/velocity` heruntergeladen.
+   `plugins/CrimxAPI/config.yml` und die LuckPerms-Configs bekommen die MongoDB-Zugangsdaten aus `.env` (nur beim
+   ersten Mal). Nach jeder Code-Änderung einfach erneut ausführen: alte Jars werden ersetzt, Welten und Configs
+   bleiben. Statische Server (der Proxy) bekommen die Jars ihres globalen Templates ebenfalls neu.
 3. **Erster Start des Controllers:**
    ```
    cd run/cloud
@@ -97,10 +99,8 @@ Für den ersten Test reichen MongoDB, Proxy und eine Lobby. Voraussetzungen: Jav
 5. `list` zeigt `Proxy-1` und `Lobby-1`, beide nach kurzer Zeit `ONLINE`. Beim allerersten Start startet der Proxy
    einmal neu (er schreibt dabei seine `velocity.toml`), das ist gewollt.
 6. Im Minecraft-Client mit `localhost` verbinden. Du landest in der Lobby; `players` im Controller zeigt dich.
-7. Rechte ohne LuckPerms: `cmd Lobby-1 op <dein-name>`. Danach Lobby einrichten wie in Abschnitt 8.3 und am Ende
-   `copy Lobby-1`. Den Wartungsmodus lokal aus lassen, ohne LuckPerms am Proxy hat niemand den Bypass.
-
-LuckPerms (Abschnitt 4) brauchst du lokal noch nicht. Für Ränge, Tab-Präfixe und `/cloud` am Proxy kommt es später dazu.
+7. Ränge anlegen und dich zum Admin machen (Abschnitt 4). Danach Lobby einrichten wie in Abschnitt 8.3 und am Ende
+   `copy Lobby-1`.
 Die Spiele brauchen zusätzlich AdvancedSlimePaper (lädt der Controller selbst, Abschnitt 2.3) und ihre Einrichtung (Abschnitt 9).
 
 ---
@@ -263,8 +263,8 @@ Wer andere Namen wählt, passt sie dort an.
 
 Ein Server entsteht aus den Templates seiner Gruppen und seines Tasks, in dieser Reihenfolge (`task info <task>`
 zeigt sie). Spätere Templates überschreiben frühere Dateien. Die eigenen Jars (Crimx…, Spiele) und die CrimxAPI-Config
-legt `./gradlew deployCloud` hinein; Fremd-Plugins (LuckPerms, LibsDisguises, FAWE), Welten und weitere Configs
-kommen von Hand dazu.
+legt `./gradlew deployCloud` hinein, ebenso LuckPerms samt Config; übrige Fremd-Plugins (LibsDisguises, FAWE), Welten
+und weitere Configs kommen von Hand dazu.
 
 ```
 templates/
@@ -295,36 +295,55 @@ Der Controller setzt bei jedem Start selbst, diese Dateien gehören **nicht** in
 - beim Proxy in `velocity.toml`: `bind`, `player-info-forwarding-mode = "MODERN"`, `forwarding-secret-file`
 
 Zurück ins Template: `copy <server> [template]` (ohne Angabe das letzte Template des Tasks; Logs, Caches und
-erzeugte Dateien bleiben draußen). Neue Template-Ordner: `template create <präfix>/<name>`.
+erzeugte Dateien bleiben draußen). Was der Server aus seinen anderen Templates hat (z. B. die Jars und Plugin-Ordner aus
+`global/paper`), kopiert `copy` nur, wenn das Ziel-Template es schon enthält, sonst würde die Kopie spätere Updates
+überdecken. Neue Template-Ordner: `template create <präfix>/<name>`.
 
 ---
 
 ## 4. LuckPerms
 
-1. LuckPerms für Paper nach `templates/global/paper/plugins/`, LuckPerms für Velocity nach
-   `templates/global/velocity/plugins/`.
-2. Alle Instanzen nutzen dieselbe Datenbank, damit Ränge überall gleich sind
-   (`plugins/LuckPerms/config.yml` bzw. auf Velocity `plugins/luckperms/config.yml`, einmal starten oder die
-   Datei aus dem LuckPerms-Jar übernehmen):
+1. `./gradlew deployCloud` lädt LuckPerms (Version in `gradle/libs.versions.toml`, `luckperms-plugin`/`luckperms-build`)
+   nach `templates/global/paper/plugins/` und `templates/global/velocity/plugins/` und schreibt beim ersten Mal die
+   Configs (`LuckPerms/config.yml` bzw. auf Velocity `luckperms/config.yml`). Alle Instanzen nutzen dieselbe Datenbank,
+   damit Ränge überall gleich sind; fehlende Einträge behalten die Standardwerte von LuckPerms:
    ```yaml
+   server: global
    storage-method: mongodb
    data:
-     address: 127.0.0.1:27017
      database: luckperms
-     username: crimx
-     password: <passwort>
-     mongodb-connection-uri: ''      # alternativ die komplette URI hier
-   messaging-service: pluginmsg      # Rangänderungen sofort auf allen Servern
+     mongodb-connection-uri: "mongodb://crimx:<passwort>@127.0.0.1:27017/?authSource=admin"
+   messaging-service: pluginmsg      # Rangänderungen sofort auf allen Servern (über den Proxy)
    ```
-3. Gruppen anlegen, z. B. `default`, `vip`, `builder`, `admin`. Prefixe als MiniMessage (`<red>[Admin] `) oder mit
-   `&`-Codes; `RankService` versteht beides:
+2. Ränge: `admin`, `vip` und `default` (Anzeige „Spieler“). Prefix, dunkelgrauer Punkt, Name in der Farbe des Rangs:
+   `Admin ● Felix`. Der Prefix ist MiniMessage oder `&`-Codes, `RankService` versteht beides; die letzte Farbe des
+   Prefixes ist die Farbe des Namens. Das Gewicht sortiert die Tab-Liste. Einmal in der Konsole eines Paper-Servers
+   (vom Controller aus mit `cmd Lobby-1 …`, am Proxy heißt der Befehl `lpv`):
    ```
+   lp creategroup admin
    lp creategroup vip
-   lp group vip meta setprefix 100 "<gold>[VIP] "
-   lp group vip setweight 100
+   lp group default setweight 1
+   lp group vip setweight 50
+   lp group admin setweight 100
+   lp group default meta setprefix 1 "<gray>Spieler <dark_gray>● <gray>"
+   lp group vip meta setprefix 50 "<gold>VIP <dark_gray>● <gold>"
+   lp group admin meta setprefix 100 "<dark_red>Admin <dark_gray>● <dark_red>"
+   lp group vip parent add default
+   lp group admin parent add vip
+   lp group admin permission set * true
+   lp group vip permission set crimxapi.nick true
+   lp group vip permission set crimxapi.joinme.bypass true
+   lp group vip permission set crimxlobby.vip true
+   lp group vip permission set bedwars.mapvote true
+   lp group vip permission set keksturm.mapvote true
+   lp group vip permission set mlgwars.mapvote true
+   lp group vip permission set bedwars.start true
+   lp group vip permission set bingo.start true
+   lp group vip permission set forceitembattle.start true
+   lp group vip permission set keksturm.start true
+   lp group vip permission set mlgwars.start true
    ```
-   Das Gewicht sortiert die Tab-Liste. Am Proxy heißt der Befehl `lpv`.
-4. Permissions vergeben (Abschnitt 11). Den ersten Admin über die Konsole eines Servers:
+3. Weitere Permissions siehe Abschnitt 11. Den ersten Admin (nachdem er einmal online war):
    `cmd Lobby-1 lp user <name> parent add admin`.
 
 ---

@@ -151,14 +151,45 @@ final class ServerFiles {
         Files.createDirectories(this.template(name));
     }
 
-    /** Copies the folder of a server into a template, without logs, caches and generated files */
-    void copyToTemplate(CloudServer server, String template) throws IOException {
+    /**
+     * Copies the folder of a server into a template, without logs, caches and generated files.
+     * <p>
+     * What the server got from its other templates (e.g. the jars and configs of {@code global/paper})
+     * stays out, unless the target template has it as well: a copy there would shadow every later
+     * update of the other template.
+     *
+     * @param otherTemplates the other templates of the server's task
+     */
+    void copyToTemplate(CloudServer server, String template, List<String> otherTemplates) throws IOException {
         Path target = this.template(template);
         Files.createDirectories(target);
+        List<Path> others = new ArrayList<>();
+        for (String name : otherTemplates) {
+            Path other = this.template(name);
+            if (!name.equals(template) && Files.isDirectory(other)) {
+                others.add(other);
+            }
+        }
         Path source = server.directory();
         copyTree(source, target, path -> {
             Path relative = source.relativize(path);
-            return relative.getNameCount() == 0 || !NOT_IN_TEMPLATES.contains(relative.getName(0).toString());
+            if (relative.getNameCount() == 0) {
+                return true;
+            }
+            if (NOT_IN_TEMPLATES.contains(relative.getName(0).toString())) {
+                return false;
+            }
+            // whole plugin folders (config, downloaded libraries) and single files of another template
+            boolean pluginFolder = relative.getNameCount() == 2 && relative.getName(0).toString().equals("plugins")
+                    && Files.isDirectory(path);
+            if ((pluginFolder || Files.isRegularFile(path)) && !Files.exists(target.resolve(relative.toString()))) {
+                for (Path other : others) {
+                    if (Files.exists(other.resolve(relative.toString()))) {
+                        return false;
+                    }
+                }
+            }
+            return true;
         });
     }
 

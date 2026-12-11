@@ -495,7 +495,7 @@ public final class ServerManager {
             server.sendCommand("save-all flush");
             Thread.sleep(3000L);
         }
-        this.files.copyToTemplate(server, target);
+        this.files.copyToTemplate(server, target, this.tasks.templatesOf(server.task()));
         return target;
     }
 

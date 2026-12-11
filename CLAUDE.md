@@ -286,7 +286,7 @@ Strings werden in der Grundfarbe gesetzt, Components behalten ihre eigene Farbe.
 |---|---|
 | Alles bauen | `./gradlew build` |
 | Ein Modul kompilieren | `./gradlew :MlgWars:compileJava` |
-| In einen Cloud-Ordner verteilen | `./gradlew deployCloud [-PcloudDir=…]` (Standard `run/cloud`): Controller als `CrimxCloud.jar`, alle eigenen Plugins in ihre Templates, CrimxAPI-Config einmalig mit dem Login aus `.env` |
+| In einen Cloud-Ordner verteilen | `./gradlew deployCloud [-PcloudDir=…]` (Standard `run/cloud`): Controller als `CrimxCloud.jar`, alle eigenen Plugins in ihre Templates, LuckPerms (Paper/Velocity, Version in `libs.versions.toml`) in die globalen Templates, Jars der globalen Templates auch in statische Server, Configs von CrimxAPI und LuckPerms einmalig mit dem Login aus `.env` |
 | MongoDB lokal | `compose.yaml` + `.env` (Vorlage `.env.example`), `docker compose up -d` – startet Felix selbst |
 | Versionen | `gradle/libs.versions.toml` (neue Abhängigkeiten immer dort eintragen) |
 | Jars | `CrimxPaper/build/libs/CrimxAPI-*.jar`, `CrimxLobby/build/libs`, `MlgWars/build/libs`, `Bingo/build/libs`, `BedWars/build/libs`, `ForceItemBattle/build/libs`, `Keksturm/build/libs`, `CrimxUtils/build/libs`, `CrimxCloud/build/libs/CrimxCloud-*.jar`, `CrimxProxy/build/libs` |
