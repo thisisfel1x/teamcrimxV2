@@ -359,6 +359,7 @@ mongodb:
 lobby-tasks: []          # Lobbys kommen aus den Tasks (lobby: true), hier nur zusätzliche
 setup-idle-minutes: 10   # Setup-Server beenden sich so lange nach dem letzten Spieler
 game-idle-minutes: 5     # leere, wartende Spielserver beenden sich
+disable-advancements: true   # keine Advancements und Rezept-Meldungen (Rezeptbuch bleibt leer)
 nick:                    # Wortlisten für generierte Nicknames
   number-chance: 60
   first-words: [ ... ]
