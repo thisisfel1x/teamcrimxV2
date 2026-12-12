@@ -18,6 +18,7 @@ import de.fel1x.teamcrimx.crimxpaper.command.PartyCommand;
 import de.fel1x.teamcrimx.crimxpaper.cosmetic.CosmeticManager;
 import de.fel1x.teamcrimx.crimxpaper.event.PlayerCoinsChangeEvent;
 import de.fel1x.teamcrimx.crimxpaper.listener.NetworkEventListener;
+import de.fel1x.teamcrimx.crimxpaper.listener.AdvancementListener;
 import de.fel1x.teamcrimx.crimxpaper.listener.PlayerConnectionListener;
 import de.fel1x.teamcrimx.crimxpaper.network.PaperNetworkBridge;
 import de.fel1x.teamcrimx.crimxpaper.npc.NpcManager;
@@ -118,6 +119,9 @@ public final class CrimxPaper extends JavaPlugin {
         }));
 
         Bukkit.getPluginManager().registerEvents(new PlayerConnectionListener(this), this);
+        if (this.getConfig().getBoolean("disable-advancements", true)) {
+            Bukkit.getPluginManager().registerEvents(new AdvancementListener(), this);
+        }
         this.networkListener = new NetworkEventListener(this);
 
         // a setup server started from the lobby stops once the admin has left for a while

@@ -20,3 +20,6 @@ setup-idle-minutes: 10
 # A game server that stays empty this many minutes while it waits for players stops again (0 = never).
 # Game servers are started on request by the queue of the lobby, CrimxCloud keeps none running (min-services 0).
 game-idle-minutes: 5
+
+# No advancements and recipe unlocks (no toasts when picking up items); the recipe book stays empty
+disable-advancements: true
