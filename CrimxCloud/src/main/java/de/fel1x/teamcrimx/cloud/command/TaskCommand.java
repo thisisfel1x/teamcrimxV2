@@ -12,6 +12,13 @@ import java.util.List;
 import java.util.Set;
 import java.util.Locale;
 
+import static de.fel1x.teamcrimx.cloud.protocol.CommandText.hl;
+import static de.fel1x.teamcrimx.cloud.protocol.CommandText.field;
+import static de.fel1x.teamcrimx.cloud.protocol.CommandText.entry;
+import static de.fel1x.teamcrimx.cloud.protocol.CommandText.join;
+import static de.fel1x.teamcrimx.cloud.protocol.CommandText.muted;
+import static de.fel1x.teamcrimx.cloud.protocol.CommandText.error;
+
 /** {@code task list|info|create|delete|set|template|group} */
 public final class TaskCommand implements Command {
 
@@ -83,30 +90,30 @@ public final class TaskCommand implements Command {
             source.send("Keine Tasks - leg einen mit 'task create' an");
             return;
         }
-        source.send("Tasks (" + tasks.size() + "):");
+        source.send("Tasks " + muted("(" + tasks.size() + ")"));
         for (Task task : tasks) {
             int running = this.cloud.servers().serversOf(task.name()).size();
-            source.send(String.format("  %-16s %-8s %5d MB  %d laufend, min %d, max %s%s%s", task.name(),
-                    task.software().id(), task.memory(), running, task.minServices(),
-                    task.maxServices() < 0 ? "-" : task.maxServices(), task.lobby() ? ", Lobby" : "",
-                    task.maintenance() ? ", Wartung" : ""));
+            String flags = (task.lobby() ? ", Lobby" : "") + (task.maintenance() ? ", Wartung" : "");
+            source.send(entry(join(hl(task.name()), task.software().id() + ", " + task.memory() + " MB",
+                    running + " laufend " + muted("(min " + task.minServices() + ", max "
+                            + (task.maxServices() < 0 ? "-" : task.maxServices()) + flags + ")"))));
         }
     }
 
     private void info(CommandSource source, Task task) {
-        source.send("Task " + task.name());
-        source.send("  software      " + task.software().id());
-        source.send("  memory        " + task.memory() + " MB");
-        source.send("  jvm-flags     " + (task.jvmFlags().isEmpty() ? "-" : String.join(" ", task.jvmFlags())));
-        source.send("  groups        " + (task.groups().isEmpty() ? "-" : String.join(", ", task.groups())));
-        source.send("  templates     " + String.join(", ", this.cloud.tasks().templatesOf(task)));
-        source.send("  min-services  " + task.minServices());
-        source.send("  max-services  " + (task.maxServices() < 0 ? "unbegrenzt" : task.maxServices()));
-        source.send("  static        " + task.staticServer());
-        source.send("  lobby         " + task.lobby());
-        source.send("  maintenance   " + task.maintenance());
-        source.send("  port          " + (task.port() > 0 ? task.port() : "automatisch"));
-        source.send("  properties    " + (task.properties().isEmpty() ? "-" : task.properties()));
+        source.send(field("Task", task.name()));
+        source.send(field("software", task.software().id()));
+        source.send(field("memory", task.memory() + " MB"));
+        source.send(field("jvm-flags", task.jvmFlags().isEmpty() ? "-" : String.join(" ", task.jvmFlags())));
+        source.send(field("groups", task.groups().isEmpty() ? "-" : String.join(", ", task.groups())));
+        source.send(field("templates", String.join(", ", this.cloud.tasks().templatesOf(task))));
+        source.send(field("min-services", task.minServices()));
+        source.send(field("max-services", task.maxServices() < 0 ? "unbegrenzt" : task.maxServices()));
+        source.send(field("static", task.staticServer()));
+        source.send(field("lobby", task.lobby()));
+        source.send(field("maintenance", task.maintenance()));
+        source.send(field("port", task.port() > 0 ? task.port() : "automatisch"));
+        source.send(field("properties", task.properties().isEmpty() ? "-" : task.properties()));
     }
 
     private void create(CommandSource source, List<String> args) throws CommandException, IOException {
@@ -133,7 +140,7 @@ public final class TaskCommand implements Command {
         for (String template : task.templates()) {
             this.cloud.servers().createTemplate(template);
         }
-        source.send("Task " + name + " angelegt, Templates: " + String.join(", ", task.templates()));
+        source.send("Task " + hl(name) + " angelegt " + muted("●") + " Templates " + hl(String.join(", ", task.templates())));
     }
 
     private void delete(CommandSource source, Task task) throws CommandException, IOException {
@@ -141,7 +148,7 @@ public final class TaskCommand implements Command {
             throw new CommandException("Von " + task.name() + " laufen noch Server, stoppe sie zuerst");
         }
         this.cloud.tasks().delete(task.name());
-        source.send("Task " + task.name() + " gelöscht (Templates bleiben)");
+        source.send("Task " + hl(task.name()) + " gelöscht " + muted("(Templates bleiben)"));
     }
 
     private void set(CommandSource source, List<String> args) throws CommandException, IOException {
@@ -163,8 +170,8 @@ public final class TaskCommand implements Command {
         this.cloud.tasks().save(changed);
         // min/max are kept by the next tick and maintenance is pushed to the proxies at once
         boolean immediate = Set.of("min-services", "max-services", "maintenance").contains(key);
-        source.send(key + " von " + task.name() + (value.isEmpty() ? " entfernt" : " ist jetzt " + value)
-                + (immediate ? " - gilt sofort" : " - gilt für neu gestartete Server"));
+        source.send(hl(key) + " von " + hl(task.name()) + (value.isEmpty() ? " entfernt" : " ist jetzt " + hl(value))
+                + " " + muted(immediate ? "(gilt sofort)" : "(gilt für neu gestartete Server)"));
     }
 
     private void template(CommandSource source, List<String> args) throws CommandException, IOException {
@@ -193,7 +200,7 @@ public final class TaskCommand implements Command {
             default -> throw this.usageError();
         }
         this.cloud.tasks().save(task.withTemplates(templates));
-        source.send("Templates von " + task.name() + ": " + (templates.isEmpty() ? "-" : String.join(", ", templates)));
+        source.send(field("Templates von " + task.name(), templates.isEmpty() ? "-" : String.join(", ", templates)));
     }
 
     private void group(CommandSource source, List<String> args) throws CommandException, IOException {
@@ -221,7 +228,7 @@ public final class TaskCommand implements Command {
             default -> throw this.usageError();
         }
         this.cloud.tasks().save(task.withGroups(groups));
-        source.send("Gruppen von " + task.name() + ": " + (groups.isEmpty() ? "-" : String.join(", ", groups)));
+        source.send(field("Gruppen von " + task.name(), groups.isEmpty() ? "-" : String.join(", ", groups)));
     }
 
     // ---------------------------------------------------------------- helper

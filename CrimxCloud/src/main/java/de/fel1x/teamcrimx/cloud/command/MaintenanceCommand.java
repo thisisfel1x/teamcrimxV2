@@ -7,6 +7,13 @@ import java.io.IOException;
 import java.util.List;
 import java.util.Locale;
 
+import static de.fel1x.teamcrimx.cloud.protocol.CommandText.hl;
+import static de.fel1x.teamcrimx.cloud.protocol.CommandText.field;
+import static de.fel1x.teamcrimx.cloud.protocol.CommandText.entry;
+import static de.fel1x.teamcrimx.cloud.protocol.CommandText.join;
+import static de.fel1x.teamcrimx.cloud.protocol.CommandText.muted;
+import static de.fel1x.teamcrimx.cloud.protocol.CommandText.error;
+
 /** {@code maintenance [an|aus]}, {@code maintenance task <task> <an|aus>} */
 public final class MaintenanceCommand implements Command {
 
@@ -46,8 +53,8 @@ public final class MaintenanceCommand implements Command {
     public void execute(CommandSource source, List<String> args) throws CommandException {
         if (args.isEmpty()) {
             List<String> tasks = this.cloud.tasks().tasks().stream().filter(Task::maintenance).map(Task::name).toList();
-            source.send("Wartung des Netzwerks: " + (this.cloud.network().maintenance() ? "an" : "aus")
-                    + ", Tasks in Wartung: " + (tasks.isEmpty() ? "-" : String.join(", ", tasks)));
+            source.send(field("Wartung des Netzwerks", this.cloud.network().maintenance() ? "an" : "aus"));
+            source.send(field("Tasks in Wartung", tasks.isEmpty() ? "-" : String.join(", ", tasks)));
             return;
         }
         if (!source.canModify()) {
@@ -64,13 +71,13 @@ public final class MaintenanceCommand implements Command {
                 }
                 boolean on = this.parse(args.get(2));
                 this.cloud.tasks().save(task.withMaintenance(on));
-                source.send("Wartung von " + task.name() + " ist " + (on ? "an" : "aus"));
+                source.send("Wartung von " + hl(task.name()) + " ist " + hl(on ? "an" : "aus"));
                 return;
             }
             boolean on = this.parse(args.getFirst());
             this.cloud.network().setMaintenance(on);
             this.cloud.hub().pushMaintenance();
-            source.send("Wartung des Netzwerks ist " + (on ? "an - Spieler ohne Bypass werden gekickt" : "aus"));
+            source.send("Wartung des Netzwerks ist " + hl(on ? "an" : "aus") + (on ? " " + muted("(Spieler ohne Bypass werden gekickt)") : ""));
         } catch (IOException exception) {
             throw new CommandException("Speichern fehlgeschlagen: " + exception.getMessage());
         }

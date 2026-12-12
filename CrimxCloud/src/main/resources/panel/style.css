@@ -66,6 +66,10 @@ pre.log {
     height: 60vh; overflow: auto; margin: 0 0 10px; font-size: 12px; white-space: pre-wrap; word-break: break-all;
 }
 
+.out-hl { color: var(--yellow); }
+.out-muted { color: #4b5560; }
+.out-error { color: var(--red); }
+
 .login { display: grid; place-items: center; min-height: 100vh; }
 .login-card { display: grid; gap: 12px; width: 320px; }
 .login-card h1 { color: var(--accent); text-align: center; }

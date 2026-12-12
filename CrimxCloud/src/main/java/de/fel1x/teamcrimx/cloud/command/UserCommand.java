@@ -13,6 +13,13 @@ import java.io.IOException;
 import java.util.List;
 import java.util.Locale;
 
+import static de.fel1x.teamcrimx.cloud.protocol.CommandText.hl;
+import static de.fel1x.teamcrimx.cloud.protocol.CommandText.field;
+import static de.fel1x.teamcrimx.cloud.protocol.CommandText.entry;
+import static de.fel1x.teamcrimx.cloud.protocol.CommandText.join;
+import static de.fel1x.teamcrimx.cloud.protocol.CommandText.muted;
+import static de.fel1x.teamcrimx.cloud.protocol.CommandText.error;
+
 /**
  * {@code user list|create|delete|password|role|2fa|unlock} - accounts of the web panel. Only on the
  * console: passwords and 2FA secrets must not go through the chat or the panel.
@@ -62,7 +69,7 @@ public final class UserCommand implements Command {
                     if (all.isEmpty()) {
                         console.send("Keine Konten - leg eines mit 'user create <name> admin' an");
                     }
-                    all.forEach(user -> console.send("  " + user.name() + " (" + user.role().id() + (user.hasTotp() ? ", 2FA" : "") + ")"));
+                    all.forEach(user -> console.send(entry(hl(user.name()) + " " + muted("(" + user.role().id() + (user.hasTotp() ? ", 2FA" : "") + ")"))));
                 }
                 case "create" -> {
                     if (args.size() < 3) {
@@ -78,20 +85,20 @@ public final class UserCommand implements Command {
                     }
                     String password = this.askPassword(console);
                     PanelUser user = users.create(args.get(1), password, role);
-                    console.send("Konto " + user.name() + " (" + role.id() + ") angelegt - 2FA mit 'user 2fa " + user.name() + "'");
+                    console.send("Konto " + hl(user.name()) + " " + muted("(" + role.id() + ")") + " angelegt " + muted("●") + " 2FA mit " + hl("user 2fa " + user.name()));
                 }
                 case "delete" -> {
                     PanelUser user = this.user(args);
                     users.delete(user.name());
                     this.cloud.panel().sessions().removeUser(user.name());
-                    console.send("Konto " + user.name() + " gelöscht");
+                    console.send("Konto " + hl(user.name()) + " gelöscht");
                 }
                 case "password" -> {
                     PanelUser user = this.user(args);
                     String password = this.askPassword(console);
                     users.update(user.withPassword(PasswordHasher.hash(password)));
                     this.cloud.panel().sessions().removeUser(user.name());
-                    console.send("Passwort von " + user.name() + " geändert, alle Sitzungen beendet");
+                    console.send("Passwort von " + hl(user.name()) + " geändert, alle Sitzungen beendet");
                 }
                 case "role" -> {
                     PanelUser user = this.user(args);
@@ -101,19 +108,19 @@ public final class UserCommand implements Command {
                     Role role = this.role(args.get(2));
                     users.update(user.withRole(role));
                     this.cloud.panel().sessions().removeUser(user.name());
-                    console.send(user.name() + " ist jetzt " + role.id());
+                    console.send(hl(user.name()) + " ist jetzt " + hl(role.id()));
                 }
                 case "2fa" -> {
                     PanelUser user = this.user(args);
                     if (args.size() > 2 && args.get(2).equalsIgnoreCase("aus")) {
                         users.update(user.withTotp(null));
-                        console.send("2FA von " + user.name() + " ist aus");
+                        console.send("2FA von " + hl(user.name()) + " ist aus");
                         return;
                     }
                     String secret = Totp.newSecret();
                     console.send("Trage den Schlüssel in deiner Authenticator-App ein:");
-                    console.send("  Schlüssel: " + secret);
-                    console.send("  Link:      " + Totp.uri(user.name(), secret));
+                    console.send(field("Schlüssel", secret));
+                    console.send(field("Link", Totp.uri(user.name(), secret)));
                     String code = console.ask("Code aus der App zur Bestätigung: ", false);
                     long step = code != null ? Totp.verify(secret, code.strip(), 0L) : -1;
                     if (step < 0) {
@@ -121,12 +128,12 @@ public final class UserCommand implements Command {
                     }
                     users.update(user.withTotp(secret).withLastTotpStep(step));
                     this.cloud.panel().sessions().removeUser(user.name());
-                    console.send("2FA für " + user.name() + " ist an");
+                    console.send("2FA für " + hl(user.name()) + " ist an");
                 }
                 case "unlock" -> {
                     PanelUser user = this.user(args);
                     this.cloud.panel().sessions().unlock(user.name());
-                    console.send(user.name() + " ist entsperrt");
+                    console.send(hl(user.name()) + " ist entsperrt");
                 }
                 default -> throw this.usageError();
             }

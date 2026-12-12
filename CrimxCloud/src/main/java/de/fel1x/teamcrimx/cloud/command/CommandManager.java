@@ -12,6 +12,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
+import static de.fel1x.teamcrimx.cloud.protocol.CommandText.error;
+
 /** All commands; parses a line and runs the matching command */
 public final class CommandManager {
 
@@ -42,20 +44,20 @@ public final class CommandManager {
         }
         Command command = this.command(words.getFirst());
         if (command == null) {
-            source.send("Unbekannter Befehl, siehe 'help'");
+            source.send(error("Unbekannter Befehl, siehe 'help'"));
             return;
         }
         if (command.modifies() && !source.canModify()) {
-            source.send("Dafür fehlt dir die Berechtigung");
+            source.send(error("Dafür fehlt dir die Berechtigung"));
             return;
         }
         try {
             command.execute(source, words.subList(1, words.size()));
         } catch (CommandException exception) {
-            source.send(exception.getMessage());
+            source.send(error(exception.getMessage()));
         } catch (RuntimeException exception) {
             LOGGER.error("Command '{}' of {} failed", line, source.name(), exception);
-            source.send("Fehler: " + exception.getMessage());
+            source.send(error("Fehler: " + exception.getMessage()));
         }
     }
 

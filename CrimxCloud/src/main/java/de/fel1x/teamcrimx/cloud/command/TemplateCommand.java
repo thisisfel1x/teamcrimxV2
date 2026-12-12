@@ -7,6 +7,13 @@ import java.io.IOException;
 import java.util.List;
 import java.util.Locale;
 
+import static de.fel1x.teamcrimx.cloud.protocol.CommandText.hl;
+import static de.fel1x.teamcrimx.cloud.protocol.CommandText.field;
+import static de.fel1x.teamcrimx.cloud.protocol.CommandText.entry;
+import static de.fel1x.teamcrimx.cloud.protocol.CommandText.join;
+import static de.fel1x.teamcrimx.cloud.protocol.CommandText.muted;
+import static de.fel1x.teamcrimx.cloud.protocol.CommandText.error;
+
 /** {@code template list|create} - folders under {@code templates/} */
 public final class TemplateCommand implements Command {
 
@@ -48,7 +55,12 @@ public final class TemplateCommand implements Command {
         switch (sub) {
             case "list" -> {
                 List<String> templates = Completions.templates(this.cloud);
-                source.send(templates.isEmpty() ? "Keine Templates" : "Templates: " + String.join(", ", templates));
+                if (templates.isEmpty()) {
+                    source.send("Keine Templates");
+                } else {
+                    source.send("Templates " + muted("(" + templates.size() + ")"));
+                    templates.forEach(template -> source.send(entry(hl(template))));
+                }
             }
             case "create" -> {
                 if (!source.canModify()) {
@@ -62,7 +74,7 @@ public final class TemplateCommand implements Command {
                 } catch (IOException exception) {
                     throw new CommandException("Anlegen fehlgeschlagen: " + exception.getMessage());
                 }
-                source.send("Template " + args.get(1) + " liegt unter templates/" + args.get(1));
+                source.send("Template " + hl(args.get(1)) + " liegt unter " + hl("templates/" + args.get(1)));
             }
             default -> throw this.usageError();
         }

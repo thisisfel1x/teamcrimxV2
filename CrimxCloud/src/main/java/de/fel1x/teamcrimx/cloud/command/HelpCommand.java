@@ -2,6 +2,13 @@ package de.fel1x.teamcrimx.cloud.command;
 
 import java.util.List;
 
+import static de.fel1x.teamcrimx.cloud.protocol.CommandText.hl;
+import static de.fel1x.teamcrimx.cloud.protocol.CommandText.field;
+import static de.fel1x.teamcrimx.cloud.protocol.CommandText.entry;
+import static de.fel1x.teamcrimx.cloud.protocol.CommandText.join;
+import static de.fel1x.teamcrimx.cloud.protocol.CommandText.muted;
+import static de.fel1x.teamcrimx.cloud.protocol.CommandText.error;
+
 public final class HelpCommand implements Command {
 
     private final CommandManager commands;
@@ -42,13 +49,13 @@ public final class HelpCommand implements Command {
             if (command == null) {
                 throw new CommandException("Unbekannter Befehl: " + args.getFirst());
             }
-            source.send(command.name() + " - " + command.description());
-            command.usage().forEach(line -> source.send("  " + command.name() + " " + line));
+            source.send(join(hl(command.name()), command.description()));
+            command.usage().forEach(line -> source.send(entry(hl(command.name()) + " " + line)));
             return;
         }
-        source.send("Befehle (Details mit 'help <befehl>'):");
+        source.send("Befehle " + muted("(Details mit 'help <befehl>')"));
         for (Command command : this.commands.commands()) {
-            source.send(String.format("  %-10s %s", command.name(), command.description()));
+            source.send(entry(join(hl(command.name()), command.description())));
         }
     }
 

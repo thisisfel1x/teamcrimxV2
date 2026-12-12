@@ -385,6 +385,27 @@ function playersView() {
 
 // ------------------------------------------------------------------ console
 
+// output line of a command: \u0001 highlight, \u0002 muted, \u0003 back to normal, \u0004 first = error line
+function commandLine(entry) {
+    const error = entry.charAt(0) === '\u0004';
+    const line = el('span', { class: error ? 'out-error' : undefined });
+    let style = '';
+    let part = '';
+    const flush = () => {
+        if (part) line.append(style ? el('span', { class: style }, part) : document.createTextNode(part));
+        part = '';
+    };
+    for (const c of (error ? entry.slice(1) : entry)) {
+        if (c === '\u0001') { flush(); style = 'out-hl'; }
+        else if (c === '\u0002') { flush(); style = 'out-muted'; }
+        else if (c === '\u0003') { flush(); style = ''; }
+        else part += c;
+    }
+    flush();
+    line.append('\n');
+    return line;
+}
+
 function consoleView() {
     const output = el('pre', { class: 'log' });
     const input = el('input', { placeholder: 'Befehl, z. B. list oder help', size: 60, maxlength: 1000 });
@@ -409,7 +430,7 @@ function consoleView() {
             output.append(`> ${line}\n`);
             try {
                 const result = await api('POST', '/api/command', { line });
-                result.output.forEach((entry) => output.append(entry + '\n'));
+                result.output.forEach((entry) => output.append(commandLine(entry)));
             } catch (error) {
                 output.append(`Fehler: ${error.message}\n`);
             }

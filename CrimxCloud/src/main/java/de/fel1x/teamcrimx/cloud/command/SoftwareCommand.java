@@ -9,6 +9,13 @@ import java.io.IOException;
 import java.util.List;
 import java.util.Locale;
 
+import static de.fel1x.teamcrimx.cloud.protocol.CommandText.hl;
+import static de.fel1x.teamcrimx.cloud.protocol.CommandText.field;
+import static de.fel1x.teamcrimx.cloud.protocol.CommandText.entry;
+import static de.fel1x.teamcrimx.cloud.protocol.CommandText.join;
+import static de.fel1x.teamcrimx.cloud.protocol.CommandText.muted;
+import static de.fel1x.teamcrimx.cloud.protocol.CommandText.error;
+
 /** {@code software list|update|check} - server jars in {@code software/} */
 public final class SoftwareCommand implements Command {
 
@@ -47,12 +54,15 @@ public final class SoftwareCommand implements Command {
                 CloudConfig config = this.cloud.config();
                 String asp = this.cloud.software().isAspPinned() ? "software/asp.jar (fest)"
                         : config.aspVersion() + " (" + (config.aspBranch().isBlank() ? "Branch automatisch" : config.aspBranch()) + ")";
-                source.send("Paper " + config.paperVersion() + ", Velocity " + config.velocityVersion() + ", AdvancedSlimePaper " + asp);
-                source.send("Nach neuen Builds schauen: " + (config.updateCheckHours() > 0
-                        ? "alle " + config.updateCheckHours() + " h" : "nur mit 'software update'") + ", " + config.keepBuilds() + " Builds behalten");
+                source.send(field("Paper", config.paperVersion()));
+                source.send(field("Velocity", config.velocityVersion()));
+                source.send(field("AdvancedSlimePaper", asp));
+                source.send(field("Neue Builds suchen", (config.updateCheckHours() > 0
+                        ? "alle " + config.updateCheckHours() + " h" : "nur mit 'software update'") + ", " + config.keepBuilds() + " Builds behalten"));
                 try {
                     List<String> installed = this.cloud.software().installed();
-                    source.send("In software/: " + (installed.isEmpty() ? "-" : String.join(", ", installed)));
+                    source.send("In software/ " + muted("(" + installed.size() + ")"));
+                    installed.forEach(file -> source.send(entry(hl(file))));
                 } catch (IOException exception) {
                     throw new CommandException("software/ kann nicht gelesen werden: " + exception.getMessage());
                 }
@@ -93,10 +103,10 @@ public final class SoftwareCommand implements Command {
             if (target != old) {
                 this.cloud.updateConfig(target);
             }
-            source.send(update.file() + (update.downloaded() ? " ist bereit - neue Server nutzen ihn" : " ist schon der neueste Build"));
+            source.send(hl(update.file()) + (update.downloaded() ? " ist bereit " + muted("(neue Server nutzen ihn)") : " ist schon der neueste Build"));
         } catch (IOException exception) {
             this.cloud.software().setConfig(old);
-            source.send("Update fehlgeschlagen: " + exception.getMessage());
+            source.send(error("Update fehlgeschlagen: " + exception.getMessage()));
         } catch (InterruptedException exception) {
             this.cloud.software().setConfig(old);
             Thread.currentThread().interrupt();

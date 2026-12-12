@@ -10,6 +10,13 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
+import static de.fel1x.teamcrimx.cloud.protocol.CommandText.hl;
+import static de.fel1x.teamcrimx.cloud.protocol.CommandText.field;
+import static de.fel1x.teamcrimx.cloud.protocol.CommandText.entry;
+import static de.fel1x.teamcrimx.cloud.protocol.CommandText.join;
+import static de.fel1x.teamcrimx.cloud.protocol.CommandText.muted;
+import static de.fel1x.teamcrimx.cloud.protocol.CommandText.error;
+
 /** {@code group list|create|delete|template} - shared templates of several tasks */
 public final class GroupCommand implements Command {
 
@@ -66,8 +73,9 @@ public final class GroupCommand implements Command {
                         List<String> members = this.cloud.tasks().tasks().stream()
                                 .filter(task -> task.groups().stream().anyMatch(group.name()::equalsIgnoreCase))
                                 .map(Task::name).toList();
-                        source.send("  " + group.name() + ": Templates " + (group.templates().isEmpty() ? "-" : String.join(", ", group.templates()))
-                                + ", Tasks " + (members.isEmpty() ? "-" : String.join(", ", members)));
+                        source.send(entry(join(hl(group.name()),
+                                "Templates " + hl(group.templates().isEmpty() ? "-" : String.join(", ", group.templates())),
+                                "Tasks " + hl(members.isEmpty() ? "-" : String.join(", ", members)))));
                     }
                 }
                 case "create" -> {
@@ -82,7 +90,7 @@ public final class GroupCommand implements Command {
                         throw new CommandException("Gruppe " + name + " gibt es schon");
                     }
                     this.cloud.tasks().save(new Group(name, List.of()));
-                    source.send("Gruppe " + name + " angelegt");
+                    source.send("Gruppe " + hl(name) + " angelegt");
                 }
                 case "delete" -> {
                     Group group = this.group(args, 1);
@@ -92,7 +100,7 @@ public final class GroupCommand implements Command {
                         throw new CommandException("Gruppe " + group.name() + " wird noch von Tasks genutzt");
                     }
                     this.cloud.tasks().deleteGroup(group.name());
-                    source.send("Gruppe " + group.name() + " gelöscht");
+                    source.send("Gruppe " + hl(group.name()) + " gelöscht");
                 }
                 case "template" -> {
                     if (args.size() < 4) {
@@ -120,7 +128,7 @@ public final class GroupCommand implements Command {
                         default -> throw this.usageError();
                     }
                     this.cloud.tasks().save(new Group(group.name(), templates));
-                    source.send("Templates von " + group.name() + ": " + (templates.isEmpty() ? "-" : String.join(", ", templates)));
+                    source.send(field("Templates von " + group.name(), templates.isEmpty() ? "-" : String.join(", ", templates)));
                 }
                 default -> throw this.usageError();
             }

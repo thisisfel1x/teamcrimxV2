@@ -11,6 +11,13 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
+import static de.fel1x.teamcrimx.cloud.protocol.CommandText.hl;
+import static de.fel1x.teamcrimx.cloud.protocol.CommandText.field;
+import static de.fel1x.teamcrimx.cloud.protocol.CommandText.entry;
+import static de.fel1x.teamcrimx.cloud.protocol.CommandText.join;
+import static de.fel1x.teamcrimx.cloud.protocol.CommandText.muted;
+import static de.fel1x.teamcrimx.cloud.protocol.CommandText.error;
+
 /** {@code players}, {@code player}, {@code send}, {@code kick}, {@code alert} */
 public final class PlayerCommands {
 
@@ -68,12 +75,12 @@ public final class PlayerCommands {
         public void execute(CommandSource source, List<String> args) {
             Hub hub = this.cloud.hub();
             if (args.isEmpty()) {
-                source.send(hub.players().size() + " Spieler online");
+                source.send(hl(hub.players().size()) + " Spieler online");
                 for (CloudServer server : this.cloud.servers().servers()) {
                     List<PlayerSnapshot> players = hub.players().onServer(server.name());
                     if (!players.isEmpty()) {
-                        source.send("  " + server.name() + " (" + players.size() + "): "
-                                + String.join(", ", players.stream().map(PlayerSnapshot::name).toList()));
+                        source.send(entry(hl(server.name()) + " " + muted("(" + players.size() + ")") + " "
+                                + String.join(", ", players.stream().map(PlayerSnapshot::name).toList())));
                     }
                 }
                 return;
@@ -82,8 +89,8 @@ public final class PlayerCommands {
             List<PlayerSnapshot> players = target.toLowerCase(Locale.ROOT).startsWith("task:")
                     ? hub.players().onTask(target.substring("task:".length()))
                     : hub.players().onServer(target);
-            source.send(players.size() + " Spieler auf " + target + (players.isEmpty() ? ""
-                    : ": " + String.join(", ", players.stream().map(PlayerSnapshot::name).toList())));
+            source.send(hl(players.size()) + " Spieler auf " + hl(target) + (players.isEmpty() ? ""
+                    : " " + muted("●") + " " + String.join(", ", players.stream().map(PlayerSnapshot::name).toList())));
         }
 
         @Override
@@ -126,10 +133,10 @@ public final class PlayerCommands {
             }
             PlayerSnapshot player = player(this.cloud, args.getFirst());
             Duration online = Duration.ofMillis(Math.max(0, System.currentTimeMillis() - player.joinedAt()));
-            source.send("Spieler " + player.name() + " (" + player.uniqueId() + ")");
-            source.send("  Server   " + (player.server() != null ? player.server() : "verbindet gerade"));
-            source.send("  Proxy    " + player.proxy());
-            source.send("  Online   " + online.toHours() + " h " + online.toMinutesPart() + " min");
+            source.send(field("Spieler", player.name()) + " " + muted("(" + player.uniqueId() + ")"));
+            source.send(field("Server", player.server() != null ? player.server() : "verbindet gerade"));
+            source.send(field("Proxy", player.proxy()));
+            source.send(field("Online", online.toHours() + " h " + online.toMinutesPart() + " min"));
         }
 
         @Override
@@ -184,8 +191,8 @@ public final class PlayerCommands {
             for (PlayerSnapshot player : players) {
                 this.cloud.hub().connect(player.uniqueId(), target);
             }
-            source.send(players.size() + " Spieler " + (players.size() == 1 ? "wird" : "werden") + " nach "
-                    + (target != null ? target : "in die Lobby") + " gesendet");
+            source.send(hl(players.size()) + " Spieler " + (players.size() == 1 ? "wird" : "werden") + " "
+                    + (target != null ? "nach " + hl(target) : "in die " + hl("Lobby")) + " gesendet");
         }
 
         @Override
@@ -234,7 +241,7 @@ public final class PlayerCommands {
             String reason = args.size() > 1 ? String.join(" ", args.subList(1, args.size())) : null;
             String text = "Du wurdest vom Netzwerk geworfen" + (reason != null ? "\nGrund: " + reason : "");
             this.cloud.hub().kick(player.uniqueId(), ChatJson.plain(text, "red"));
-            source.send(player.name() + " wurde gekickt");
+            source.send(hl(player.name()) + " wurde gekickt");
         }
 
         @Override
@@ -272,7 +279,7 @@ public final class PlayerCommands {
             }
             String message = String.join(" ", args);
             this.cloud.hub().broadcastChat(ChatJson.network(message));
-            source.send("Gesendet an " + this.cloud.hub().players().size() + " Spieler: " + message);
+            source.send("Gesendet an " + hl(this.cloud.hub().players().size()) + " Spieler " + muted("●") + " " + message);
         }
     }
 }

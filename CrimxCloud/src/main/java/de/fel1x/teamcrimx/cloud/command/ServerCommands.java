@@ -12,6 +12,13 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import static de.fel1x.teamcrimx.cloud.protocol.CommandText.hl;
+import static de.fel1x.teamcrimx.cloud.protocol.CommandText.field;
+import static de.fel1x.teamcrimx.cloud.protocol.CommandText.entry;
+import static de.fel1x.teamcrimx.cloud.protocol.CommandText.join;
+import static de.fel1x.teamcrimx.cloud.protocol.CommandText.muted;
+import static de.fel1x.teamcrimx.cloud.protocol.CommandText.error;
+
 /**
  * Commands for single servers: {@code start}, {@code stop}, {@code restart}, {@code kill},
  * {@code list}, {@code info}, {@code screen}, {@code cmd}, {@code copy}.
@@ -99,7 +106,7 @@ public final class ServerCommands {
             for (int i = 0; i < count; i++) {
                 try {
                     CloudServer server = this.cloud.servers().start(task, properties);
-                    source.send(server.name() + " startet (Port " + server.port() + ")");
+                    source.send(hl(server.name()) + " startet " + muted("(Port " + server.port() + ")"));
                 } catch (IllegalStateException exception) {
                     throw new CommandException(exception.getMessage());
                 }
@@ -144,13 +151,13 @@ public final class ServerCommands {
                     throw new CommandException("Von " + taskName + " läuft kein Server");
                 }
                 servers.forEach(server -> this.cloud.servers().stop(server.name()));
-                source.send(servers.size() + " Server von " + taskName + " werden gestoppt"
-                        + (this.minServices(taskName) > 0 ? " (min-services startet neue, setze es vorher auf 0)" : ""));
+                source.send(hl(servers.size()) + " Server von " + hl(taskName) + " werden gestoppt"
+                        + (this.minServices(taskName) > 0 ? " " + muted("(min-services startet neue, setze es vorher auf 0)") : ""));
                 return;
             }
             CloudServer server = server(this.cloud, args, this);
             this.cloud.servers().stop(server.name());
-            source.send(server.name() + " wird gestoppt");
+            source.send(hl(server.name()) + " wird gestoppt");
         }
 
         private int minServices(String taskName) {
@@ -190,7 +197,7 @@ public final class ServerCommands {
         public void execute(CommandSource source, List<String> args) throws CommandException {
             CloudServer server = server(this.cloud, args, this);
             this.cloud.servers().restart(server.name());
-            source.send(server.name() + " wird neu gestartet");
+            source.send(hl(server.name()) + " wird neu gestartet");
         }
 
         @Override
@@ -220,7 +227,7 @@ public final class ServerCommands {
         public void execute(CommandSource source, List<String> args) throws CommandException {
             CloudServer server = server(this.cloud, args, this);
             this.cloud.servers().kill(server.name());
-            source.send(server.name() + " wurde beendet");
+            source.send(hl(server.name()) + " wurde beendet");
         }
 
         @Override
@@ -266,12 +273,13 @@ public final class ServerCommands {
                 source.send("Keine Server");
                 return;
             }
-            source.send("Server (" + servers.size() + "):");
+            source.send("Server " + muted("(" + servers.size() + ")"));
             for (CloudServer server : servers) {
                 ServerState state = server.state();
                 String players = server.onlineCount() + "/" + (state != null ? state.maxPlayers() : "?");
-                source.send(String.format("  %-20s %-9s Port %-5d %-7s %s", server.name(), server.lifecycle(),
-                        server.port(), players, state != null ? state.motd() : ""));
+                String motd = state != null && !state.motd().isBlank() ? " " + muted(state.motd()) : "";
+                source.send(entry(join(hl(server.name()), server.lifecycle().name(), players + " Spieler",
+                        "Port " + server.port()) + motd));
             }
         }
 
@@ -308,24 +316,24 @@ public final class ServerCommands {
             CloudServer server = server(this.cloud, args, this);
             ServerState state = server.state();
             Process process = server.process();
-            source.send("Server " + server.name());
-            source.send("  Task         " + server.task().name() + " (" + server.task().software().id() + ", "
-                    + server.task().memory() + " MB)");
-            source.send("  Zustand      " + server.lifecycle() + (state != null && !state.joinable() ? ", nicht joinbar" : ""));
-            source.send("  Port         " + server.port());
-            source.send("  Ordner       " + this.cloud.directory().relativize(server.directory()));
+            source.send(field("Server", server.name()));
+            source.send(field("Task", server.task().name() + " (" + server.task().software().id() + ", "
+                    + server.task().memory() + " MB)"));
+            source.send(field("Zustand", server.lifecycle() + (state != null && !state.joinable() ? ", nicht joinbar" : "")));
+            source.send(field("Port", server.port()));
+            source.send(field("Ordner", this.cloud.directory().relativize(server.directory())));
             if (process != null) {
-                source.send("  Prozess      PID " + process.pid() + (process.isAlive() ? ", läuft seit "
-                        + duration(System.currentTimeMillis() - server.startedAt()) : ", beendet"));
-                process.info().totalCpuDuration().ifPresent(cpu -> source.send("  CPU-Zeit     " + duration(cpu.toMillis())));
+                source.send(field("Prozess", "PID " + process.pid() + (process.isAlive() ? ", läuft seit "
+                        + duration(System.currentTimeMillis() - server.startedAt()) : ", beendet")));
+                process.info().totalCpuDuration().ifPresent(cpu -> source.send(field("CPU-Zeit", duration(cpu.toMillis()))));
             }
-            source.send("  Spieler      " + server.onlineCount() + (state != null ? "/" + state.maxPlayers() : ""));
+            source.send(field("Spieler", server.onlineCount() + (state != null ? "/" + state.maxPlayers() : "")));
             if (state != null) {
-                source.send("  MOTD         " + state.motd());
-                source.send("  Properties   " + (state.properties().isEmpty() ? "-" : state.properties()));
+                source.send(field("MOTD", state.motd().isBlank() ? "-" : state.motd()));
+                source.send(field("Properties", state.properties().isEmpty() ? "-" : state.properties()));
             }
-            source.send("  Start-Prop.  " + (server.startProperties().isEmpty() ? "-" : server.startProperties()));
-            source.send("  Gruppen      " + (server.groups().isEmpty() ? "-" : String.join(", ", server.groups())));
+            source.send(field("Start-Properties", server.startProperties().isEmpty() ? "-" : server.startProperties()));
+            source.send(field("Gruppen", server.groups().isEmpty() ? "-" : String.join(", ", server.groups())));
         }
 
         @Override
@@ -402,7 +410,7 @@ public final class ServerCommands {
             if (!server.sendCommand(line)) {
                 throw new CommandException(server.name() + " läuft nicht");
             }
-            source.send("An " + server.name() + " gesendet: " + line);
+            source.send("An " + hl(server.name()) + " gesendet " + muted("●") + " " + line);
         }
 
         @Override
@@ -432,14 +440,14 @@ public final class ServerCommands {
         public void execute(CommandSource source, List<String> args) throws CommandException {
             CloudServer server = server(this.cloud, args, this);
             String template = args.size() > 1 ? args.get(1) : null;
-            source.send("Kopiere " + server.name() + "...");
+            source.send("Kopiere " + hl(server.name()) + " ...");
             // the server saves its worlds first, the console stays usable meanwhile
             Thread.ofVirtual().name("copy-" + server.name()).start(() -> {
                 try {
                     String target = this.cloud.servers().copyToTemplate(server.name(), template);
-                    source.send(server.name() + " liegt jetzt in templates/" + target);
+                    source.send(hl(server.name()) + " liegt jetzt in " + hl("templates/" + target));
                 } catch (IOException exception) {
-                    source.send("Kopieren fehlgeschlagen: " + exception.getMessage());
+                    source.send(error("Kopieren fehlgeschlagen: " + exception.getMessage()));
                 } catch (InterruptedException exception) {
                     Thread.currentThread().interrupt();
                 }
