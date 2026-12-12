@@ -88,6 +88,9 @@ final class ServerFiles {
         properties.put("server-port", String.valueOf(server.port()));
         // the proxy authenticates players, Paper trusts its forwarding (secret below)
         properties.put("online-mode", "false");
+        // Paper 26.3 writes white-list=true into a new server.properties; access is checked at the proxy
+        // (maintenance), a template that wants a whitelist sets the key itself
+        properties.putIfAbsent("white-list", "false");
         writeProperties(folder.resolve("server.properties"), properties);
 
         Path paperGlobal = folder.resolve("config").resolve("paper-global.yml");
