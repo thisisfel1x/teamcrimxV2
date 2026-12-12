@@ -1,6 +1,5 @@
 package de.fel1x.teamcrimx.mlgwars.kit.rework.kits;
 
-import java.util.List;
 import de.fel1x.teamcrimx.crimxpaper.utils.Titles;
 import de.fel1x.teamcrimx.crimxpaper.utils.ProgressBar;
 import de.fel1x.teamcrimx.crimxapi.text.Prefix;
@@ -22,6 +21,8 @@ import org.bukkit.inventory.ItemStack;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.List;
+import java.util.stream.Collectors;
 
 public class DumpKit extends Kit {
 
@@ -35,13 +36,15 @@ public class DumpKit extends Kit {
     public void initializeKit() {
         super.initializeKit();
 
-        List<Material> mats = Arrays.stream(Material.values()).filter(Material::isItem).toList();
+        // mutable: every material is handed out only once
+        List<Material> mats = Arrays.stream(Material.values()).filter(material -> material.isItem() && !material.isAir())
+                .collect(Collectors.toCollection(ArrayList::new));
 
         for (int i = 0; i < 40; i++) {
             Material selectedMat = mats.get(this.random.nextInt(mats.size()));
-            int amount = (selectedMat.getMaxStackSize() < 0) ? 1 : this.random.nextInt(selectedMat.getMaxStackSize());
+            int amount = 1 + this.random.nextInt(Math.max(1, selectedMat.getMaxStackSize()));
 
-            ItemStack toSet = new ItemBuilder(selectedMat, (amount <= 0 ? 1 : amount)).toItemStack();
+            ItemStack toSet = new ItemBuilder(selectedMat, amount).toItemStack();
 
             this.player.getInventory().setItem(i, toSet);
             mats.remove(selectedMat);

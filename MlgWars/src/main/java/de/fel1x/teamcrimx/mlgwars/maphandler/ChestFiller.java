@@ -373,7 +373,7 @@ public class ChestFiller {
 
 
         for (int i = 0; i < 7; i++) {
-            items.add(new ItemBuilder(Material.FLINT, random.nextInt(2)).toItemStack());
+            items.add(new ItemBuilder(Material.FLINT, 1 + random.nextInt(2)).toItemStack());
             items.add(new ItemBuilder(Material.FLINT_AND_STEEL).toItemStack());
 
         }
