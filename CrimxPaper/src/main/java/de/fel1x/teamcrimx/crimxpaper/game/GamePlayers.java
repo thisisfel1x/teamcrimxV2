@@ -27,12 +27,18 @@ public final class GamePlayers {
 
     /**
      * Clears inventory and effects and restores health, hunger and experience.
+     * <p>
+     * A dead player (e.g. the final kill ends the round inside the death event) is not healed:
+     * the server would treat them as alive while the client still shows the death screen, and the
+     * respawn button would do nothing. The respawn restores the health anyway.
      */
     public static void reset(Player player) {
         player.getInventory().clear();
         player.getInventory().setArmorContents(null);
-        var maxHealth = player.getAttribute(Attribute.MAX_HEALTH);
-        player.setHealth(maxHealth != null ? maxHealth.getValue() : 20);
+        if (!player.isDead()) {
+            var maxHealth = player.getAttribute(Attribute.MAX_HEALTH);
+            player.setHealth(maxHealth != null ? maxHealth.getValue() : 20);
+        }
         player.setFoodLevel(20);
         player.setSaturation(5);
         player.setLevel(0);

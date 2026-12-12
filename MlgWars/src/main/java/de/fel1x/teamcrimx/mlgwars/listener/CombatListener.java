@@ -116,6 +116,9 @@ public class CombatListener implements Listener {
         if (match == null || gamePlayer == null || !gamePlayer.isPlayer() || !match.getGamestateHandler().isRunning()) {
             event.deathMessage(null);
             event.getDrops().clear();
+            if (match != null) {
+                respawnNextTick(match, player);
+            }
             return;
         }
         Data data = match.getData();
@@ -160,7 +163,11 @@ public class CombatListener implements Listener {
             survivors.sendMessage(Messages.info(Prefix.MLGWARS, Messages.text("+1", NamedTextColor.GREEN), " Platzierungspunkt"));
         }
 
-        // skip the death screen
+        respawnNextTick(match, player);
+    }
+
+    // skips the death screen
+    private static void respawnNextTick(MlgWarsMatch match, Player player) {
         match.tasks().run(() -> {
             if (player.isOnline() && player.isDead()) {
                 player.spigot().respawn();
@@ -187,6 +194,14 @@ public class CombatListener implements Listener {
         GamePlayer gamePlayer = match.getData().get(player);
         if (gamePlayer == null || !match.getGamestateHandler().isRunning()) {
             event.setRespawnLocation(match.getLobbySpawn());
+            // died with the last kill of the round: reset like everybody else at the end (WinDetection)
+            if (gamePlayer != null && match.getGamestateHandler().getGamestate() == Gamestate.ENDING) {
+                match.tasks().run(() -> {
+                    if (player.isOnline() && match.contains(player)) {
+                        gamePlayer.reset();
+                    }
+                });
+            }
             return;
         }
         event.setRespawnLocation(match.getSpectatorSpawn());

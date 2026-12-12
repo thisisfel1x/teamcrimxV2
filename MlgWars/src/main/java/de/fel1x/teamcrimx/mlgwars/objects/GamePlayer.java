@@ -325,7 +325,10 @@ public class GamePlayer {
         this.player.getInventory().clear();
         this.player.getInventory().setArmorContents(null);
         this.player.setGameMode(GameMode.ADVENTURE);
-        this.player.setHealth(this.player.getAttribute(Attribute.MAX_HEALTH).getValue());
+        // never heal a dead player: the client would stay on the death screen (see GamePlayers#reset)
+        if (!this.player.isDead()) {
+            this.player.setHealth(this.player.getAttribute(Attribute.MAX_HEALTH).getValue());
+        }
         this.player.setFoodLevel(20);
         this.player.setLevel(0);
         this.player.setExp(0);

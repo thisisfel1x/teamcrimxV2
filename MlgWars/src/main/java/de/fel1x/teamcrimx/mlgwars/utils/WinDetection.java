@@ -123,13 +123,20 @@ public final class WinDetection {
             GamePlayer gamePlayer = data.getGamePlayers().get(player.getUniqueId());
             if (gamePlayer != null) {
                 gamePlayer.disableKit();
-                gamePlayer.reset();
             }
-            player.teleport(match.getLobbySpawn());
             if (DisguiseAPI.isDisguised(player)) {
                 DisguiseAPI.undisguiseToAll(player);
             }
             match.getScoreboardHandler().remove(player);
+            // the death that ended the round is still being handled: healing now would leave the client
+            // on the death screen, the respawn brings the player to the waiting lobby (CombatListener)
+            if (player.isDead()) {
+                continue;
+            }
+            if (gamePlayer != null) {
+                gamePlayer.reset();
+            }
+            player.teleport(match.getLobbySpawn());
         }
         match.audience().playSound(ROUND_END_SOUND, Sound.Emitter.self());
         Titles.send(match.audience(), title, Component.text("hat das Spiel gewonnen!", NamedTextColor.GRAY), 10, 50, 10);
