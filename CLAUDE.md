@@ -8,7 +8,8 @@ Diese Datei beschreibt, wie das Projekt aufgebaut ist und wie hier Code geschrie
 - Claude schreibt Code und stellt sicher, dass `./gradlew build` sauber durchläuft. Mehr nicht.
 - **Nicht** ausführen: Server, Datenbanken, Tests gegen echte Dienste, Container. Das Testen übernimmt Felix selbst.
 - Committen nur auf Anfrage, pushen nur auf Anfrage.
-- Commit-Nachrichten: `teamcrimxDE: <kurze Beschreibung>`, darunter Stichpunkte, am Ende die Co-Author-Zeile.
+- Commit-Nachrichten: `teamcrimxDE: <kurze Beschreibung>`, darunter Stichpunkte. Keine Co-Author-Zeile.
+- Autor jedes Commits: `thisisfel1x <felixweber271@gmail.com>` (steht in der lokalen Git-Config des Repos).
 - Bei Unklarheiten im Verhalten (Spielregeln, Texte, Balancing) nachfragen statt raten.
 
 ## Branches
@@ -48,7 +49,9 @@ teamcrimxV2/
 ├── CaptureTheFlag/    Alter 1.19-Code, NICHT im Build, noch nicht migriert
 ├── gradle/libs.versions.toml   Alle Versionen
 ├── build.gradle.kts / settings.gradle.kts
-└── CLAUDE.md, README.md
+├── docs/              SETUP.md (Referenz), ERSTE-EINRICHTUNG.md, roadmap/, keksturm/ (Recherche zum Spielprinzip)
+├── scripts/           worktree.sh, map-convert/ (alte Maps auf die aktuelle Version umwandeln)
+└── CLAUDE.md, README.md, compose.yaml, .env.example
 ```
 
 Package-Basis: `de.fel1x.teamcrimx.<modul>`.
@@ -298,7 +301,7 @@ Strings werden in der Grundfarbe gesetzt, Components behalten ihre eigene Farbe.
 
 ## Server-Setup (Kurzfassung)
 
-Die ausführliche Anleitung (Controller, Tasks, Templates, Proxy, LuckPerms, jedes Plugin, Permissions, Tests) steht in `SETUP.md`; bei Änderungen an Configs, Befehlen oder Permissions dort mitpflegen.
+Die ausführliche Anleitung (Controller, Tasks, Templates, Proxy, LuckPerms, jedes Plugin, Permissions, Tests) steht in `docs/SETUP.md`; bei Änderungen an Configs, Befehlen oder Permissions dort mitpflegen.
 
 - Controller: `./gradlew deployCloud`, dann `java -jar CrimxCloud.jar` im Cloud-Ordner; der erste Start legt Tasks, Gruppe `paper` und Template-Ordner an. Paper, Velocity und AdvancedSlimePaper lädt er selbst und schaut regelmäßig nach neuen Builds (`software.update-check-hours`).
 - Proxy: Task `Proxy` (statisch, 25565) mit `CrimxProxy-*.jar` und LuckPerms Velocity im Template `global/velocity`.
@@ -351,4 +354,4 @@ Die ausführliche Anleitung (Controller, Tasks, Templates, Proxy, LuckPerms, jed
 - CaptureTheFlag kann bei der Migration ebenfalls `crimxpaper.world.SlimeMaps` nutzen.
 - Redis nur, falls Live-Updates zwischen Servern nötig werden – dann als weitere `NetworkBridge`-Implementierung bzw. Pub/Sub.
 - Eigenes Cloud-System (CrimxCloud) auf `feat/crimx-cloud`: Controller, Hub, CrimxProxy und Web-Panel sind gebaut,
-  CloudNet ist auf diesem Branch entfernt. Noch nicht gegen echte Server getestet (Testliste: `SETUP.md` Abschnitt 14).
+  CloudNet ist auf diesem Branch entfernt. Noch nicht gegen echte Server getestet (Testliste: `docs/SETUP.md` Abschnitt 14).

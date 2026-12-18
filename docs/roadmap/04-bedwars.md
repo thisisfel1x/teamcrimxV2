@@ -29,7 +29,7 @@
 ## Fertig, wenn
 
 - `./gradlew build` grün, kein `Bukkit.broadcast`/`getOnlinePlayers` mehr außerhalb von Setup und Plugin-Start.
-- `CLAUDE.md` (Abschnitt BedWars) und `SETUP.md` (BedWars) aktualisiert.
+- `CLAUDE.md` (Abschnitt BedWars) und `docs/SETUP.md` (BedWars) aktualisiert.
 - Testliste für Felix im Bericht: zwei Matches gleichzeitig, verschiedene Modi, Party, Rejoin, Zuschauen, Forcemap, Voting, Drain.
 
 ## Startprompt

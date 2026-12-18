@@ -26,7 +26,7 @@
 
 ## Fertig, wenn
 
-- `./gradlew build` grün, `CLAUDE.md`/`SETUP.md` (Keksturm) aktualisiert, Testliste im Bericht.
+- `./gradlew build` grün, `CLAUDE.md`/`docs/SETUP.md` (Keksturm) aktualisiert, Testliste im Bericht.
 
 ## Startprompt
 

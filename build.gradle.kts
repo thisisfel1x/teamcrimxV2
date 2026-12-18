@@ -191,7 +191,7 @@ tasks.register("deployCloud") {
 
         if (!File(cloud, "config.yml").exists()) {
             println()
-            println("Still to do (see SETUP.md): start the controller once (cd $cloud && java -jar CrimxCloud.jar),")
+            println("Still to do (see docs/SETUP.md): start the controller once (cd $cloud && java -jar CrimxCloud.jar),")
             println("then set servers.accept-eula: true")
         }
     }

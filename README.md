@@ -1,11 +1,21 @@
 # teamcrimxV2
 
-Aufbau, Code-Stil und Nachrichtenformat stehen in [CLAUDE.md](CLAUDE.md), die Einrichtung von CloudNet und allen Plugins Schritt für Schritt in [SETUP.md](SETUP.md).
+Minecraft-Minigames-Netzwerk für Paper 26.3 (Java 25) auf dem eigenen Cloud-System CrimxCloud.
 
-Minecraft-Minigames-Netzwerk für Paper 26.3 (Java 25) auf CloudNet v4 (4.0.0-RC17).
+| Dokument | Inhalt |
+|---|---|
+| [CLAUDE.md](CLAUDE.md) | Aufbau, Code-Stil, Nachrichtenformat |
+| [docs/SETUP.md](docs/SETUP.md) | Referenz: Controller, Tasks, Templates, Proxy, LuckPerms, jedes Plugin, Permissions, Tests |
+| [docs/ERSTE-EINRICHTUNG.md](docs/ERSTE-EINRICHTUNG.md) | Erster Start Schritt für Schritt (Ränge, Lobby, erste Testrunden) |
+| [docs/roadmap/](docs/roadmap/README.md) | Plan des Umbaus (Match-System, Cloud) |
+| [docs/keksturm/cookies-masterplan.md](docs/keksturm/cookies-masterplan.md) | Recherche und Plan zu Keksturm |
+| [scripts/map-convert/](scripts/map-convert/README.md) | Alte Maps auf die aktuelle Version umwandeln |
 
 | Modul | Inhalt |
 |---|---|
+| `CrimxCloudProtocol` | Protokoll des Cloud-Systems (Pakete, JSON, WebSocket-Client). |
+| `CrimxCloud` | Controller des Cloud-Systems: Server starten, Templates, Konsole, Web-Panel. |
+| `CrimxProxy` | Velocity-Plugin des Cloud-Systems: Lobby, Fallback, Tab, MOTD, Wartung, `/cloud`. |
 | `CrimxAPI` | Plattformunabhängig: MongoDB-Zugriff, Coins, Freunde, Party, Clans, Cosmetic-Daten. Keine Paper-Abhängigkeit. |
 | `CrimxPaper` | Das Plugin `CrimxAPI` für alle Paper-Server: Commands, Cosmetics, NPCs, Scoreboards, Utilities. Enthält `CrimxAPI` und alle geteilten Bibliotheken. |
 | `CrimxLobby` | Lobby: Navigator, Profil, Cosmetics, Coinshop, QuickJoin der Spiele. |
@@ -28,8 +38,9 @@ Die Plugins liegen danach in `CrimxPaper/build/libs/CrimxAPI-*.jar`, `CrimxLobby
 
 ## Server
 
-- Jeder Server braucht `CrimxAPI-*.jar`, die CloudNet-Bridge und LuckPerms (Ränge, Prefixe, Permissions). MlgWars zusätzlich LibsDisguises und FastAsyncWorldEdit.
-- Die Datenbank wird in `plugins/CrimxAPI/config.yml` eingestellt (`mongodb.uri`, `mongodb.database`).
+- `./gradlew deployCloud` legt Controller, alle Plugins und LuckPerms nach `run/cloud`, danach `java -jar CrimxCloud.jar` in diesem Ordner. Paper, Velocity und AdvancedSlimePaper lädt der Controller selbst.
+- MongoDB lokal über `compose.yaml` mit dem Login aus `.env` (Vorlage `.env.example`).
+- Alles Weitere in [docs/SETUP.md](docs/SETUP.md).
 
 ## Tests
 

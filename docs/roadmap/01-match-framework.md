@@ -44,7 +44,7 @@
 
 - `./gradlew build` grün, alle Spiele bauen unverändert.
 - Ein kleines Test-Match (`/match debug create`) lässt sich anlegen, betreten, schließen; nur Code, Testen macht Felix.
-- Abschnitt „Match-System“ in `CLAUDE.md` (Regeln für Spielcode) und `matches:` in `SETUP.md` beschrieben.
+- Abschnitt „Match-System“ in `CLAUDE.md` (Regeln für Spielcode) und `matches:` in `docs/SETUP.md` beschrieben.
 
 ## Startprompt
 

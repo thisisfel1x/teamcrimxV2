@@ -32,7 +32,7 @@
 
 ## Fertig, wenn
 
-- `./gradlew build` grün, `CLAUDE.md`/`SETUP.md` (Bingo, inkl. Wechsel auf AdvancedSlimePaper) aktualisiert, Testliste im Bericht.
+- `./gradlew build` grün, `CLAUDE.md`/`docs/SETUP.md` (Bingo, inkl. Wechsel auf AdvancedSlimePaper) aktualisiert, Testliste im Bericht.
 
 ## Startprompt
 

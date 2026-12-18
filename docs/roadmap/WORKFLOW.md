@@ -24,7 +24,7 @@
 
 ## Regeln, damit sich Sessions nicht in die Quere kommen
 
-- **Jede Session ändert nur die Dateien unter „Gehört dir“.** Gemeinsame Dateien (`CLAUDE.md`, `SETUP.md`, `settings.gradle.kts`, `libs.versions.toml`) nur im eigenen Abschnitt bzw. nur neue Zeilen; Konflikte löst der Koordinator.
+- **Jede Session ändert nur die Dateien unter „Gehört dir“.** Gemeinsame Dateien (`CLAUDE.md`, `docs/SETUP.md`, `settings.gradle.kts`, `libs.versions.toml`) nur im eigenen Abschnitt bzw. nur neue Zeilen; Konflikte löst der Koordinator.
 - **Der Vertrag (00) ist eingefroren.** Wünsche stehen im Abschlussbericht, der Koordinator setzt sie um und mergt sie in alle laufenden Branches (`git merge feat/new-cloud-system`).
 - Paket-Branches holen sich neue Stände nur per Merge vom Haupt-Branch, nie untereinander.
 - Kein Paket läuft gegen echte Dienste (Server, MongoDB, Container); das bleibt bei Felix.

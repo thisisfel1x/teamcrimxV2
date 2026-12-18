@@ -1,7 +1,7 @@
 # Erste Einrichtung nach der Migration (lokal, `run/cloud`)
 
 Stand 11.12.2026. Diese Anleitung führt Schritt für Schritt durch die erste Einrichtung des lokalen Netzwerks nach der
-Migration aus der alten CloudNet-Cloud. Die ausführliche Referenz bleibt `SETUP.md`.
+Migration aus der alten CloudNet-Cloud. Die ausführliche Referenz bleibt [SETUP.md](SETUP.md).
 
 **Was schon erledigt ist**
 

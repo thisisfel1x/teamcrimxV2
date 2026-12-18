@@ -71,7 +71,7 @@ Server, der nicht vom Controller gestartet wurde, schaltet das CrimxAPI-Plugin a
   - Session-Cookie `HttpOnly`, `Secure`, `SameSite=Strict`, CSRF-Token für alle ändernden Anfragen,
     Sperre nach Fehlversuchen, Content-Security-Policy, keine Inline-Skripte.
   - Rollen: `admin` (alles) und `viewer` (nur lesen).
-  - Zugriff von außen nur über einen Reverse Proxy mit HTTPS (z. B. Caddy) oder SSH-Tunnel; `SETUP.md` beschreibt beides.
+  - Zugriff von außen nur über einen Reverse Proxy mit HTTPS (z. B. Caddy) oder SSH-Tunnel; `docs/SETUP.md` beschreibt beides.
   - Oberfläche ohne npm-Build: HTML, CSS und JavaScript-Module im Jar, also keine npm-Lieferkette.
 - Downloads (Paper, Velocity) nur über HTTPS von der PaperMC-API, SHA-256 gegen die API geprüft.
 
@@ -128,7 +128,7 @@ für das Panel; Live-Daten per WebSocket.
 ## Meilensteine
 
 Jeder Meilenstein endet mit grünem `./gradlew build` und einem Commit. Stand 08.12.2026: 1 bis 6 fertig, CloudNet
-ist entfernt. Offen ist Felix' Test auf echten Servern (`SETUP.md` Abschnitt 14).
+ist entfernt. Offen ist Felix' Test auf echten Servern (`docs/SETUP.md` Abschnitt 14).
 
 1. **Protokoll und Bridge** – `CrimxCloudProtocol`, `CrimxCloudBridge` mit Reconnect und lokalem Cache,
    Bridge-Auswahl in CrimxPaper, `PaperNetworkBridge` als Dekorator.
@@ -138,7 +138,7 @@ ist entfernt. Offen ist Felix' Test auf echten Servern (`SETUP.md` Abschnitt 14)
    `players`, `send`, `kick`, `alert`, Start aus der Lobby.
 4. **CrimxProxy** – Velocity-Plugin mit Registrierung, Login/Fallback, Tab, MOTD, Wartung, Befehle.
 5. **Web-Panel** – Konten, Login, 2FA, REST, Oberfläche, Live-Log.
-6. **Umstieg** – CloudNet entfernt (`CloudNetBridge`, Abhängigkeiten, `depend: CloudNet-Bridge`), `SETUP.md`
+6. **Umstieg** – CloudNet entfernt (`CloudNetBridge`, Abhängigkeiten, `depend: CloudNet-Bridge`), `docs/SETUP.md`
    komplett auf CrimxCloud umgeschrieben, Standard-Tasks im Jar (erster Start legt sie an).
    Optimierungen: `Ready`/`Stopping` (Zustand „startet“ bis zum ersten Tick, Selbst-Stopp kein Absturz),
    `max-parallel-starts`, `start-timeout-seconds`, gebündelte `ServerUpdate`s (100 ms), Velocity-Neustart nach
@@ -148,4 +148,4 @@ ist entfernt. Offen ist Felix' Test auf echten Servern (`SETUP.md` Abschnitt 14)
 
 - `./gradlew build` grün, Jars in `CrimxCloud/build/libs` und `CrimxProxy/build/libs`.
 - Alle Plugins laufen unter CrimxCloud wie vorher unter CloudNet.
-- `SETUP.md` beschreibt das Aufsetzen ohne CloudNet Schritt für Schritt.
+- `docs/SETUP.md` beschreibt das Aufsetzen ohne CloudNet Schritt für Schritt.

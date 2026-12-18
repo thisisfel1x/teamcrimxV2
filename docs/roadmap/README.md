@@ -68,7 +68,7 @@ Welle 4  Zusammenführen, CloudNet-Bridge entfernen (nur wenn 03 läuft), Doku
 - **Kein `Bukkit.broadcast`, kein `Bukkit.getOnlinePlayers()`, kein `Bukkit.getWorlds().getFirst()` im Spielcode von Match-Spielen.** Immer `match.audience()`, `match.players()` und die Welten des Matches.
 - Listener gibt es einmal pro Spiel, nicht pro Match. Sie finden ihr Match über `MatchManager#byPlayer`, `#byWorld` oder `#byEntity`.
 - Tasks eines Matches laufen über `match.tasks()` und enden automatisch mit dem Match.
-- Jedes Paket endet mit grünem `./gradlew build`, aktualisierter `CLAUDE.md`/`SETUP.md` (nur eigener Abschnitt) und Commits im üblichen Format.
+- Jedes Paket endet mit grünem `./gradlew build`, aktualisierter `CLAUDE.md`/`docs/SETUP.md` (nur eigener Abschnitt) und Commits im üblichen Format.
 
 ## Ausgangslage (gemessen beim Anlegen des Branches)
 

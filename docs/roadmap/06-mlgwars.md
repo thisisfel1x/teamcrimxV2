@@ -32,7 +32,7 @@
 
 ## Fertig, wenn
 
-- `./gradlew build` grün, `CLAUDE.md`/`SETUP.md` (MlgWars) aktualisiert, Testliste (inkl. jedes Kits mit Sonderverhalten) im Bericht.
+- `./gradlew build` grün, `CLAUDE.md`/`docs/SETUP.md` (MlgWars) aktualisiert, Testliste (inkl. jedes Kits mit Sonderverhalten) im Bericht.
 
 ## Startprompt
 

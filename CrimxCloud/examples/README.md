@@ -12,4 +12,4 @@ den Standardwerten der Configs (`lobby-task`, `mlgwars.task`, …).
 | `lobby/default` | `CrimxLobby-*.jar`, Lobby-Welt, `plugins/CrimxLobby/`, `plugins/CrimxUtils/worlds.yml` |
 | `<spiel>/default` | Jar und Config des Spiels, Wartelobby-Welt, `spawns.yml` (MlgWars zusätzlich LibsDisguises und FAWE) |
 
-Alles Weitere steht in `SETUP.md`.
+Alles Weitere steht in `docs/SETUP.md`.
